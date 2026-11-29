@@ -559,8 +559,10 @@ function ScrollingLyrics({
     if (!list || !active) return
     const center = (smooth: boolean) => {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const listRect = list.getBoundingClientRect()
+      const activeRect = active.getBoundingClientRect()
       list.scrollTo({
-        top: active.offsetTop - list.offsetTop - (list.clientHeight - active.offsetHeight) / 2,
+        top: list.scrollTop + (activeRect.top - listRect.top) - (list.clientHeight - active.offsetHeight) / 2,
         behavior: smooth && !reduced ? 'smooth' : 'auto',
       })
     }

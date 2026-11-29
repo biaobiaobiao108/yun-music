@@ -21,9 +21,9 @@ const lastHeaderValue = (value: string | null): string | null => {
 }
 
 const forwardedParameter = (header: string | null, name: string): string | null => {
-  const firstEntry = firstHeaderValue(header)
-  if (!firstEntry) return null
-  const match = firstEntry.match(new RegExp(`(?:^|;)\\s*${name}=\\s*(?:"([^"]+)"|([^;\\s]+))`, 'i'))
+  const lastEntry = lastHeaderValue(header)
+  if (!lastEntry) return null
+  const match = lastEntry.match(new RegExp(`(?:^|;)\\s*${name}=\\s*(?:"([^"]+)"|([^;\\s]+))`, 'i'))
   return (match?.[1] || match?.[2] || '').trim() || null
 }
 

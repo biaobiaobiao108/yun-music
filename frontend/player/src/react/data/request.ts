@@ -181,7 +181,7 @@ export async function requestJson<T>(input: RequestInfo | URL, init: PlayerReque
     try {
       return JSON.parse(text) as T
     } catch {
-      return text as T
+      throw new ApiRequestError('服务器返回了非 JSON 响应，请检查网络或代理配置', response.status, String(input), text)
     }
   })()
 

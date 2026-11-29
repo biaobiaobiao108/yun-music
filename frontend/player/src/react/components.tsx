@@ -679,8 +679,10 @@ export function Modal({
     } else if (!open && dialog.open) {
       dialog.close()
       const focusTarget = lastFocus.current
-      const restoreFallback = () =>
-        document.getElementById('admin-main')?.focus() ?? document.getElementById('player-main-content')?.focus()
+      const restoreFallback = () => {
+        if (document.querySelector('dialog[open]')) return
+        ;(document.getElementById('admin-main') ?? document.getElementById('player-main-content'))?.focus()
+      }
       if (
         focusTarget?.isConnected &&
         focusTarget !== document.body &&
@@ -697,8 +699,10 @@ export function Modal({
       const dialog = ref.current
       if (dialog?.open) dialog.close()
       const focusTarget = lastFocus.current
-      const restoreFallback = () =>
-        document.getElementById('admin-main')?.focus() ?? document.getElementById('player-main-content')?.focus()
+      const restoreFallback = () => {
+        if (document.querySelector('dialog[open]')) return
+        ;(document.getElementById('admin-main') ?? document.getElementById('player-main-content'))?.focus()
+      }
       if (focusTarget?.isConnected && focusTarget !== document.body && !focusTarget.matches(':disabled'))
         focusTarget.focus()
       else window.requestAnimationFrame(restoreFallback)

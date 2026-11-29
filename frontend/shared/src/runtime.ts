@@ -33,13 +33,18 @@ export function safeImageUrl(value: unknown, fallback = '/music/assets/yun-yin.p
     return typeof value === 'string' ? value.trim() : String(value ?? '').trim()
   })()
   if (!source) return fallback
-  if (source.startsWith('/') || source.startsWith('./')) return source
+  if ((source.startsWith('/') && !source.startsWith('//')) || source.startsWith('./')) return source
   if (/^(?:blob:|data:image\/)/i.test(source)) return source
   try {
     const base = typeof window === 'undefined' ? 'http://localhost/' : window.location.href
     const parsed = new URL(source, base)
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      if (parsed.protocol === 'http:' && typeof window !== 'undefined' && parsed.origin !== window.location.origin)
+      if (
+        parsed.protocol === 'http:' &&
+        typeof window !== 'undefined' &&
+        window.location.protocol === 'https:' &&
+        parsed.origin !== window.location.origin
+      )
         parsed.protocol = 'https:'
       return parsed.href
     }

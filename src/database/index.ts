@@ -295,13 +295,18 @@ export const initDatabase = (customDbPath?: string): Database => {
         'SELECT rowid, data FROM cache_index WHERE rowid > ? ORDER BY rowid LIMIT 256',
       )
       const update = db.query('UPDATE cache_index SET name_key = ?, singer_key = ? WHERE rowid = ?')
-      let cursor = 0
-      for (let rows = page.all(cursor); rows.length; rows = page.all(cursor)) {
-        for (const row of rows) {
-          const [name, singer] = cacheMetadataKeys(row.data)
-          update.run(name, singer, row.rowid)
-          cursor = row.rowid
+      try {
+        let cursor = 0
+        for (let rows = page.all(cursor); rows.length; rows = page.all(cursor)) {
+          for (const row of rows) {
+            const [name, singer] = cacheMetadataKeys(row.data)
+            update.run(name, singer, row.rowid)
+            cursor = row.rowid
+          }
         }
+      } finally {
+        page.finalize()
+        update.finalize()
       }
     })()
   }

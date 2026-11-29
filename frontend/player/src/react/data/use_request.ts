@@ -53,7 +53,12 @@ export function useRequestResource<T>(
   )
 
   useEffect(() => {
-    if (!enabled) return () => undefined
+    if (!enabled) {
+      setState(current =>
+        current.loading || current.refreshing ? { ...current, loading: false, refreshing: false } : current,
+      )
+      return () => undefined
+    }
     void run(false)
     return () => controllerRef.current?.abort()
   }, [enabled, run, ...dependencies])

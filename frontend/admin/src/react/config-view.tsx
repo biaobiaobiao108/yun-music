@@ -67,8 +67,13 @@ export function ConfigView() {
     }
     setSaving(true)
     try {
+      const cacheSizeLimit =
+        typeof draft['user.cacheSizeLimit'] === 'number' && Number.isFinite(draft['user.cacheSizeLimit'])
+          ? draft['user.cacheSizeLimit']
+          : 2000
       const result = await adminApi.saveConfig({
         ...draft,
+        'user.cacheSizeLimit': cacheSizeLimit,
         'admin.path': adminPath,
         'player.path': normalizedPlayerPath,
       })
@@ -221,8 +226,11 @@ export function ConfigView() {
               <input
                 type="number"
                 min="100"
-                value={Number(draft['user.cacheSizeLimit'] ?? 2000)}
-                onChange={event => update('user.cacheSizeLimit', Number(event.target.value))}
+                value={draft['user.cacheSizeLimit'] === '' ? '' : Number(draft['user.cacheSizeLimit'] ?? 2000)}
+                onChange={event => {
+                  const raw = event.target.value
+                  update('user.cacheSizeLimit', raw === '' ? '' : Number(raw))
+                }}
               />
             </ConfigField>
           </div>

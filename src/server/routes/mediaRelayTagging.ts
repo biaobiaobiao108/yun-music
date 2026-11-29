@@ -167,6 +167,10 @@ export const pipeTaggedDownload = ({
           rejectWrite(tempStreamError)
           return
         }
+        if (tempStream.writableFinished) {
+          resolveWrite()
+          return
+        }
         tempStream.once('finish', () => resolveWrite())
         tempStream.once('error', rejectWrite)
       })

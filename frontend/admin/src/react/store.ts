@@ -89,9 +89,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }
   },
   signIn: async password => {
-    if (!password.trim()) throw new Error('请输入密码')
     set({ busy: true, error: '' })
     try {
+      if (!password.trim()) throw new Error('请输入密码')
       await login(password)
       const status = await verifySession()
       set({ authenticated: true, checking: false, status })
@@ -167,9 +167,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         set({ users, pendingUserCleanups })
       } else if (view === 'storage') {
         const user = get().selectedUser || 'all'
-        const result = await adminApi.cacheList(user, get().storageQuery, signal)
+        const usersPromise = get().users.length ? Promise.resolve(get().users) : adminApi.users(signal)
+        const [users, result] = await Promise.all([usersPromise, adminApi.cacheList(user, get().storageQuery, signal)])
         if (sequence !== loadSequence) return
-        set(state => ({ storage: result, storageQuery: { ...state.storageQuery, page: result.page } }))
+        set(state => ({ users, storage: result, storageQuery: { ...state.storageQuery, page: result.page } }))
       } else if (view === 'config') {
         const config = await adminApi.config(signal)
         if (sequence !== loadSequence) return

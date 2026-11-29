@@ -16,12 +16,19 @@ export class DislikeDataManage {
 
   private ensureReady = (): Promise<void> => {
     if (!this.ready) {
-      this.ready = Promise.resolve().then(() => {
-        const row = getDb()
-          .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
-          .get(this.userDataManage.userName, 'dislike_rules')
-        if (row) this.dislikeRules = filterRulesToString(row.value)
-      })
+      this.ready = Promise.resolve()
+        .then(() => {
+          const row = getDb()
+            .query<{ value: string }, [string, string]>(
+              'SELECT value FROM user_settings WHERE user_name = ? AND key = ?',
+            )
+            .get(this.userDataManage.userName, 'dislike_rules')
+          if (row) this.dislikeRules = filterRulesToString(row.value)
+        })
+        .catch(error => {
+          this.ready = null
+          throw error
+        })
     }
     return this.ready
   }

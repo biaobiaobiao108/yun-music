@@ -15,6 +15,7 @@ import {
 } from 'react'
 import { AudioRuntime } from './audio_runtime'
 import { playlistIcon, type CacheTask } from './api'
+import { formatBytes } from '../../../shared/src/runtime'
 import { Button, Drawer, DrawerState, Icon, Loading, Modal, SafeImage, SongEqualizer, ToastRegion } from './components'
 import {
   HomeView,
@@ -1503,25 +1504,27 @@ export function PlayerShell() {
         <PlayerFooter hidden={immersiveFooterHost !== 'normal'} />
       </div>
       <MobileNavigation />
-      {drawer === 'queue' && <QueueDrawer open onClose={() => setDrawer(null)} />}
-      {(drawer === 'cache' || drawer === 'download') && <CacheDrawer open onClose={() => setDrawer(null)} />}
-      <Suspense fallback={null}>
-        {dialog === 'login' && <LoginDialog open onClose={() => setDialog(null)} />}
-        {dialog === 'userLogin' && <UserLoginDialog open onClose={() => setDialog(null)} />}
-        {dialog === 'createList' && <CreateListDialog open onClose={() => setDialog(null)} />}
-        {dialog === 'addToList' && <AddToListDialog open onClose={closeAddToList} />}
-        {dialog === 'sleep' && <SleepTimerDialog open onClose={() => setDialog(null)} />}
-        {(immersiveLyricsMounted || immersiveLyrics) && (
-          <ImmersiveLyricsView
-            open={immersiveLyrics}
-            footerHost={immersiveFooterHost}
-            onFooterHostChange={setImmersiveFooterHost}
-            onClose={closeImmersiveLyrics}
-            onClosed={unmountImmersiveLyrics}
-          />
-        )}
-        {dialog === 'comments' && <CommentsDialog open onClose={() => setDialog(null)} />}
-      </Suspense>
+      <PlayerErrorBoundary>
+        {drawer === 'queue' && <QueueDrawer open onClose={() => setDrawer(null)} />}
+        {(drawer === 'cache' || drawer === 'download') && <CacheDrawer open onClose={() => setDrawer(null)} />}
+        <Suspense fallback={null}>
+          {dialog === 'login' && <LoginDialog open onClose={() => setDialog(null)} />}
+          {dialog === 'userLogin' && <UserLoginDialog open onClose={() => setDialog(null)} />}
+          {dialog === 'createList' && <CreateListDialog open onClose={() => setDialog(null)} />}
+          {dialog === 'addToList' && <AddToListDialog open onClose={closeAddToList} />}
+          {dialog === 'sleep' && <SleepTimerDialog open onClose={() => setDialog(null)} />}
+          {(immersiveLyricsMounted || immersiveLyrics) && (
+            <ImmersiveLyricsView
+              open={immersiveLyrics}
+              footerHost={immersiveFooterHost}
+              onFooterHostChange={setImmersiveFooterHost}
+              onClose={closeImmersiveLyrics}
+              onClosed={unmountImmersiveLyrics}
+            />
+          )}
+          {dialog === 'comments' && <CommentsDialog open onClose={() => setDialog(null)} />}
+        </Suspense>
+      </PlayerErrorBoundary>
       <ToastRegion />
     </div>
   )
@@ -1610,12 +1613,4 @@ export function PlayerApp() {
     )
   if (required && !authenticated) return <PlayerAuthGate />
   return <PlayerShell />
-}
-
-function formatBytes(value: unknown): string {
-  const bytes = Number(value)
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
-  return `${(bytes / 1024 ** index).toFixed(index ? 1 : 0)} ${units[index]}`
 }

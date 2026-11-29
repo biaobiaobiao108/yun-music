@@ -302,6 +302,14 @@ export const migrateUserData = (oldName: string, newName: string): string => {
     const db = getDb()
     const now = Date.now()
     db.transaction(() => {
+      const existingTarget = db.query<{ name: string }, [string]>('SELECT name FROM users WHERE name = ?').get(newName)
+      if (existingTarget) {
+        throw new Error('目标用户已存在，无法重命名')
+      }
+      // 清理已删除账号可能遗留的无主记录，避免触发主键/唯一约束冲突
+      db.run('DELETE FROM user_settings WHERE user_name = ?', [newName])
+      db.run('DELETE FROM play_history_events WHERE user_name = ?', [newName])
+      db.run('DELETE FROM cache_index WHERE user_name = ?', [newName])
       // user_sessions references users without ON UPDATE CASCADE. Sessions
       // for a renamed account are intentionally revoked and must be removed
       // before changing the primary key.

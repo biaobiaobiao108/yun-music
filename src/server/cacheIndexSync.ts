@@ -39,7 +39,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
       for (const [key, item] of index.entries()) {
         filenameToItemMap.set(item.filename, { key, item })
       }
-      const dir = getCacheDir(normalizedUsername, folder === 'music', location)
+      const dir = getCacheDir(normalizedUsername, folder === 'music', location, false)
       const lyricNamesByDirectory = new Map<string, Promise<Map<string, string>>>()
       const getLyricNames = (relativeDirectory: string) => {
         let pending = lyricNamesByDirectory.get(relativeDirectory)

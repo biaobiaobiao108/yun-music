@@ -1,6 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { extractMetadata, loadUserApi, initUserApis, getApiStatus } from '../userApi'
+import { sanitizeSourceError } from '../services/customSources/catalog'
 import type { HttpContext } from '../core'
 import { toUserMessage } from '../core/context'
 import { verifyAdminAuth } from '../auth'
@@ -49,11 +50,6 @@ const getRequestedOwner = (ctx: HttpContext, requested?: string): string => {
 
 const requireAdmin = (ctx: HttpContext): void => {
   if (!verifyAdminAuth(ctx.request)) throw new Error('管理员权限不足')
-}
-
-function sanitizeSourceError(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !value.trim()) return undefined
-  return value.replace(/https?:\/\/[^\s"'<>]+/gi, '[已隐藏远程地址]')
 }
 
 function sanitizeSourceForClient(source: Record<string, unknown>, allowRemoteUpdate = false): Record<string, unknown> {

@@ -27,40 +27,54 @@ export class ListDataManage {
   userDataManage: UserDataManage
   userLists: LX.List.UserListInfo[] = []
   allMusicList = new Map<string, LX.Music.MusicInfo[]>()
-  initPromise: Promise<void>
+  private initPromise: Promise<void> | null = null
 
   constructor(userDataManage: UserDataManage) {
     this.userDataManage = userDataManage
+  }
 
-    this.initPromise = Promise.resolve().then(() => {
-      const row = getDb()
-        .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
-        .get(userDataManage.userName, 'library_lists')
-      let listData: LX.List.ListData = { defaultList: [], loveList: [], userList: [] }
-      if (row) {
-        try {
-          const parsed: unknown = JSON.parse(row.value)
-          assertListData(parsed)
-          listData = parsed
-        } catch {
-          // Match the previous persisted-data loader: malformed data opens
-          // as an empty library instead of blocking all user routes.
-        }
-      }
-      this.allMusicList.set(LIST_IDS.DEFAULT, listData.defaultList)
-      this.allMusicList.set(LIST_IDS.LOVE, listData.loveList)
-      this.userLists.push(
-        ...listData.userList.map(({ list, ...l }) => {
-          this.allMusicList.set(l.id, list)
-          return l
-        }),
-      )
-    })
+  private ensureInitialized = (): Promise<void> => {
+    if (!this.initPromise) {
+      this.initPromise = Promise.resolve()
+        .then(() => {
+          const row = getDb()
+            .query<{ value: string }, [string, string]>(
+              'SELECT value FROM user_settings WHERE user_name = ? AND key = ?',
+            )
+            .get(this.userDataManage.userName, 'library_lists')
+          let listData: LX.List.ListData = { defaultList: [], loveList: [], userList: [] }
+          if (row) {
+            try {
+              const parsed: unknown = JSON.parse(row.value)
+              assertListData(parsed)
+              listData = parsed
+            } catch {
+              // Match the previous persisted-data loader: malformed data opens
+              // as an empty library instead of blocking all user routes.
+            }
+          }
+          this.allMusicList.clear()
+          this.userLists.length = 0
+          this.allMusicList.set(LIST_IDS.DEFAULT, listData.defaultList)
+          this.allMusicList.set(LIST_IDS.LOVE, listData.loveList)
+          this.userLists.push(
+            ...listData.userList.map(({ list, ...l }) => {
+              this.allMusicList.set(l.id, list)
+              return l
+            }),
+          )
+        })
+        .catch(error => {
+          this.initPromise = null
+          throw error
+        })
+    }
+    return this.initPromise
   }
   restore = async (listData: LX.List.ListData) => {
     assertListData(listData)
     // Wait for the initial database read before publishing a replacement.
-    await this.initPromise
+    await this.ensureInitialized()
     const nextMusicList = new Map<string, LX.Music.MusicInfo[]>([
       [LIST_IDS.DEFAULT, listData.defaultList],
       [LIST_IDS.LOVE, listData.loveList],
@@ -73,7 +87,7 @@ export class ListDataManage {
     this.userLists = nextUserLists
   }
   getListData = async (): Promise<LX.List.ListData> => {
-    await this.initPromise
+    await this.ensureInitialized()
     return {
       defaultList: this.allMusicList.get(LIST_IDS.DEFAULT) ?? [],
       loveList: this.allMusicList.get(LIST_IDS.LOVE) ?? [],
@@ -94,7 +108,7 @@ export class ListDataManage {
   /** Apply one intent to the current state, without replacing unrelated lists
    * or favorites with a browser's potentially stale full playlist payload. */
   mutatePlaylist = async (mutation: PlaylistMutation): Promise<{ added: boolean } | null> => {
-    await this.initPromise
+    await this.ensureInitialized()
     if (mutation.action === 'create' || mutation.action === 'toggle') {
       const { list, ...info } = mutation.playlist
       const existing = this.userLists.find(item =>
@@ -215,7 +229,7 @@ export class ListDataManage {
     userList,
     tempList,
   }: MakeOptional<LX.List.ListDataFull, 'tempList'>): Promise<string[]> => {
-    await this.initPromise
+    await this.ensureInitialized()
     const updatedListIds: string[] = []
     const newUserIds: string[] = []
     const newUserListInfos = userList.map(({ list, ...listInfo }) => {
@@ -264,7 +278,7 @@ export class ListDataManage {
     position: number
     locationUpdateTime: number | null
   }) => {
-    await this.initPromise
+    await this.ensureInitialized()
     if (this.userLists.some(item => item.id == id)) return
     const newList: LX.List.UserListInfo = {
       name,
@@ -278,7 +292,7 @@ export class ListDataManage {
   }
 
   userListsRemove = async (ids: string[]) => {
-    await this.initPromise
+    await this.ensureInitialized()
     if (ids.some(id => [LIST_IDS.DEFAULT, LIST_IDS.LOVE, LIST_IDS.TEMP, LIST_IDS.DOWNLOAD].includes(id as any))) {
       throw new Error('不能删除内置歌单')
     }
@@ -296,14 +310,14 @@ export class ListDataManage {
   }
 
   userListsUpdate = async (listInfos: LX.List.UserListInfo[]) => {
-    await this.initPromise
+    await this.ensureInitialized()
     for (const info of listInfos) {
       this.updateList(info)
     }
   }
 
   userListsUpdatePosition = async (position: number, ids: string[]) => {
-    await this.initPromise
+    await this.ensureInitialized()
     const newUserLists = [...this.userLists]
 
     // console.log(position, ids)
@@ -330,13 +344,13 @@ export class ListDataManage {
    * @param listId
    */
   getListMusics = async (listId: string): Promise<LX.Music.MusicInfo[]> => {
-    await this.initPromise
+    await this.ensureInitialized()
     if (!listId || !this.allMusicList.has(listId)) return []
     return this.allMusicList.get(listId) as LX.Music.MusicInfo[]
   }
 
   listMusicOverwrite = async (listId: string, musicInfos: LX.Music.MusicInfo[]): Promise<string[]> => {
-    await this.initPromise
+    await this.ensureInitialized()
     this.setMusicList(listId, musicInfos)
     return [listId]
   }
@@ -387,7 +401,7 @@ export class ListDataManage {
   }
 
   listMusicUpdateInfo = async (musicInfos: LX.List.ListActionMusicUpdate): Promise<string[]> => {
-    await this.initPromise
+    await this.ensureInitialized()
     const updateListIds = new Set<string>()
     for (const { id, musicInfo } of musicInfos) {
       const targetList = await this.getListMusics(id)
@@ -410,7 +424,7 @@ export class ListDataManage {
   }
 
   listMusicClear = async (ids: string[]): Promise<string[]> => {
-    await this.initPromise
+    await this.ensureInitialized()
     const changedIds: string[] = []
     for (const id of ids) {
       const list = await this.getListMusics(id)

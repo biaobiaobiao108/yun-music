@@ -5,6 +5,11 @@ import { assertSafePathSegment, resolveInside } from '@/utils/pathSecurity'
 import { normalizeSongInfo } from '../songInfo'
 import { loadedApis } from './registry'
 
+export function sanitizeSourceError(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value.trim()) return undefined
+  return value.replace(/https?:\/\/[^\s"'<>]+/gi, '[已隐藏远程地址]')
+}
+
 const jsonFileCache = new Map<string, { mtimeMs: number; value: unknown }>()
 const MAX_JSON_FILE_CACHE_ENTRIES = 256
 
@@ -218,12 +223,13 @@ export async function callUserApiGetMusicUrl(
         if (onProgress) await onProgress(att)
         return { url, type: quality, sourceName: api.info.name, attempts }
       } catch (error: any) {
-        console.error(`[UserApi] ${api.info.name} 失败 (第 ${i + 1}/${maxRetries} 次):`, `音源日志：${error.message}`)
+        const safeErrMsg = sanitizeSourceError(error?.message) || '请求失败'
+        console.error(`[UserApi] ${api.info.name} 失败 (第 ${i + 1}/${maxRetries} 次):`, `音源日志：${safeErrMsg}`)
         lastError = error
         const att = {
           name: api.info.name,
           status: 'fail',
-          message: `第 ${i + 1} 次尝试失败,音源日志：${error.message}`,
+          message: `第 ${i + 1} 次尝试失败,音源日志：${safeErrMsg}`,
         }
         attempts.push(att)
         if (onProgress) await onProgress(att)
@@ -259,9 +265,10 @@ export async function callUserApiGetMusicUrl(
         if (onProgress) await onProgress(att)
         return { url, type: quality, sourceName: api.info.name, attempts }
       } catch (error: any) {
-        console.error(`[UserApi] ${api.info.name} 失败:`, `音源日志：${error.message}`)
+        const safeErrMsg = sanitizeSourceError(error?.message) || '请求失败'
+        console.error(`[UserApi] ${api.info.name} 失败:`, `音源日志：${safeErrMsg}`)
         lastError = error
-        const att = { name: api.info.name, status: 'fail', message: `音源日志：${error.message}` }
+        const att = { name: api.info.name, status: 'fail', message: `音源日志：${safeErrMsg}` }
         attempts.push(att)
         if (onProgress) await onProgress(att)
         continue
@@ -274,7 +281,8 @@ export async function callUserApiGetMusicUrl(
       ? `自定义源 [${candidates[0].info.name}] 解析失败`
       : `已尝试了 ${supportedCount} 个支持 ${source} 平台的源，但全部解析失败`
 
-  const finalError: any = new Error(`${detailMsg} (音源日志: ${lastError?.message})`)
+  const safeLastErrMsg = sanitizeSourceError(lastError?.message) || '请求失败'
+  const finalError: any = new Error(`${detailMsg} (音源日志: ${safeLastErrMsg})`)
   finalError.attempts = attempts
   throw finalError
 }

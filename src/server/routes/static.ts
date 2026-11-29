@@ -1,7 +1,7 @@
 import path from 'node:path'
 import fs from 'node:fs'
 import { Router, type HttpContext } from '../core'
-import { canAccessPlayer } from '../auth'
+import { canAccessPlayer, verifyAdminAuth } from '../auth'
 import { resolveInsideAsync } from '@/utils/pathSecurity'
 
 /** 防目录穿越检查：确保目标路径在安全根目录内 */
@@ -86,7 +86,7 @@ export const createStaticRouter = (): Router => {
   const router = new Router()
 
   // 1. 动态前端运行时配置注入 (/js/config.js)
-  router.get('/js/config.js', async () => {
+  router.get('/js/config.js', async ctx => {
     const staticRoot = global.lx?.staticPath ?? path.join(process.cwd(), 'public')
     const staticConfigPath = path.join(staticRoot, 'js', 'config.js')
     let version = 'v2.0.0'
@@ -103,6 +103,8 @@ export const createStaticRouter = (): Router => {
     } catch {}
 
     const config = (global.lx?.config ?? {}) as any
+    const configuredAdminPath = typeof config['admin.path'] === 'string' ? config['admin.path'] : ''
+    const isAdmin = verifyAdminAuth(ctx.request)
     const frontendConfig = {
       version,
       buildHash,
@@ -117,7 +119,7 @@ export const createStaticRouter = (): Router => {
       'user.cacheSizeLimit': config['user.cacheSizeLimit'] || 2000,
       'list.addMusicLocationType': config['list.addMusicLocationType'],
       'player.enableAuth': config['player.enableAuth'] || false,
-      'admin.path': config['admin.path'] ?? '',
+      'admin.path': isAdmin ? configuredAdminPath : '',
       'player.path': config['player.path'] ?? '/music',
     }
 

@@ -1,4 +1,15 @@
-import { lazy, StrictMode, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  Component,
+  lazy,
+  StrictMode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ErrorInfo,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import { runtimeConfig } from '../../../shared/src/runtime'
 import { applyThemePreferences, readThemePreferences, updateThemePreferences } from '../../../shared/src/theme'
@@ -121,6 +132,46 @@ function viewFor(view: AdminView) {
       return <CustomSourcesView />
     default:
       return <DashboardView />
+  }
+}
+
+class AdminErrorBoundary extends Component<
+  { viewKey: string; onRetry: () => void; children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: '' }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error.message || '页面加载失败' }
+  }
+
+  componentDidUpdate(prevProps: { viewKey: string }) {
+    if (prevProps.viewKey !== this.props.viewKey && this.state.hasError) {
+      this.setState({ hasError: false, message: '' })
+    }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[AdminErrorBoundary]', error, info.componentStack)
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="admin-react-empty" role="alert">
+          <p>{this.state.message}</p>
+          <Button
+            onClick={() => {
+              this.setState({ hasError: false, message: '' })
+              this.props.onRetry()
+            }}
+          >
+            重新加载
+          </Button>
+        </div>
+      )
+    }
+    return this.props.children
   }
 }
 
@@ -303,7 +354,9 @@ function AdminShell() {
           </div>
         </header>
         <main id="admin-main" className="admin-react-content" tabIndex={-1}>
-          <Suspense fallback={<Loading label="正在加载页面…" />}>{viewFor(view)}</Suspense>
+          <AdminErrorBoundary viewKey={view} onRetry={() => void useAdminStore.getState().loadView(view)}>
+            <Suspense fallback={<Loading label="正在加载页面…" />}>{viewFor(view)}</Suspense>
+          </AdminErrorBoundary>
         </main>
       </div>
       {toast && (

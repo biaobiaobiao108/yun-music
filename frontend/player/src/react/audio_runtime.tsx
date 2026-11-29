@@ -254,8 +254,6 @@ export function AudioRuntime() {
   const enqueueCache = useCacheStore(state => state.enqueue)
   const keepScreenAwake = useSettingsStore(state => Boolean(state.settings.keepScreenAwake))
   const enableCrossfade = useSettingsStore(state => Boolean(state.settings.enableCrossfade))
-  const enablePreloader = useSettingsStore(state => Boolean(state.settings.enablePreloader))
-  const enableAutoSwitchSource = useSettingsStore(state => state.settings.enableAutoSwitchSource !== false)
   const userName = useAuthStore(state => state.userName)
   const [resolvedError, setResolvedError] = useState('')
   const notify = usePlayerUiStore(state => state.notify)
@@ -445,13 +443,15 @@ export function AudioRuntime() {
 
   const prefetchNext = () => {
     const state = usePlaybackStore.getState()
+    const { enablePreloader: preloaderEnabled, enableAutoSwitchSource: autoSwitchEnabled } =
+      useSettingsStore.getState().settings
     const duration = state.duration
     if (
-      !enablePreloader ||
+      !preloaderEnabled ||
       !state.currentSong ||
       !Number.isFinite(duration) ||
       duration <= 0 ||
-      state.currentTime / duration < 0.75
+      state.currentTime / duration < 0.8
     )
       return
     if (state.queue.length <= 1) return
@@ -493,7 +493,7 @@ export function AudioRuntime() {
       prefetchIdleHandle.current = null
       const controller = new AbortController()
       prefetchController.current = controller
-      void requestSongUrl(nextSong, quality, enableAutoSwitchSource, controller.signal, 'low')
+      void requestSongUrl(nextSong, quality, autoSwitchEnabled !== false, controller.signal, 'low')
         .catch(() => undefined)
         .finally(() => {
           if (prefetchController.current === controller) prefetchController.current = null
@@ -1141,7 +1141,12 @@ export function AudioRuntime() {
       try {
         const result = hasStoredCacheUrl
           ? { url: storedCacheUrl, fromCache: true, sourceName: '本地缓存' }
-          : await requestSongUrl(currentSong, quality, enableAutoSwitchSource, controller.signal)
+          : await requestSongUrl(
+              currentSong,
+              quality,
+              useSettingsStore.getState().settings.enableAutoSwitchSource !== false,
+              controller.signal,
+            )
         if (cancelled || controller.signal.aborted || !isCurrentSelection()) return
         const transition = crossfadeTransition.current
         const crossfadeEnabled = Boolean(useSettingsStore.getState().settings.enableCrossfade)

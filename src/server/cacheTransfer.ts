@@ -290,15 +290,35 @@ export const promoteCacheFile = async (
     }
 
     try {
-      fs.mkdirSync(path.dirname(targetPath), { recursive: true, mode: 0o700 })
-      fs.copyFileSync(sourcePath, targetPath)
+      await fs.promises.mkdir(path.dirname(targetPath), { recursive: true, mode: 0o700 })
+      try {
+        await fs.promises.copyFile(sourcePath, targetPath, fs.constants.COPYFILE_EXCL)
+      } catch (copyError: any) {
+        if (copyError?.code === 'EEXIST') {
+          const targetItem = indexManager
+            .getAll(normalizedTarget, 'music', location)
+            .find(entry => entry.filename === filename)
+          if (targetItem)
+            return {
+              successCount: 1,
+              failCount: 0,
+              moved: [{ filename, from: sourceFolder, to: 'music' as CacheFolder }],
+            }
+          return { successCount: 0, failCount: 1, moved: [] }
+        }
+        throw copyError
+      }
 
       if (item.lyricFilename) {
         const sourceLrcPath = resolveCacheRelativePath(sourceDir, item.lyricFilename)
         const targetLrcPath = resolveCacheRelativePath(targetDir, item.lyricFilename)
         if (sourceLrcPath && targetLrcPath && fs.existsSync(sourceLrcPath)) {
-          fs.mkdirSync(path.dirname(targetLrcPath), { recursive: true, mode: 0o700 })
-          fs.copyFileSync(sourceLrcPath, targetLrcPath)
+          await fs.promises.mkdir(path.dirname(targetLrcPath), { recursive: true, mode: 0o700 })
+          try {
+            await fs.promises.copyFile(sourceLrcPath, targetLrcPath, fs.constants.COPYFILE_EXCL)
+          } catch (lrcError: any) {
+            if (lrcError?.code !== 'EEXIST') throw lrcError
+          }
         }
       }
 
