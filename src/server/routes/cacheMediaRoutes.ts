@@ -46,7 +46,7 @@ export const createCacheMediaRouter = (): Router => {
       username = reqUsername
     }
 
-    let decodedFilename = filename
+    let decodedFilename: string
     try {
       decodedFilename = decodeURIComponent(filename)
     } catch {

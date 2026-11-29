@@ -52,8 +52,8 @@ const handleFatalProcessError = (kind: string, error: unknown): void => {
 process.on('uncaughtException', err => handleFatalProcessError('uncaught exception', err))
 process.on('unhandledRejection', reason => handleFatalProcessError('unhandled rejection', reason))
 
-let envParams: Partial<Record<Exclude<ENV_PARAMS_Value_Type, 'LX_USER_'>, string>> = {}
-let envUsers: LX.User[] = []
+const envParams: Partial<Record<Exclude<ENV_PARAMS_Value_Type, 'LX_USER_'>, string>> = {}
+const envUsers: LX.User[] = []
 const envParamKeys = Object.values(ENV_PARAMS).filter(v => v != 'LX_USER_')
 
 {
@@ -165,7 +165,7 @@ const mergeConfigFileEnv = (config: Partial<Record<ENV_PARAMS_Value_Type, string
   const envLog = []
   for (const [k, v] of Object.entries(config).filter(([k]) => k.startsWith('env.'))) {
     const envKey = k.replace('env.', '') as keyof typeof envParams
-    let value = String(v)
+    const value = String(v)
     if (envParamKeys.includes(envKey)) {
       if (envParams[envKey] == null) {
         envLog.push(`${envKey}: [configured]`)
@@ -195,7 +195,7 @@ const margeConfig = (p: string, preserveUsers = false) => {
   }
   const newConfig = { ...global.lx.config }
   for (const key of Object.keys(defaultConfig) as Array<keyof LX.Config>) {
-    // @ts-expect-error
+    // @ts-expect-error 配置键来自默认配置，运行时按 key 动态读取
     if (config[key] !== undefined && !(preserveUsers && key === 'users')) newConfig[key] = config[key]
   }
   for (const [plainKey, hashKey] of [
@@ -235,10 +235,9 @@ if (dataConfigPath === p1 && !rootConfigLoaded) {
 if (dataConfigPath !== p1 && fs.existsSync(dataConfigPath) && !margeConfig(dataConfigPath)) {
   abortConfigLoad(dataConfigPath)
 }
-envParams.CONFIG_PATH &&
-  envParams.CONFIG_PATH !== dataConfigPath &&
-  fs.existsSync(envParams.CONFIG_PATH) &&
+if (envParams.CONFIG_PATH && envParams.CONFIG_PATH !== dataConfigPath && fs.existsSync(envParams.CONFIG_PATH)) {
   margeConfig(envParams.CONFIG_PATH)
+}
 const applyEnvironmentConfig = () => {
   global.lx.managedCredentials = {
     adminPassword: Boolean(envParams.FRONTEND_PASSWORD),
@@ -337,7 +336,7 @@ applyEnvironmentConfig()
 if (envUsers.length) {
   const users: LX.Config['users'] = []
   let u
-  for (let user of envUsers) {
+  for (const user of envUsers) {
     let isLikeJSON = true
     try {
       u = JSON.parse(user.password) as Omit<LX.User, 'name'>
@@ -477,20 +476,6 @@ for (const user of global.lx.config.users) {
 }
 
 initLogger()
-
-/**
- * Normalize a port into a number, string, or false.
- */
-
-function normalizePort(val: string) {
-  const port = parseInt(val, 10)
-
-  if (isNaN(port) || port < 1) {
-    // named pipe
-    exit(`port illegal: ${val}`)
-  }
-  return port
-}
 
 /**
  * Get port from environment and store in Express.

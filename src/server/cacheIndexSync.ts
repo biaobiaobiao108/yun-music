@@ -79,9 +79,9 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         if (stats.isSymbolicLink() || !stats.isFile()) continue
 
         // Try to find if this file is already known in index by its filename
-        let existingEntry = filenameToItemMap.get(file)
+        const existingEntry = filenameToItemMap.get(file)
         let existing = existingEntry?.item
-        let oldKey = existingEntry?.key
+        const oldKey = existingEntry?.key
         const originalItemId = existing?.id
         const originalItemQuality = existing?.quality
         let itemChanged = false

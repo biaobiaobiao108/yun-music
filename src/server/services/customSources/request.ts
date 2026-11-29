@@ -101,25 +101,6 @@ interface UserApiInfo {
   persist?: boolean
 }
 
-// 加载的 API 实例
-const loadedApis = new Map<string, any>()
-const USER_API_SYNC_TIMEOUT_MS = 5_000
-const USER_API_REQUEST_TIMEOUT_MS = 60_000
-const USER_API_UNLOAD_TIMEOUT_MS = 10_000
-const MAX_USER_API_TIMERS = 256
-const MAX_USER_API_TIMER_DELAY_MS = 24 * 60 * 60 * 1000
-const MAX_USER_API_UNLOAD_HANDLERS = 64
-
-const normalizeUserApiTimerDelay = (delay: unknown, fallback = 0): number => {
-  try {
-    const parsed = Number(delay)
-    if (!Number.isFinite(parsed)) return fallback
-    return Math.min(Math.max(Math.floor(parsed), 0), MAX_USER_API_TIMER_DELAY_MS)
-  } catch {
-    return fallback
-  }
-}
-
 // API 初始化状态追踪 map<id, status>
 const apiStatus = new Map<string, { status: 'success' | 'failed'; error?: string }>()
 
@@ -163,7 +144,8 @@ export function extractMetadata(script: string): Partial<UserApiInfo> {
 // 创建 lx.request 包装器（基于 Bun 原生 fetch）
 type CleanupRegistration = (cleanup: () => void) => () => void
 type PendingRequestRegistration = (abort: () => void) => () => void
-type SandboxCallbackInvoker = (handler: Function, args?: any[]) => unknown
+type SandboxCallback = (...args: any[]) => any
+type SandboxCallbackInvoker = (handler: SandboxCallback, args?: any[]) => unknown
 
 export function createLxRequest(
   registerCleanup?: CleanupRegistration,
@@ -171,7 +153,7 @@ export function createLxRequest(
   invokeSandboxCallback?: SandboxCallbackInvoker,
   isDisposed?: () => boolean,
 ) {
-  return (url: string, options: any, callback: Function) => {
+  return (url: string, options: any, callback: SandboxCallback) => {
     if (typeof callback !== 'function') return () => {}
     const dispatchCallback = (...args: any[]) => {
       try {

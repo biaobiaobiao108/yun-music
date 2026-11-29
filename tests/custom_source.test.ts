@@ -554,9 +554,6 @@ describe('Custom Source Security and Isolation', () => {
       }),
     )
     try {
-      let capturedResp: any = null
-      let capturedBody: any = null
-
       const script = `
         lx.on('request', ({ action, source, info }) => {
           return new Promise((resolve, reject) => {

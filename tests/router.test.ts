@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test'
-import { Router, corsMiddleware, securityHeadersMiddleware, HttpContext } from '@/server/core'
+import { Router, corsMiddleware, securityHeadersMiddleware } from '@/server/core'
 
 describe('Core Router & HttpContext', () => {
   test('Exact route match and JSON response', async () => {
@@ -301,7 +301,7 @@ describe('Core Router & HttpContext', () => {
     const router = new Router()
     let intercepted = false
 
-    router.use('/api/custom-source/*', async (ctx, next) => {
+    router.use('/api/custom-source/*', async ctx => {
       intercepted = true
       return ctx.fail(403, '访问受限')
     })

@@ -162,12 +162,14 @@ export const createMusicCatalogRouter = (): Router => {
   // 19. 歌曲评论 API
   router.post('/api/music/comment', async ctx => {
     try {
-      let { songInfo, type, page, limit } = await ctx.bodyJson<{
+      const request = await ctx.bodyJson<{
         songInfo?: any
         type?: string
         page?: number
         limit?: number
       }>(MAX_MUSIC_JSON_BODY_BYTES)
+      let { songInfo, page, limit } = request
+      const { type } = request
       page = boundedInt(String(page ?? ''), 1, 1, 1000)
       limit = boundedInt(String(limit ?? ''), 20, 1, 100)
       songInfo = normalizeSongInfo(songInfo)

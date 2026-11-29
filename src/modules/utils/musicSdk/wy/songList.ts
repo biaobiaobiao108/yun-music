@@ -89,7 +89,7 @@ export default {
     })
     const { statusCode, body } = await requestObj_listDetail.promise
     if (statusCode !== 200 || body.code !== this.successCode)
-      return this.getListDetail(id, pageNumber, pageLimit, ++tryNum)
+      return this.getListDetail(id, pageNumber, pageLimit, tryNum + 1)
 
     const trackIds = Array.isArray(body.playlist?.trackIds) ? body.playlist.trackIds : []
     const total = trackIds.length || body.playlist?.tracks?.length || 0
@@ -103,7 +103,7 @@ export default {
       } catch (err: any) {
         console.log(err)
         if (err.message === 'try max num') throw err
-        return this.getListDetail(id, pageNumber, pageLimit, ++tryNum)
+        return this.getListDetail(id, pageNumber, pageLimit, tryNum + 1)
       }
     } else if (trackIds.length === 0 && Array.isArray(body.playlist?.tracks)) {
       // 兼容部分接口只返回 tracks、不返回 trackIds 的响应。

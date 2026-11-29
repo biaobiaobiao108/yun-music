@@ -113,7 +113,7 @@ export const getFileName = (songInfo: any, quality?: string, isOnlyDownload?: bo
   const albumValue = songInfo.albumName || songInfo.meta?.albumName || 'Unknown Album'
   const albumStr = sanitizeFilename(albumValue)
 
-  let baseName = ''
+  let baseName: string
   if (currentNamingPattern === CACHE_NAMING_PATTERNS.SIMPLE) {
     baseName = `${nameStr} - ${singerStr} - ${sanitizeFilename(q)} - ${albumStr}`
   } else {

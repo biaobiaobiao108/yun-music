@@ -71,12 +71,7 @@ export async function handleValidate(ctx: HttpContext): Promise<Response> {
   try {
     requireAdmin(ctx)
     const body = await readBody(ctx)
-    const { script, username } = JSON.parse(body)
-
-    const targetOwner =
-      username && username !== 'default'
-        ? getRequestedOwner(ctx, username)
-        : verifyUserAuth(ctx) || (requireAdmin(ctx), 'open')
+    const { script } = JSON.parse(body)
 
     if (!script || typeof script !== 'string') {
       throw new Error('Invalid script content')
@@ -243,7 +238,7 @@ async function downloadRemoteCustomSource(rawUrl: string): Promise<string> {
       })
     } catch (error) {
       if (error instanceof Error && error.message === 'Remote response is too large') {
-        throw new Error('Remote script is too large')
+        throw new Error('Remote script is too large', { cause: error })
       }
       throw error
     }
@@ -552,7 +547,7 @@ export async function handleToggle(ctx: HttpContext): Promise<Response> {
       throw new Error('enabled must be a boolean')
     }
 
-    let targetOwner = getRequestedOwner(ctx, username)
+    const targetOwner = getRequestedOwner(ctx, username)
 
     // 检查权限限制
     if (targetOwner === 'open') {
@@ -562,8 +557,8 @@ export async function handleToggle(ctx: HttpContext): Promise<Response> {
     }
 
     return await withSourceMutationLocks([targetOwner, 'open'], async () => {
-      let sourcesDir = getSourceDir(targetOwner)
-      let metaPath = path.join(sourcesDir, 'sources.json')
+      const sourcesDir = getSourceDir(targetOwner)
+      const metaPath = path.join(sourcesDir, 'sources.json')
 
       let target: any = null
       let sources: any[] = []
@@ -618,7 +613,7 @@ export async function handleReorder(ctx: HttpContext): Promise<Response> {
     }
     for (const id of sourceIds) assertSafePathSegment(id, 'source id')
 
-    let targetOwner = getRequestedOwner(ctx, username)
+    const targetOwner = getRequestedOwner(ctx, username)
 
     // 检查权限限制 (公开源排序)
     if (targetOwner === 'open') {
@@ -628,9 +623,9 @@ export async function handleReorder(ctx: HttpContext): Promise<Response> {
     }
 
     return await withSourceMutationLock(targetOwner, async () => {
-      let sourcesDir = getSourceDir(targetOwner)
-      let metaPath = path.join(sourcesDir, 'sources.json')
-      let orderPath = path.join(sourcesDir, 'order.json')
+      const sourcesDir = getSourceDir(targetOwner)
+      const metaPath = path.join(sourcesDir, 'sources.json')
+      const orderPath = path.join(sourcesDir, 'order.json')
 
       if (!fs.existsSync(sourcesDir)) {
         fs.mkdirSync(sourcesDir, { recursive: true })
@@ -650,7 +645,7 @@ export async function handleReorder(ctx: HttpContext): Promise<Response> {
             currentSourcesMap.delete(id)
           }
         }
-        for (const [id, source] of currentSourcesMap) {
+        for (const source of currentSourcesMap.values()) {
           newSources.push(source)
         }
         writeJsonFileAtomic(metaPath, newSources)
@@ -857,7 +852,7 @@ export async function handleAssign(ctx: HttpContext): Promise<Response> {
               writeJsonFileAtomic(statesPath, states)
             }
           } catch (error: any) {
-            throw new Error(`清理音源状态失败：${error?.message || error}`)
+            throw new Error(`清理音源状态失败：${error?.message || error}`, { cause: error })
           }
         }
         fs.unlinkSync(sourceScriptPath)

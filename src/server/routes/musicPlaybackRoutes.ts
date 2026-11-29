@@ -20,11 +20,13 @@ export const createMusicPlaybackRouter = (): Router => {
     const verifiedUsername = verifyUserAuth(ctx) || 'open'
 
     try {
-      let { songInfo, quality, enableAutoSwitchApiSource } = await ctx.bodyJson<{
+      const request = await ctx.bodyJson<{
         songInfo?: any
         quality?: string
         enableAutoSwitchApiSource?: boolean
       }>(MAX_MUSIC_JSON_BODY_BYTES)
+      let { songInfo } = request
+      const { quality, enableAutoSwitchApiSource } = request
 
       songInfo = normalizeSongInfo(songInfo)
       if (!songInfo) {
@@ -153,7 +155,9 @@ export const createMusicPlaybackRouter = (): Router => {
     const verifiedUsername = verifyUserAuth(ctx) || 'open'
 
     try {
-      let { songInfo, quality } = await ctx.bodyJson<{ songInfo?: any; quality?: string }>(MAX_MUSIC_JSON_BODY_BYTES)
+      const request = await ctx.bodyJson<{ songInfo?: any; quality?: string }>(MAX_MUSIC_JSON_BODY_BYTES)
+      let { songInfo } = request
+      const { quality } = request
       songInfo = normalizeSongInfo(songInfo)
       if (!songInfo || !songInfo.source || !quality) {
         throw new Error('Invalid quality size request')

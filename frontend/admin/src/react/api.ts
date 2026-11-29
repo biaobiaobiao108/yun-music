@@ -1,5 +1,4 @@
 import { requestBlob, requestJson } from '../../../shared/src/http'
-import { parseByteSize } from '../../../shared/src/runtime'
 import type { RuntimeConfig } from '../../../shared/src/runtime'
 
 export type AdminUser = { name: string; hasPassword?: boolean }

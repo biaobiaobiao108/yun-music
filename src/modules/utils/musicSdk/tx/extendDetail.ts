@@ -1,8 +1,5 @@
 import { httpFetch } from '../../request'
 import singer, { filterMusicInfoItem } from './singer'
-import { formatSingerName } from '../utils'
-
-const MUSICU_URL = 'https://u.y.qq.com/cgi-bin/musicu.fcg'
 
 // 获取专辑内歌曲 (参考 qq-music-api.js 的 getAlbumSongList)
 const getAlbumSongsApi = async (albummid: any) => {

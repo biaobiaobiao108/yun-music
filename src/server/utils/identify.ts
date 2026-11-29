@@ -84,7 +84,7 @@ export async function getFingerprint(filePath: string): Promise<{ fingerprint: s
     }
     return result
   } catch (error: any) {
-    throw new Error(error.killed ? '音频指纹提取超时' : `fpcalc 报错: ${error.message}`)
+    throw new Error(error.killed ? '音频指纹提取超时' : `fpcalc 报错: ${error.message}`, { cause: error })
   }
 }
 
@@ -113,7 +113,7 @@ export async function lookupSong(fingerprint: string, duration: number): Promise
 
     return await response.json()
   } catch (error: any) {
-    throw new Error(`AcoustID 查询失败: ${error.message}`)
+    throw new Error(`AcoustID 查询失败: ${error.message}`, { cause: error })
   }
 }
 

@@ -86,7 +86,7 @@ export const createStaticRouter = (): Router => {
   const router = new Router()
 
   // 1. 动态前端运行时配置注入 (/js/config.js)
-  router.get('/js/config.js', async ctx => {
+  router.get('/js/config.js', async () => {
     const staticRoot = global.lx?.staticPath ?? path.join(process.cwd(), 'public')
     const staticConfigPath = path.join(staticRoot, 'js', 'config.js')
     let version = 'v2.0.0'
@@ -139,7 +139,6 @@ export const createStaticRouter = (): Router => {
     }
 
     const config = (global.lx?.config ?? {}) as any
-    const staticRoot = global.lx?.staticPath ?? path.join(process.cwd(), 'public')
     const playerPath = config['player.path'] ?? '/music'
     const adminPath = config['admin.path'] ?? ''
 
@@ -214,7 +213,7 @@ export const createStaticRouter = (): Router => {
       }
 
       const subPath = ctx.pathname.slice(normalizedPrefix.length)
-      let targetPath = ''
+      let targetPath: string
       if (subPath === '/' || subPath === '') {
         targetPath = 'music/index.html'
       } else if (isLoginPage) {

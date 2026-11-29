@@ -21,7 +21,7 @@ import {
   isPlaceholderCoverUrl,
   readEmbeddedCoverState,
 } from './cacheMetadata'
-import { ensureCacheDir, getCacheDir, normalizeCacheUsername } from './cachePaths'
+import { getCacheDir, normalizeCacheUsername } from './cachePaths'
 import { beginCachePostProcess, withCachePostProcess } from './cachePostProcess'
 import { bindCacheProgress, cacheProgress, setCacheProgress } from './cacheProgress'
 import { promoteCachedSongToMusic, removeDuplicateCacheForSong } from './cacheTransfer'
@@ -271,7 +271,6 @@ export const downloadAndCache = async (
   // when a cache miss will actually start a network download.
   const safeUrl = await assertSafeRemoteHttpUrl(url)
   if (signal?.aborted) throw new Error('Aborted')
-  url = safeUrl.toString()
   console.log(`[FileCache] Starting download for: ${baseName}`)
 
   return new Promise<void>((resolve, reject) => {
@@ -647,33 +646,32 @@ export const downloadAndCache = async (
                   )
                 }
               } finally {
-                imageBuffer = undefined
                 releasePostProcess?.()
-                if (signal?.aborted) {
-                  fail(new Error('Aborted'))
-                  return
-                }
-                if (!fs.existsSync(finalPath)) {
-                  fail(new Error('Downloaded file is missing after processing'))
-                  return
-                }
-
-                setCacheProgress(progressKey, {
-                  progress: 100,
-                  status: 'finished',
-                  total: total || received,
-                  received,
-                  speed: 0,
-                  updatedAt: Date.now(),
-                })
-                invalidateGlobalCacheStats()
-                settle(() => {
-                  resolve()
-                  void checkAndCleanupCache(username).catch(cleanupErr => {
-                    console.warn('[FileCache] Cache cleanup failed:', cleanupErr)
-                  })
-                })
               }
+              if (signal?.aborted) {
+                fail(new Error('Aborted'))
+                return
+              }
+              if (!fs.existsSync(finalPath)) {
+                fail(new Error('Downloaded file is missing after processing'))
+                return
+              }
+
+              setCacheProgress(progressKey, {
+                progress: 100,
+                status: 'finished',
+                total: total || received,
+                received,
+                speed: 0,
+                updatedAt: Date.now(),
+              })
+              invalidateGlobalCacheStats()
+              settle(() => {
+                resolve()
+                void checkAndCleanupCache(username).catch(cleanupErr => {
+                  console.warn('[FileCache] Cache cleanup failed:', cleanupErr)
+                })
+              })
             })
           } catch (error: any) {
             releasePostProcess?.()

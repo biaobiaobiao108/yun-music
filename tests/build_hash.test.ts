@@ -3,6 +3,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+const removeFixture = (directory: string) => {
+  const relative = path.relative(os.tmpdir(), directory)
+  if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Unsafe fixture cleanup path')
+  fs.rmSync(directory, { recursive: true, force: true })
+}
+
 test('build metadata recovers an empty config and preserves existing version fields', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yun-build-hash-'))
   const script = path.join(directory, 'scripts', 'update-build-hash.js')
@@ -30,9 +36,7 @@ test('build metadata recovers an empty config and preserves existing version fie
       } else expect(result).toContain("version: 'v2.0.0'")
     }
   } finally {
-    const relative = path.relative(os.tmpdir(), directory)
-    if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Unsafe fixture cleanup path')
-    fs.rmSync(directory, { recursive: true, force: true })
+    removeFixture(directory)
   }
 })
 
@@ -67,8 +71,6 @@ test('build metadata is stable when generated assets are unchanged', async () =>
     fs.writeFileSync(frontend, 'export const view = 2\n')
     expect(await run()).not.toBe(first)
   } finally {
-    const relative = path.relative(os.tmpdir(), directory)
-    if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Unsafe fixture cleanup path')
-    fs.rmSync(directory, { recursive: true, force: true })
+    removeFixture(directory)
   }
 })

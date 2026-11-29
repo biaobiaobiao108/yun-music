@@ -11,6 +11,7 @@ export const assertSafePathSegment = (value: unknown, label = 'path segment'): s
   if (typeof value !== 'string' || value.length === 0 || value === '.' || value === '..') {
     throw new Error(`Invalid ${label}`)
   }
+  // eslint-disable-next-line no-control-regex -- 校验路径片段中的控制字符
   if (value.length > 128 || value.includes('\0') || /[\u0000-\u001f\u007f]/.test(value)) {
     throw new Error(`Invalid ${label}`)
   }

@@ -196,7 +196,6 @@ function requestSongUrl(
   const performanceName = songUrlPerformanceName(key)
   markPlayerPerformance(`${performanceName}:start`)
   const controller = new AbortController()
-  let entry: PendingSongUrlRequest
   const request = playerApi
     .songUrl(song, quality, controller.signal, enableAutoSwitchSource, priority)
     .then(
@@ -236,7 +235,7 @@ function requestSongUrl(
       entry.settled = true
       if (pendingSongUrlRequests.get(key) === entry) pendingSongUrlRequests.delete(key)
     })
-  entry = { promise: request, controller, consumers: 0, settled: false }
+  const entry: PendingSongUrlRequest = { promise: request, controller, consumers: 0, settled: false }
   pendingSongUrlRequests.set(key, entry)
   return joinSongUrlRequest(entry, signal)
 }
@@ -1140,7 +1139,6 @@ export function AudioRuntime() {
     if (!hasStoredCacheUrl) notifyPlayback('检查缓存')
     void (async () => {
       try {
-        const prefetchKey = songUrlCacheKey(currentSong, quality)
         const result = hasStoredCacheUrl
           ? { url: storedCacheUrl, fromCache: true, sourceName: '本地缓存' }
           : await requestSongUrl(currentSong, quality, enableAutoSwitchSource, controller.signal)

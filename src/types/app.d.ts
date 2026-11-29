@@ -1,4 +1,3 @@
-/* eslint-disable no-var */
 declare global {
   interface Lx {
     logPath: string

@@ -73,7 +73,7 @@ const scanGlobalCacheStats = (): CacheStatsSummary => {
 
   for (const location of getCacheLocations()) {
     for (const folder of roots) {
-      let baseDir = ''
+      let baseDir: string
       if (location === CACHE_ROOTS.DATA) {
         const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
         baseDir = path.join(dataPath, folder)
@@ -82,7 +82,7 @@ const scanGlobalCacheStats = (): CacheStatsSummary => {
       }
       if (!fs.existsSync(baseDir)) continue
 
-      let userEntries: fs.Dirent[] = []
+      let userEntries: fs.Dirent[]
       try {
         userEntries = fs.readdirSync(baseDir, { withFileTypes: true })
       } catch {

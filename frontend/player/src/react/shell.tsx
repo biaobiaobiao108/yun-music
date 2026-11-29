@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from 'react'
 import { AudioRuntime } from './audio_runtime'
-import { playerApi, playlistIcon, type CacheTask } from './api'
+import { playlistIcon, type CacheTask } from './api'
 import { Button, Drawer, DrawerState, Icon, Loading, Modal, SafeImage, SongEqualizer, ToastRegion } from './components'
 import {
   HomeView,
@@ -1292,12 +1292,10 @@ export function PlayerShell() {
   const immersiveLyrics = usePlayerUiStore(state => state.immersiveLyrics)
   const setImmersiveLyrics = usePlayerUiStore(state => state.setImmersiveLyrics)
   const closeAddToList = usePlayerUiStore(state => state.closeAddToList)
-  const currentSong = usePlaybackStore(state => state.currentSong)
   const togglePlayback = usePlaybackStore(state => state.toggle)
   const seekPlayback = usePlaybackStore(state => state.seek)
   const toggleMute = usePlaybackStore(state => state.toggleMute)
   const nextPlayback = usePlaybackStore(state => state.next)
-  const previousPlayback = usePlaybackStore(state => state.previous)
   const hydratePlayback = usePlaybackStore(state => state.hydrate)
   const hydrateSettings = useSettingsStore(state => state.hydrate)
   const hydrateLibrary = useLibraryStore(state => state.hydrate)

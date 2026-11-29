@@ -13,7 +13,7 @@ import {
   StatCard,
   formatUptime,
 } from './components'
-import { useAdminStore, type AdminView } from './store'
+import { useAdminStore } from './store'
 import { formatBytes } from '../../../shared/src/runtime'
 import { ViewFrame } from './view_frame'
 

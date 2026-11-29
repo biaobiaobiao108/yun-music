@@ -1,7 +1,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { assertSafePathSegment, resolveInside } from '@/utils/pathSecurity'
-import { extractMetadata, type UserApiInfo } from './metadata'
+import { extractMetadata } from './metadata'
 import { apiStatus, getApiKey, loadedApis } from './registry'
 import { loadUserApi } from './runtime'
 

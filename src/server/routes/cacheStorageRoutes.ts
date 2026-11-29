@@ -261,7 +261,7 @@ export const createCacheStorageRouter = (): Router => {
       }
     }
 
-    let username = '_open'
+    let username: string
 
     if (isAdmin && reqUsername && !isPublicAlias) {
       try {

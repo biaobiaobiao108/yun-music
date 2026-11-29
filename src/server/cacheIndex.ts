@@ -276,7 +276,7 @@ class CacheIndexManager {
     return map
   }
 
-  save(username: string, folder: 'cache' | 'music', location?: string) {
+  save(_username: string, _folder: 'cache' | 'music', _location?: string) {
     // In SQLite mode, update() directly persists records, so save() is a no-op kept for API compatibility.
   }
 
@@ -432,7 +432,7 @@ class CacheIndexManager {
     }
   }
 
-  discard(username: string, folder: 'cache' | 'music', location?: string) {
+  discard(_username: string, _folder: 'cache' | 'music', _location?: string) {
     // No-op for SQLite since queries are directly executed against the database
   }
 
@@ -493,7 +493,7 @@ export const isUsableCacheFile = (filePath: string | null) => {
     return cached.usable
   }
   cacheFileAvailability.delete(filePath)
-  let usable = false
+  let usable: boolean
   try {
     const stats = fs.statSync(filePath)
     usable = stats.isFile() && stats.size > 0

@@ -15,13 +15,13 @@ const filterExtendedLyricLabel = (lrcTimeLabels: Set<string>, extendedLyric: str
   const lines: string[] = []
   for (let i = 0; i < extendedLines.length; i++) {
     let line = extendedLines[i].trim()
-    let result = timeFieldExp.exec(line)
+    const result = timeFieldExp.exec(line)
     if (!result) continue
 
     const timeField = result[0]
     const text = line.replace(timeFieldExp, '').trim()
     if (!text) continue
-    let times = timeField.match(timeExp)
+    const times = timeField.match(timeExp)
     if (times == null) continue
 
     const newTimes = times.filter((time: string) => {
@@ -44,14 +44,14 @@ const parseLrcTimeLabel = (lrc: string) => {
   const length = lines.length
   for (let i = 0; i < length; i++) {
     const line = lines[i].trim()
-    let result = timeFieldExp.exec(line)
+    const result = timeFieldExp.exec(line)
     if (result) {
       const timeField = result[0]
       const text = line.replace(timeFieldExp, '').trim()
       if (text) {
         const times = timeField.match(timeExp)
         if (times == null) continue
-        for (let time of times) {
+        for (const time of times) {
           linesSet.add(formatTimeLabel(time))
         }
       }
@@ -62,7 +62,7 @@ const parseLrcTimeLabel = (lrc: string) => {
 }
 
 const buildAwlyric = (lrcData: any) => {
-  let lrc: string[] = []
+  const lrc: string[] = []
   if (lrcData.lyric) {
     lrc.push(`lrc:${Buffer.from(lrcData.lyric.trim(), 'utf-8').toString('base64')}`)
   }

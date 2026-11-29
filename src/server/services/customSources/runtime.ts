@@ -1,7 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import * as crypto from 'node:crypto'
-import * as fs from 'node:fs'
-import * as path from 'node:path'
 import * as vm from 'node:vm'
 import { extractMetadata, type UserApiInfo } from './metadata'
 import { createLxRequest, decontextify } from './request'
@@ -24,14 +22,16 @@ const normalizeUserApiTimerDelay = (delay: unknown, fallback = 0): number => {
   }
 }
 
+type SandboxCallback = (...args: any[]) => any
+
 export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
   // 从脚本中提取元数据
   const metadata = extractMetadata(apiInfo.script)
   const fullApiInfo = { ...apiInfo, ...metadata }
 
   // 创建事件处理映射
-  const eventHandlers = new Map<string, Function>()
-  const unloadHandlers = new Set<Function>()
+  const eventHandlers = new Map<string, SandboxCallback>()
+  const unloadHandlers = new Set<SandboxCallback>()
   const cleanupHandlers = new Set<() => void>()
   const timeoutHandles = new Set<ReturnType<typeof setTimeout>>()
   const intervalHandles = new Set<ReturnType<typeof setInterval>>()
@@ -43,7 +43,7 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
   let callbackScript: vm.Script | null = null
   let sandbox: any = null
 
-  const invokeSandboxCallback = (handler: Function, args: any[] = []): unknown => {
+  const invokeSandboxCallback = (handler: SandboxCallback, args: any[] = []): unknown => {
     if (!vmContext || !callbackScript || !sandbox) return undefined
     const hasPrevHandler = Object.prototype.hasOwnProperty.call(sandbox, '__lxCallbackHandler')
     const prevHandler = sandbox.__lxCallbackHandler
@@ -85,8 +85,7 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     if (timeoutHandles.size + intervalHandles.size >= MAX_USER_API_TIMERS) {
       throw new Error('自定义源定时器数量超过限制')
     }
-    let timer: ReturnType<typeof setTimeout>
-    timer = setTimeout(() => {
+    const timer = setTimeout(() => {
       timeoutHandles.delete(timer)
       runTimerCallback(handler, args)
     }, normalizeUserApiTimerDelay(delay))
@@ -254,7 +253,7 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
         if (initReject) initReject(error)
       }
     },
-    on: (eventName: string, handler: Function) => {
+    on: (eventName: string, handler: SandboxCallback) => {
       if (disposed) throw new Error('自定义源已卸载')
       // console.log(`[UserApi-${fullApiInfo.name}] on:`, eventName)
       if (eventName === 'request') {
@@ -295,7 +294,7 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     TextEncoder,
     TextDecoder,
     process: {
-      nextTick: (fn: Function, ...args: any[]) => trackedSetTimeout(() => fn(...args), 0),
+      nextTick: (fn: SandboxCallback, ...args: any[]) => trackedSetTimeout(() => fn(...args), 0),
       env: { NODE_ENV: process.env.NODE_ENV || 'production' },
     },
     lx: lxObject,
@@ -427,7 +426,7 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
           if (e?.name === 'AbortError') throw e
           if (/Script execution timed out after 5000ms/.test(String(e?.message || ''))) {
             abortRequestsStartedByCall?.()
-            throw new Error('自定义源同步处理超时')
+            throw new Error('自定义源同步处理超时', { cause: e })
           }
           console.error(`[UserApi-${fullApiInfo.name}] callRequest Error:`, e.message)
           throw e

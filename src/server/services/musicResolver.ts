@@ -55,7 +55,7 @@ export const clearServerSourceMatchCache = (username?: string) => {
 export const normalizeSongMatchText = (value: unknown) =>
   String(value || '')
     .toLowerCase()
-    .replace(/[（(\[].*?[）)\]]/g, '')
+    .replace(/[[（(].*?[）)\]]/g, '')
     .replace(/[\s\p{P}\p{S}]/gu, '')
 
 export const normalizeSongNameText = (value: unknown) =>

@@ -20,7 +20,7 @@
 - 每次提交包含代码改动时，提交前按顺序执行：
   1. 运行 `bun run format`。
   2. 检查格式化产生的 diff，确认没有无关改动。
-  3. 依次运行 `bun check`、`bun test --check` 和 `bun run build`。
+  3. 依次运行 `bun run lint`、`bun check`、`bun test --check` 和 `bun run build`。
 - 修改 `frontend/` 或 `frontend/styles/` 后，还要运行 `bun run build:frontend`；改动发布资源引用时再运行 `bun run check:frontend-assets`。
 - 检查全部通过后再提交。代码再次改动后，从格式化开始重跑完整流程；任一检查失败，修复后重新验证。
 - 仅修改文档时可跳过上述代码检查。

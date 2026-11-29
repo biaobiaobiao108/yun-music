@@ -94,12 +94,12 @@ export default {
     })
   },
   filterInfoHotTag(html: any) {
-    let hotTag = html.match(this.regExps.hotTagHtml)
+    const hotTag = html.match(this.regExps.hotTagHtml)
     const hotTags: any[] = []
     if (!hotTag) return hotTags
 
     hotTag.forEach((tagHtml: any) => {
-      let result = tagHtml.match(this.regExps.hotTag)
+      const result = tagHtml.match(this.regExps.hotTag)
       if (!result) return
       hotTags.push({
         id: parseInt(result[1]),
@@ -212,7 +212,7 @@ export default {
     })
     const { body } = await requestObj_listDetail.promise
 
-    if (body.code !== this.successCode) return this.getListDetail(id, pageNumber, pageLimit, ++tryNum)
+    if (body.code !== this.successCode) return this.getListDetail(id, pageNumber, pageLimit, tryNum + 1)
     const cdlist = body.cdlist[0]
     const allSongs = this.filterListDetail(cdlist.songlist || [])
     const rangeStart = (pageNumber - 1) * pageLimit

@@ -111,7 +111,6 @@ export async function callUserApiGetMusicUrl(
     delete normalizedSongInfo.hash
   }
 
-  let supportedCount = 0
   let lastError: Error | null = null
   const sourceRoot = getSourceRoot()
 
@@ -175,7 +174,7 @@ export async function callUserApiGetMusicUrl(
     candidates = [candidates[0]]
   }
 
-  supportedCount = candidates.length
+  const supportedCount = candidates.length
 
   if (supportedCount === 0) {
     const errMsg = `未找到支持 ${source} 平台的自定义源，请联系管理员配置或启用相关源`

@@ -25,6 +25,7 @@ export const normalizeConfiguredPath = (value: unknown, fallback: string, allowE
   if (typeof value !== 'string') return fallback
   const trimmed = value.trim()
   if (!trimmed && allowEmpty) return ''
+  // eslint-disable-next-line no-control-regex -- 校验路径中的控制字符
   if (!trimmed.startsWith('/') || /[\u0000-\u001f\\]/.test(trimmed)) throw new Error('路径格式无效')
   const parts = trimmed.split('/').filter(Boolean)
   if (parts.some(part => part === '.' || part === '..')) throw new Error('路径不能包含 . 或 ..')
@@ -103,6 +104,7 @@ export const normalizeProxyAddress = (value: unknown): string => {
   if (typeof value !== 'string') throw new Error('代理地址格式无效')
   const address = value.trim()
   if (!address) return ''
+  // eslint-disable-next-line no-control-regex -- 校验代理地址中的控制字符
   if (address.length > 2048 || /[\u0000-\u001f\u007f]/.test(address)) {
     throw new Error('代理地址格式无效')
   }
@@ -158,6 +160,7 @@ export const applyValidatedConfig = async (
   if (
     typeof restored.bindIP === 'string' &&
     restored.bindIP.length <= 256 &&
+    // eslint-disable-next-line no-control-regex -- 校验监听地址中的控制字符
     !/[\u0000-\u001f\u007f]/.test(restored.bindIP)
   ) {
     config.bindIP = restored.bindIP
@@ -296,6 +299,7 @@ export const updateServerConfig = async (newConfig: Record<string, any>): Promis
       if (
         typeof newConfig.serverName !== 'string' ||
         newConfig.serverName.length > 256 ||
+        // eslint-disable-next-line no-control-regex -- 校验服务名称中的控制字符
         /[\u0000-\u001f\u007f]/.test(newConfig.serverName)
       ) {
         reject('服务名称格式无效')

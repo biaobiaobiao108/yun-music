@@ -126,7 +126,7 @@ const copySongField = (source: any, target: Record<string, any>, key: string, st
       target[key] = Object.fromEntries(
         Object.entries(value)
           .slice(0, MAX_SONG_COLLECTION_ITEMS)
-          .map(([entryKey, entryValue], index) => [
+          .map(([entryKey, entryValue]) => [
             limitText(entryKey, 64, `songInfo.${key} key`, strict),
             copySongScalar(entryValue, `${key}.${entryKey}`, strict),
           ])

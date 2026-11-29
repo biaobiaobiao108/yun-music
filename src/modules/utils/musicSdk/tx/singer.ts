@@ -63,9 +63,9 @@ const createMusicuFetch = async (data: any, options: any = {}, retryNum: any = 0
     }).promise
   } catch (err: any) {
     console.log(err)
-    return createMusicuFetch(data, options, ++retryNum)
+    return createMusicuFetch(data, options, retryNum + 1)
   }
-  if (result.statusCode !== 200 || result.body.code != 0) return createMusicuFetch(data, options, ++retryNum)
+  if (result.statusCode !== 200 || result.body.code != 0) return createMusicuFetch(data, options, retryNum + 1)
 
   return result.body
 }
@@ -131,7 +131,7 @@ export default {
    * @param {*} page
    * @param {*} limit
    */
-  getAlbumList(id: any, page: any = 1, limit: any = 10, order: any = 'hot') {
+  getAlbumList(id: any, page: any = 1, limit: any = 10, _order: any = 'hot') {
     return createMusicuFetch({
       singerAlbum: {
         method: 'get_singer_album',

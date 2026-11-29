@@ -477,7 +477,6 @@ describe('React player navigation and state restoration', () => {
 
   it('keeps the love page separate from custom playlists while preserving legacy list data', () => {
     const api = read('frontend/player/src/react/api.ts')
-    const store = read('frontend/player/src/react/store.ts')
     const library = read('frontend/player/src/react/store/library.ts')
     const shell = read('frontend/player/src/react/shell.tsx')
     const views = read('frontend/player/src/react/views.tsx')

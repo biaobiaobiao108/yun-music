@@ -52,7 +52,7 @@ export const normalizeCacheUsername = (username?: string): string => {
 export const getCacheDir = (username?: string, isOnlyDownload?: boolean, location?: string, create = true) => {
   const folderName = isOnlyDownload ? 'music' : 'cache'
   const loc = location || currentCacheLocation
-  let baseDir = ''
+  let baseDir: string
   if (loc === CACHE_ROOTS.DATA) {
     const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
     baseDir = path.join(dataPath, folderName)

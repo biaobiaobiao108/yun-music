@@ -92,7 +92,7 @@ function groupWordGlyphs(glyphs: RhythmGlyph[]): RhythmGlyph[] {
     if (
       lyricPunctuation.test(text) &&
       activeKind === 'word' &&
-      /^[’'\-]$/u.test(text) &&
+      /^[’'-]$/u.test(text) &&
       lyricWordCharacter.test(previous)
     ) {
       breakBeforeWord = false
@@ -158,7 +158,8 @@ export function buildRhythmPhrases(line: LyricLine, endTime: number, maxRows = 4
     if (/^\s+$/u.test(text)) return { text, time, duration: 0 }
     estimatedIndex += 1
     const previous = characters[index - 1] ?? ''
-    const boundary = !previous || (decoration(previous) && !/^[’'\-]$/u.test(previous))
+    const boundary = !previous || (decoration(previous) && !/^[’'-]$/u.test(previous))
+    // eslint-disable-next-line no-control-regex -- 用 Latin-1 边界判断中文和全角字符
     const spark = !decoration(text) && (/[^\x00-\xff]/u.test(text) || boundary)
     return { text, time, duration: estimatedDuration, spark }
   })
@@ -168,6 +169,7 @@ export function buildRhythmPhrases(line: LyricLine, endTime: number, maxRows = 4
   let run: RhythmGlyph[] = []
   const flushRun = () => {
     if (!run.length) return
+    // eslint-disable-next-line no-control-regex -- 用 Latin-1 边界判断中文和全角字符
     const cjk = run.some(glyph => /[^\x00-\xff]/u.test(glyph.text) && !/[\p{P}\s]/u.test(glyph.text))
     const pieces = cjk && run.length > 6 ? Math.ceil(run.length / 4) : 1
     for (let i = 0; i < pieces; i += 1) {
@@ -176,7 +178,7 @@ export function buildRhythmPhrases(line: LyricLine, endTime: number, maxRows = 4
     run = []
   }
   for (const glyph of wordGlyphs) {
-    const breaks = /[\s\p{P}]/u.test(glyph.text) && !/[’'\-]/u.test(glyph.text)
+    const breaks = /[\s\p{P}]/u.test(glyph.text) && !/[’'-]/u.test(glyph.text)
     if (breaks && !run.length && units.length) {
       units[units.length - 1]!.push(glyph)
     } else {

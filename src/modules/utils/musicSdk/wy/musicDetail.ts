@@ -6,7 +6,7 @@ import { buildQualitys } from './quality'
 
 export default {
   getSinger(singers: any) {
-    let arr: any[] = []
+    const arr: any[] = []
     singers?.forEach((singer: any) => {
       arr.push(singer.name)
     })

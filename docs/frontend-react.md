@@ -131,6 +131,7 @@ React 继续兼容以下 hash 地址：
 提交前运行完整检查：
 
 ```bash
+bun run lint
 bun check
 bun run build:frontend
 bun run check:frontend-assets

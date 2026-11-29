@@ -136,7 +136,7 @@ export default {
 
   filterBoardsData(rawList: any) {
     // console.log(rawList)
-    let list: any[] = []
+    const list: any[] = []
     for (const board of rawList) {
       // 排除 MV榜
       // if (board.id == 201) continue

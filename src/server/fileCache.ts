@@ -133,7 +133,7 @@ const getCacheListUsernames = () => {
 
   for (const location of getCacheLocations()) {
     for (const folder of ['cache', 'music'] as const) {
-      let baseDir = ''
+      let baseDir: string
       if (location === CACHE_ROOTS.DATA) {
         const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
         baseDir = path.join(dataPath, folder)

@@ -197,7 +197,7 @@ export default {
   },
   filterComment(rawList: any) {
     return rawList.map((item: any) => {
-      let data = {
+      const data = {
         id: item.commentId,
         text: item.content ? applyEmoji(item.content) : '',
         time: item.time ? item.time : '',
@@ -210,7 +210,7 @@ export default {
         reply: [],
       }
 
-      let replyData = item.beReplied && item.beReplied[0]
+      const replyData = item.beReplied && item.beReplied[0]
       return replyData
         ? {
             id: item.commentId,

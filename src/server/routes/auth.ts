@@ -3,7 +3,6 @@ import { Router, type HttpContext } from '../core'
 import {
   DUMMY_PASSWORD_HASH,
   AdminSessionPersistenceError,
-  verifyAdminAuth,
   createAdminSession,
   removeAdminSession,
   ADMIN_SESSION_COOKIE_NAME,
@@ -38,6 +37,7 @@ const hashUserSession = (sessionId: string): string => crypto.createHash('sha256
 
 const escapeLogControls = (value: string): string =>
   value.replace(
+    // eslint-disable-next-line no-control-regex -- 日志清洗需要匹配控制字符
     /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g,
     character => `\\u${character.codePointAt(0)!.toString(16).padStart(4, '0')}`,
   )

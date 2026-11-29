@@ -173,10 +173,10 @@ export default {
   },
   getPeriods(bangid: any) {
     return this.getData(this.periodUrl).then(({ body: html }) => {
-      let result = html.match(this.regExps.periodList)
+      const result = html.match(this.regExps.periodList)
       if (!result) return Promise.reject(new Error('get data failed'))
       result.forEach((item: any) => {
-        let result = item.match(this.regExps.period)
+        const result = item.match(this.regExps.period)
         if (!result) return
         this.periods[result[2]] = {
           name: result[1],
@@ -190,7 +190,7 @@ export default {
   },
   filterBoardsData(rawList: any) {
     // console.log(rawList)
-    let list: any[] = []
+    const list: any[] = []
     for (const board of rawList) {
       // 排除 MV榜
       if (board.id == 201) continue
@@ -236,8 +236,8 @@ export default {
   getList(bangid: any, page: any, retryNum: any = 0): Promise<any> {
     if (++retryNum > 3) return Promise.reject(new Error('try max num'))
     bangid = parseInt(bangid)
-    let info = this.periods[bangid]
-    let p = info ? Promise.resolve(info.period) : this.getPeriods(bangid)
+    const info = this.periods[bangid]
+    const p = info ? Promise.resolve(info.period) : this.getPeriods(bangid)
     return p.then((period: any) => {
       return this.listDetailRequest(bangid, period, this.limit).then((resp: any) => {
         if (resp.body.code !== 0) return this.getList(bangid, page, retryNum)

@@ -34,7 +34,7 @@ export default {
     })
 
     const { body } = await requestObj.promise
-    if (body.code !== 0) return this.getList(uid, ++tryNum)
+    if (body.code !== 0) return this.getList(uid, tryNum + 1)
 
     const { hostname, disslist } = body.data
     const lists: any[] = []

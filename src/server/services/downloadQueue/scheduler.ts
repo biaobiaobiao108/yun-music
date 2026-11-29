@@ -203,7 +203,7 @@ export const processQueue = async () => {
       const activeByUser = new Map<string, number>()
       const activeIdentities = new Set<string>()
       let activeBackground = 0
-      for (const [key, activeTask] of activeTasks) {
+      for (const activeTask of activeTasks.values()) {
         const username = activeTask?.username
         if (!activeTask || !username) continue
         activeByUser.set(username, (activeByUser.get(username) || 0) + 1)

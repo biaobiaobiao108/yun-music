@@ -11,6 +11,12 @@ import {
   hasUsableRemoteCover,
 } from '@/server/cacheMetadata'
 
+const removeFixture = (directory: string) => {
+  const relative = path.relative(os.tmpdir(), directory)
+  if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Unsafe fixture cleanup path')
+  fs.rmSync(directory, { recursive: true, force: true })
+}
+
 describe('cache metadata helpers', () => {
   test('detects supported image signatures and rejects unknown data', () => {
     expect(detectImageMime(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg')
@@ -55,9 +61,7 @@ describe('cache metadata helpers', () => {
       })
       expect(detectAudioContainer(path.join(root, 'missing.mp3'))).toBe('unknown')
     } finally {
-      const relative = path.relative(os.tmpdir(), root)
-      if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Unsafe fixture cleanup path')
-      fs.rmSync(root, { recursive: true, force: true })
+      removeFixture(root)
     }
   })
 

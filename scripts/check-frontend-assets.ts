@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, normalize, relative, resolve } from 'node:path'
+import { join, normalize, resolve } from 'node:path'
 
 const repoRoot = resolve(import.meta.dir, '..')
 const publicRoot = join(repoRoot, 'public')

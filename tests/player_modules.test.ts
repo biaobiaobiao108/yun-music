@@ -652,7 +652,6 @@ describe('React player module boundaries', () => {
     const audioRuntime = read('frontend/player/src/react/audio_runtime.tsx')
     const playerCss = read('frontend/styles/player.css')
     const library = read('frontend/player/src/react/library_views.tsx')
-    const store = read('frontend/player/src/react/store.ts')
     const mediaLibrary = read('frontend/player/src/react/store/media_library.ts')
     const admin = read('frontend/admin/src/react/index.tsx')
     const adminCss = read('frontend/styles/admin.css')

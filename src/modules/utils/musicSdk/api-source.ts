@@ -23,6 +23,7 @@ let userApiModule: UserApiModule | null = null
 const getUserApi = (): UserApiModule => {
   if (userApiModule) return userApiModule
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- 同步按需加载服务端模块
     userApiModule = require('../../../server/userApi') as UserApiModule
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error)

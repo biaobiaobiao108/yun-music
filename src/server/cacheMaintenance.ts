@@ -234,7 +234,7 @@ export const clearAllUsersAudioCache = () => {
     addUsername(u?.name)
   }
   for (const location of getCacheLocations()) {
-    let baseDir = ''
+    let baseDir: string
     if (location === CACHE_ROOTS.DATA) {
       const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
       baseDir = path.join(dataPath, 'cache')
@@ -281,6 +281,7 @@ export const clearLyricCache = (username?: string) => {
             freedSize += stats.size
           } catch (error: any) {
             if (error?.code !== 'ENOENT') {
+              // Ignore files that disappeared while scanning.
             }
           }
         }

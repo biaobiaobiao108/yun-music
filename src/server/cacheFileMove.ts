@@ -7,13 +7,13 @@ export const moveFileNoOverwriteSync = (src: string, dst: string) => {
     // volume, unlike renameSync which replaces an existing destination.
     fs.linkSync(src, dst)
   } catch (error: any) {
-    if (error?.code === 'EEXIST') throw new Error('目标文件已存在')
+    if (error?.code === 'EEXIST') throw new Error('目标文件已存在', { cause: error })
     // Cross-device moves and filesystems without hard-link support still
     // use the exclusive flag, which also guarantees no replacement.
     try {
       fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL)
     } catch (copyError: any) {
-      if (copyError?.code === 'EEXIST') throw new Error('目标文件已存在')
+      if (copyError?.code === 'EEXIST') throw new Error('目标文件已存在', { cause: copyError })
       throw error
     }
   }

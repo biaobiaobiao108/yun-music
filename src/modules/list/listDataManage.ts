@@ -181,6 +181,7 @@ export class ListDataManage {
       case LIST_IDS.TEMP:
       //   tempList.meta = meta ?? {}
       // break
+      // falls through
       default:
         targetList = this.userLists.find(l => l.id == id)
         if (!targetList) return
@@ -375,7 +376,7 @@ export class ListDataManage {
   }
 
   listMusicRemove = async (listId: string, ids: string[]): Promise<string[]> => {
-    let targetList = await this.getListMusics(listId)
+    const targetList = await this.getListMusics(listId)
 
     const removeIds = new Set(ids.map(id => String(id)))
     const newList = targetList.filter(mInfo => !removeIds.has(musicInfoId(mInfo)))

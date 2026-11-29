@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { Log4js } from 'log4js'
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- log4js 通过 CJS 导出
 const log4js: Log4js = require('log4js')
 
 const createLogConfig = (logPath: string) => {

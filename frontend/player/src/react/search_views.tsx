@@ -59,22 +59,6 @@ function resultImage(song: Song): string {
   return safeImageUrl(songImage(song))
 }
 
-function findActiveLyricIndex(lines: readonly { time: number }[], time: number): number {
-  let low = 0
-  let high = lines.length - 1
-  let active = -1
-  while (low <= high) {
-    const middle = low + Math.floor((high - low) / 2)
-    if ((lines[middle]?.time ?? Infinity) <= time) {
-      active = middle
-      low = middle + 1
-    } else {
-      high = middle - 1
-    }
-  }
-  return active
-}
-
 function SearchEntityGrid({
   items,
   kind,
@@ -533,7 +517,6 @@ export function SearchView({ detail = null }: { detail?: PlayerDetail | null } =
     event.preventDefault()
     void search(input, 1)
   }
-  const label = type === 'song' ? '单曲' : type === 'singer' ? '歌手' : type === 'album' ? '专辑' : '歌单'
   if (detail) return <SearchDetailView detail={detail} />
   const resultView =
     type === 'singer' ? (

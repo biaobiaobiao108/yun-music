@@ -221,11 +221,7 @@ export const pipeTaggedDownload = ({
           if (lyricText) tagger.lyrics = lyricText
           tagger.save()
         } finally {
-          try {
-            tagger?.dispose()
-          } finally {
-            cover = null
-          }
+          tagger?.dispose()
         }
       })
 

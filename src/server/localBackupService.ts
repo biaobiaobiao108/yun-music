@@ -147,7 +147,7 @@ export const detectArchiveTool = async (
   } catch (error) {
     if (error instanceof Error && error.message === '备份工具执行超时') throw error
     if (unzipError instanceof Error && unzipError.message === '备份工具执行超时') throw unzipError
-    throw new Error('服务器缺少可读取 ZIP 备份的 unzip 或兼容 tar')
+    throw new Error('服务器缺少可读取 ZIP 备份的 unzip 或兼容 tar', { cause: error })
   }
 }
 
@@ -182,7 +182,7 @@ const validateBackupEntries = (rawEntries: string[]): string[] => {
       entry.includes('\\') ||
       entry.includes('*') ||
       entry.includes('?') ||
-      /[\[\]]/.test(entry)
+      /[[\]]/.test(entry)
     ) {
       throw new Error('备份文件包含不允许的路径')
     }
@@ -696,7 +696,7 @@ export const restoreLocalBackup = async (
         await options.afterRollback?.()
       } catch (rollbackError) {
         console.error('[Backup] 恢复回滚后重新加载失败:', rollbackError)
-        throw new Error('数据库已回滚，但运行时重新加载失败，请重启服务', { cause: error })
+        throw new Error('数据库已回滚，但运行时重新加载失败，请重启服务', { cause: rollbackError })
       }
     }
     throw error

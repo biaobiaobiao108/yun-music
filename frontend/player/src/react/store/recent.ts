@@ -154,6 +154,7 @@ function flushPendingPlayHistory(): Promise<void> {
   historySyncController = controller
   let succeeded = false
   let promise!: Promise<void>
+  // eslint-disable-next-line prefer-const -- finally 回调需要比较 Promise 自身
   promise = playerApi
     .savePlayHistoryEvents(pending, controller.signal)
     .then(result => {
