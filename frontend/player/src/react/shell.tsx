@@ -715,9 +715,10 @@ function QueueDrawer({ open, onClose }: { open: boolean; onClose: () => void }) 
   }, [queue])
 
   useEffect(() => {
+    const animations = queueAnimations.current
     return () => {
-      queueAnimations.current.forEach(animation => animation.cancel())
-      queueAnimations.current.clear()
+      animations.forEach(animation => animation.cancel())
+      animations.clear()
     }
   }, [])
 

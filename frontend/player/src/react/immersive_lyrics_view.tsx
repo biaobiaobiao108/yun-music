@@ -334,7 +334,7 @@ function RhythmLyrics({
         writeRhythmStyle(target, 'transform', reduced ? 'none' : `scale(${(1 + pulse * 0.15).toFixed(3)})`)
       })
     },
-    [lines, reducedMotion, viewport.height, viewport.width],
+    [lines, reducedMotion, viewport.width],
   )
 
   useEffect(() => {
@@ -681,6 +681,8 @@ export function ImmersiveLyricsView({ open, footerHost, onFooterHostChange, onCl
   }, [exitOwnedFullscreen, open])
   useEffect(() => {
     openRef.current = open
+  }, [open])
+  useEffect(() => {
     return () => {
       openRef.current = false
       exitOwnedFullscreen()

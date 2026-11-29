@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { playerApi } from './api'
 import {
   connectAudioCommands,
@@ -509,6 +509,10 @@ export function AudioRuntime() {
     }
   }
 
+  const onSamplePosition = useEffectEvent(samplePosition)
+  const onAnimateVolumeFactor = useEffectEvent(animateVolumeFactor)
+  const onPrefetchNext = useEffectEvent(prefetchNext)
+
   useEffect(() => {
     historyRecordedKey.current = ''
     playbackStatusKey.current = ''
@@ -604,7 +608,7 @@ export function AudioRuntime() {
         })
       },
       pause: () => audio.pause(),
-      position: () => samplePosition(),
+      position: () => onSamplePosition(),
       seek: time => {
         if (!Number.isFinite(time) || audio.readyState < HTMLMediaElement.HAVE_METADATA) return
         // A seek away from the outro must also cancel its in-flight volume fade.
@@ -711,7 +715,7 @@ export function AudioRuntime() {
       }
       if (crossfadeIncoming.current) {
         crossfadeIncoming.current = false
-        void animateVolumeFactor(1, CROSSFADE_DURATION_MS)
+        void onAnimateVolumeFactor(1, CROSSFADE_DURATION_MS)
       }
       if (!playbackTraceName) return
       const endMark = `${playbackTraceName}:playing-end`
@@ -726,7 +730,7 @@ export function AudioRuntime() {
         songKey(usePlaybackStore.getState().currentSong ?? {}) !== songId
       )
         return
-      setMediaSessionPlaybackState(currentSong ? 'paused' : 'none')
+      setMediaSessionPlaybackState(usePlaybackStore.getState().currentSong ? 'paused' : 'none')
       emitPlaybackService({ type: 'pause' })
     }
     let crossfadeSelection: {
@@ -787,7 +791,7 @@ export function AudioRuntime() {
       if (resolvedSongKey.current !== songId) return
       // `timeupdate` is unreliable on Safari while a FLAC decode is repositioning,
       // so the shared sampler owns the reading instead of the event.
-      const currentTime = samplePosition() ?? 0
+      const currentTime = onSamplePosition() ?? 0
       const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
       const isBackground = typeof document !== 'undefined' && document.hidden
       if (getSettings().enableCrossfade && duration > 0 && currentTime < duration && !isBackground) {
@@ -798,7 +802,7 @@ export function AudioRuntime() {
           if (naturalFadeKey.current !== fadeKey) {
             naturalFadeKey.current = fadeKey
             naturalFadeNextSongKey.current = songKey(nextSong)
-            void animateVolumeFactor(0, Math.min(CROSSFADE_DURATION_MS, remaining * 1000))
+            void onAnimateVolumeFactor(0, Math.min(CROSSFADE_DURATION_MS, remaining * 1000))
           }
         } else if (
           naturalFadeKey.current &&
@@ -818,10 +822,10 @@ export function AudioRuntime() {
       if (now - lastProgressEmitAt.current >= PROGRESS_EMIT_INTERVAL_MS) {
         lastProgressEmitAt.current = now
         emitPlaybackService({ type: 'progress', currentTime, duration })
-        prefetchNext()
+        onPrefetchNext()
       }
       if (
-        currentSong &&
+        usePlaybackStore.getState().currentSong &&
         'mediaSession' in navigator &&
         navigator.mediaSession.setPositionState &&
         Number.isFinite(duration) &&
@@ -1071,7 +1075,7 @@ export function AudioRuntime() {
       if (!audio || resolvedSongKey.current !== songId) return
       const now = Date.now()
       if (now - lastProgressEmitAt.current < PROGRESS_EMIT_INTERVAL_MS) return
-      const position = samplePosition()
+      const position = onSamplePosition()
       if (position === null) return
       lastProgressEmitAt.current = now
       const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
@@ -1124,7 +1128,8 @@ export function AudioRuntime() {
 
   useEffect(() => {
     const audio = audioRef.current
-    if (!audio || !currentSong || !songId) return
+    const targetSong = usePlaybackStore.getState().currentSong
+    if (!audio || !targetSong || !songId) return
     let cancelled = false
     const controller = new AbortController()
     const isCurrentSelection = () => {
@@ -1134,7 +1139,7 @@ export function AudioRuntime() {
     setResolvedError('')
     if (playbackTraceName) markPlayerPerformance(`${playbackTraceName}:start`)
     const storedCacheUrl =
-      typeof currentSong.url === 'string' && currentSong.url ? normalizeCachePlaybackUrl(currentSong.url, userName) : ''
+      typeof targetSong.url === 'string' && targetSong.url ? normalizeCachePlaybackUrl(targetSong.url, userName) : ''
     const hasStoredCacheUrl = Boolean(storedCacheUrl && parseCachePlaybackUrl(storedCacheUrl))
     if (!hasStoredCacheUrl) notifyPlayback('检查缓存')
     void (async () => {
@@ -1142,7 +1147,7 @@ export function AudioRuntime() {
         const result = hasStoredCacheUrl
           ? { url: storedCacheUrl, fromCache: true, sourceName: '本地缓存' }
           : await requestSongUrl(
-              currentSong,
+              targetSong,
               quality,
               useSettingsStore.getState().settings.enableAutoSwitchSource !== false,
               controller.signal,
@@ -1164,7 +1169,7 @@ export function AudioRuntime() {
         if (transition?.to === songId && (canCrossfade || completedNaturalFade)) {
           if (crossfadeEnabled && state.isPlaying && !isBackground) {
             if (completedNaturalFade || audio.paused || audio.ended || fadeFactor.current <= 0) fadeFactor.current = 0
-            else await animateVolumeFactor(0, CROSSFADE_DURATION_MS)
+            else await onAnimateVolumeFactor(0, CROSSFADE_DURATION_MS)
             if (cancelled || controller.signal.aborted || !isCurrentSelection()) return
             const latestState = usePlaybackStore.getState()
             if (
@@ -1211,7 +1216,7 @@ export function AudioRuntime() {
         audio.loop = false
         const targetPlaybackUrl = buildPlaybackUrl(
           result.url,
-          currentSong,
+          targetSong,
           useSettingsStore.getState().settings,
           undefined,
           result.downloadToken,

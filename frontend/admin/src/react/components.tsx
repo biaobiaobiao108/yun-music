@@ -51,9 +51,7 @@ export function SelectMenu({
   const [highlighted, setHighlighted] = useState(initialHighlighted)
   useEffect(() => {
     if (!open) {
-      setHighlighted(
-        selectedIndex >= 0 && !options[selectedIndex]?.disabled ? selectedIndex : firstEnabledOption(options),
-      )
+      setHighlighted(initialHighlighted)
       return
     }
     const onPointerDown = (event: PointerEvent) => {
@@ -72,7 +70,7 @@ export function SelectMenu({
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [open, selectedIndex])
+  }, [initialHighlighted, open])
   const move = (direction: 1 | -1) => {
     if (!options.length || highlighted < 0) {
       setHighlighted(direction > 0 ? firstEnabledOption(options) : lastEnabledOption(options))

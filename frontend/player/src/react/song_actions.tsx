@@ -77,6 +77,7 @@ export function SongActionsPopover({
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('resize', updatePosition)
     window.addEventListener('scroll', updatePosition, true)
+    const anchor = anchorRef.current
     const focusFrame = window.requestAnimationFrame(() => firstActionRef.current?.focus())
     return () => {
       window.cancelAnimationFrame(focusFrame)
@@ -84,7 +85,6 @@ export function SongActionsPopover({
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('resize', updatePosition)
       window.removeEventListener('scroll', updatePosition, true)
-      const anchor = anchorRef.current
       if (anchor && anchor.isConnected && !anchor.matches(':disabled')) {
         anchor.focus()
       }

@@ -145,9 +145,7 @@ export function SelectMenu({
 
   useEffect(() => {
     if (!open) {
-      setHighlighted(
-        options[selectedIndex] && !options[selectedIndex].disabled ? selectedIndex : firstEnabledOption(options),
-      )
+      setHighlighted(initialHighlighted)
       return
     }
     const onPointerDown = (event: PointerEvent) => {
@@ -165,7 +163,7 @@ export function SelectMenu({
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onEscape)
     }
-  }, [open, selectedIndex])
+  }, [initialHighlighted, open])
 
   useEffect(() => {
     if (!open) return
@@ -921,18 +919,20 @@ export function ToastRegion() {
   const notice = usePlayerUiStore(state => state.notice)
   const clear = usePlayerUiStore(state => state.clearNotice)
   const [phase, setPhase] = useState<'entering' | 'visible' | 'leaving'>('entering')
+  const noticeId = notice?.id
+  const noticeDurationMs = notice?.durationMs ?? 0
   useEffect(() => {
-    if (!notice) return undefined
+    if (noticeId === undefined) return undefined
     setPhase('entering')
     const frame = window.requestAnimationFrame(() => setPhase('visible'))
-    const leaveTimer = window.setTimeout(() => setPhase('leaving'), Math.max(0, notice.durationMs - 120))
-    const clearTimer = window.setTimeout(clear, notice.durationMs)
+    const leaveTimer = window.setTimeout(() => setPhase('leaving'), Math.max(0, noticeDurationMs - 120))
+    const clearTimer = window.setTimeout(clear, noticeDurationMs)
     return () => {
       window.cancelAnimationFrame(frame)
       window.clearTimeout(leaveTimer)
       window.clearTimeout(clearTimer)
     }
-  }, [clear, notice?.id])
+  }, [clear, noticeDurationMs, noticeId])
   if (!notice) return null
   const icon =
     notice.kind === 'success'
