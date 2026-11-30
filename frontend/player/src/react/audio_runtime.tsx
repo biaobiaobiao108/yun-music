@@ -19,34 +19,13 @@ import {
   selectImmediatePlaybackSource,
 } from './media_url'
 import { beginSeek, isSeekSettled, readMediaClock, resolveMediaClock, type SeekHold } from './media_clock'
-import { getSessionGeneration } from './session'
 import { clearPlayerPerformanceMark, markPlayerPerformance, measurePlayerPerformance } from './performance'
+import { playbackSourceResolver } from './source_resolver'
 
 const QUALITY_FALLBACKS = ['hires', 'flac', '320k', '128k']
-type SongUrlResult = {
-  url: string
-  quality?: string
-  type?: string
-  sourceName?: string
-  fromCache?: boolean
-  downloadToken?: string
-}
-type PendingSongUrlRequest = {
-  promise: Promise<SongUrlResult>
-  controller: AbortController
-  consumers: number
-  settled: boolean
-}
-
-type CachedSongUrl = { result: SongUrlResult; expiresAt: number }
-const prefetchedUrls = new Map<string, CachedSongUrl>()
-const pendingSongUrlRequests = new Map<string, PendingSongUrlRequest>()
-const SONG_URL_CACHE_TTL_MS = 5 * 60 * 1000
-const MAX_CACHED_SONG_URLS = 16
 const CROSSFADE_DURATION_MS = 300
 /** Store/React publish cadence for playback progress; shared by events and the timer. */
 const PROGRESS_EMIT_INTERVAL_MS = 200
-let songUrlCacheGeneration = getSessionGeneration()
 
 type ScreenWakeLockSentinel = {
   release: () => Promise<void>
@@ -54,14 +33,6 @@ type ScreenWakeLockSentinel = {
 }
 type WakeLockNavigator = Navigator & {
   wakeLock?: { request: (type: 'screen') => Promise<ScreenWakeLockSentinel> }
-}
-
-function songUrlPerformanceName(key: string): string {
-  return `yun-music:url:${encodeURIComponent(key).slice(0, 160)}`
-}
-
-function abortError(): DOMException {
-  return new DOMException('The operation was aborted.', 'AbortError')
 }
 
 function isSameMediaSource(currentSrc: string, targetUrl: string): boolean {
@@ -125,119 +96,6 @@ function syncMediaSessionMetadata(song: Song | null): void {
       album,
     })
   }
-}
-
-function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise
-  if (signal.aborted) return Promise.reject(abortError())
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => {
-      signal.removeEventListener('abort', onAbort)
-      reject(abortError())
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    promise.then(
-      value => {
-        signal.removeEventListener('abort', onAbort)
-        resolve(value)
-      },
-      error => {
-        signal.removeEventListener('abort', onAbort)
-        reject(error)
-      },
-    )
-  })
-}
-
-function joinSongUrlRequest(entry: PendingSongUrlRequest, signal?: AbortSignal): Promise<SongUrlResult> {
-  entry.consumers += 1
-  let released = false
-  const release = () => {
-    if (released) return
-    released = true
-    entry.consumers -= 1
-    if (!entry.settled && entry.consumers <= 0) entry.controller.abort()
-  }
-  return withAbort(entry.promise, signal).finally(release)
-}
-
-function songUrlCacheKey(song: Song, quality: string): string {
-  const generation = getSessionGeneration()
-  if (generation !== songUrlCacheGeneration) {
-    prefetchedUrls.clear()
-    for (const entry of pendingSongUrlRequests.values()) entry.controller.abort()
-    pendingSongUrlRequests.clear()
-    songUrlCacheGeneration = generation
-  }
-  return `${generation}:${songKey(song)}:${quality}`
-}
-
-function requestSongUrl(
-  song: Song,
-  quality: string,
-  enableAutoSwitchSource: boolean,
-  signal?: AbortSignal,
-  priority: 'high' | 'low' = 'high',
-  refresh = false,
-): Promise<SongUrlResult> {
-  const key = songUrlCacheKey(song, quality)
-  if (signal?.aborted) return Promise.reject(abortError())
-  if (refresh) prefetchedUrls.delete(key)
-  const cached = prefetchedUrls.get(key)
-  if (cached && cached.expiresAt > Date.now()) {
-    prefetchedUrls.delete(key)
-    prefetchedUrls.set(key, cached)
-    return Promise.resolve(cached.result)
-  }
-  if (cached) prefetchedUrls.delete(key)
-  const pending = pendingSongUrlRequests.get(key)
-  if (pending && !pending.controller.signal.aborted) return joinSongUrlRequest(pending, signal)
-
-  const performanceName = songUrlPerformanceName(key)
-  markPlayerPerformance(`${performanceName}:start`)
-  const controller = new AbortController()
-  const request = playerApi
-    .songUrl(song, quality, controller.signal, enableAutoSwitchSource, priority)
-    .then(
-      result => {
-        markPlayerPerformance(`${performanceName}:end`)
-        measurePlayerPerformance(
-          `yun-music:url:${encodeURIComponent(key).slice(0, 160)}`,
-          `${performanceName}:start`,
-          `${performanceName}:end`,
-        )
-        if (result.url) {
-          const now = Date.now()
-          for (const [cachedKey, cachedUrl] of prefetchedUrls) {
-            if (cachedUrl.expiresAt <= now) prefetchedUrls.delete(cachedKey)
-          }
-          prefetchedUrls.delete(key)
-          prefetchedUrls.set(key, { result, expiresAt: now + SONG_URL_CACHE_TTL_MS })
-          while (prefetchedUrls.size > MAX_CACHED_SONG_URLS) {
-            const oldestKey = prefetchedUrls.keys().next().value
-            if (oldestKey === undefined) break
-            prefetchedUrls.delete(oldestKey)
-          }
-        }
-        return result
-      },
-      error => {
-        markPlayerPerformance(`${performanceName}:end`)
-        measurePlayerPerformance(
-          `yun-music:url:${encodeURIComponent(key).slice(0, 160)}`,
-          `${performanceName}:start`,
-          `${performanceName}:end`,
-        )
-        throw error
-      },
-    )
-    .finally(() => {
-      entry.settled = true
-      if (pendingSongUrlRequests.get(key) === entry) pendingSongUrlRequests.delete(key)
-    })
-  const entry: PendingSongUrlRequest = { promise: request, controller, consumers: 0, settled: false }
-  pendingSongUrlRequests.set(key, entry)
-  return joinSongUrlRequest(entry, signal)
 }
 
 export function AudioRuntime() {
@@ -477,23 +335,34 @@ export function AudioRuntime() {
       usePlaybackStore.getState().setRandomNextSongKey(songKey(nextSong))
     }
     if (!nextSong || nextIndex === state.currentIndex) return
-    const key = songUrlCacheKey(nextSong, quality)
     const prefetchKey = `${currentPlaybackKey}:${songKey(nextSong)}`
     if (prefetchTriggeredKey.current === prefetchKey) return
     cancelScheduledPrefetch()
     prefetchTriggeredKey.current = prefetchKey
     if (nextSong.url) return
-    const cachedUrl = prefetchedUrls.get(key)
-    if (cachedUrl && cachedUrl.expiresAt > Date.now()) return
-    if (cachedUrl) prefetchedUrls.delete(key)
-    if (pendingSongUrlRequests.has(key)) return
+    if (
+      playbackSourceResolver.peek(nextSong, {
+        quality,
+        enableAutoSwitchSource: autoSwitchEnabled !== false,
+      })
+    )
+      return
 
     const isBackground = typeof document !== 'undefined' && document.hidden
     const runPrefetch = () => {
       prefetchIdleHandle.current = null
       const controller = new AbortController()
       prefetchController.current = controller
-      void requestSongUrl(nextSong, quality, autoSwitchEnabled !== false, controller.signal, 'low')
+      void playbackSourceResolver
+        .resolve(
+          nextSong,
+          {
+            quality,
+            enableAutoSwitchSource: autoSwitchEnabled !== false,
+            priority: 'low',
+          },
+          controller.signal,
+        )
         .catch(() => undefined)
         .finally(() => {
           if (prefetchController.current === controller) prefetchController.current = null
@@ -548,10 +417,12 @@ export function AudioRuntime() {
         const wasNaturalFade = Boolean(naturalFadeNextSongKey.current && options?.wasPlaying)
         const wasPlaying = Boolean(options ? options.wasPlaying && (audioPlaying || wasNaturalFade) : audioPlaying)
         lastSwitchWasPlaying.current = wasPlaying
-        let cached: CachedSongUrl | undefined
+        let cached: ReturnType<typeof playbackSourceResolver.peek>
         if (!options?.immediateUrl && options?.song) {
-          const key = songUrlCacheKey(options.song, quality)
-          cached = prefetchedUrls.get(key)
+          cached = playbackSourceResolver.peek(options.song, {
+            quality,
+            enableAutoSwitchSource: getSettings().enableAutoSwitchSource !== false,
+          })
         }
         const immediate = selectImmediatePlaybackSource(options?.immediateUrl, options?.immediateDownloadToken, cached)
         if (immediate && options?.song) {
@@ -971,13 +842,26 @@ export function AudioRuntime() {
         !recoveryAttempts.current.has(refreshKey)
       ) {
         recoveryAttempts.current.add(refreshKey)
-        prefetchedUrls.delete(songUrlCacheKey(selected, quality))
+        playbackSourceResolver.invalidate(selected, {
+          quality,
+          enableAutoSwitchSource: getSettings().enableAutoSwitchSource !== false,
+        })
         retryController?.abort()
         retryController = new AbortController()
         const signal = retryController.signal
         setResolvedError('')
         notifyPlayback('刷新播放链接')
-        void requestSongUrl(selected, quality, getSettings().enableAutoSwitchSource !== false, signal, 'high', true)
+        void playbackSourceResolver
+          .resolve(
+            selected,
+            {
+              quality,
+              enableAutoSwitchSource: getSettings().enableAutoSwitchSource !== false,
+              priority: 'high',
+              refresh: true,
+            },
+            signal,
+          )
           .then(async result => {
             const state = usePlaybackStore.getState()
             if (
@@ -1146,10 +1030,12 @@ export function AudioRuntime() {
       try {
         const result = hasStoredCacheUrl
           ? { url: storedCacheUrl, fromCache: true, sourceName: '本地缓存' }
-          : await requestSongUrl(
+          : await playbackSourceResolver.resolve(
               targetSong,
-              quality,
-              useSettingsStore.getState().settings.enableAutoSwitchSource !== false,
+              {
+                quality,
+                enableAutoSwitchSource: useSettingsStore.getState().settings.enableAutoSwitchSource !== false,
+              },
               controller.signal,
             )
         if (cancelled || controller.signal.aborted || !isCurrentSelection()) return

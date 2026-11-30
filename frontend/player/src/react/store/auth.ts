@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { playerApi, type PlayerConfig } from '../api'
 import { invalidateRequestCache, setUnauthorizedHandler } from '../data/request'
 import { setSessionScope } from '../session'
+import { playbackSourceResolver } from '../source_resolver'
 import { writeString } from '../../../../shared/src/storage'
 import { browserStorage, initialUserName } from './shared'
 import { useCacheStore } from './cache'
@@ -37,6 +38,7 @@ export type AuthState = {
 }
 
 function resetUserScopedStores(): void {
+  playbackSourceResolver.clear()
   usePlaybackStore.getState().reset()
   useRecentStore.getState().reset()
   useLibraryStore.getState().reset()
