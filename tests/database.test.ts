@@ -95,6 +95,23 @@ describe('Database (bun:sqlite) Structured Storage', () => {
     ).toBeTruthy()
   })
 
+  it('accepts every supported legacy version, is idempotent, and rejects unknown versions', () => {
+    for (const version of [3, 4, 5, 6, 7]) {
+      const db = getDb()
+      db.run(`PRAGMA user_version = ${version}`)
+      closeDb()
+      const upgraded = initDatabase(testDbPath)
+      expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(8)
+      closeDb()
+    }
+
+    const initialized = initDatabase(testDbPath)
+    expect(initialized.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(8)
+    initialized.run('PRAGMA user_version = 99')
+    closeDb()
+    expect(() => initDatabase(testDbPath)).toThrow('数据库版本不兼容')
+  })
+
   it('should CRUD user records', async () => {
     const db = getDb()
     const now = Date.now()
