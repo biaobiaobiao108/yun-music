@@ -100,3 +100,31 @@ test('global media slots are shared by relays and downloads and downloads have a
   expect(getResourceBudgetStats().downloads.active).toBe(0)
   expect(getResourceBudgetStats().media.active).toBe(0)
 })
+
+test('downloads leave reserved media slots for playback and seek requests', () => {
+  const releases: Array<() => void> = []
+  try {
+    const downloadLimit = getResourceBudgetStats().downloads.maxActive
+    for (let index = 0; index < downloadLimit; index++) {
+      const release = tryAcquireDownloadSlot()
+      expect(release).not.toBeNull()
+      releases.push(release!)
+    }
+
+    const playback = tryAcquireMediaStream()
+    expect(playback).not.toBeNull()
+    releases.push(playback!)
+
+    while (true) {
+      const release = tryAcquireMediaStream()
+      if (!release) break
+      releases.push(release)
+    }
+    expect(getResourceBudgetStats().media.active).toBe(getResourceBudgetStats().media.maxActive)
+    expect(tryAcquireDownloadSlot()).toBeNull()
+  } finally {
+    for (const release of releases) release()
+  }
+  expect(getResourceBudgetStats().downloads.active).toBe(0)
+  expect(getResourceBudgetStats().media.active).toBe(0)
+})

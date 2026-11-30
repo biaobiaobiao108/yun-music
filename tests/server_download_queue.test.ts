@@ -63,6 +63,7 @@ test('global download admission spans users and relay completion wakes queued wo
   const heldMedia: Array<() => void> = []
   const complete = new Map<string, () => void>()
   const count = getResourceBudgetStats().downloads.maxActive
+  const playbackReserved = getResourceBudgetStats().media.playbackReserved
   const users = Array.from({ length: count + 1 }, (_, index) => `global-budget-${index}`)
   const cache = spyOn(fileCache, 'checkCache').mockReturnValue({ exists: false } as any)
   const worker = spyOn(fileCache, 'downloadAndCache').mockImplementation(
@@ -88,7 +89,7 @@ test('global download admission spans users and relay completion wakes queued wo
       enqueue(username, [{ songInfo: { source: 'wy', songmid: username }, quality: '320k' }])
     expect(worker).not.toHaveBeenCalled()
     expect(users.every(username => list(username)[0]?.status === 'waiting')).toBe(true)
-    heldMedia.shift()!()
+    for (let index = 0; index <= playbackReserved; index++) heldMedia.shift()!()
     await waitFor(() => worker.mock.calls.length === 1)
     for (const release of heldMedia.splice(0)) release()
     await waitFor(() => worker.mock.calls.length === count)

@@ -109,6 +109,7 @@ export class ResourceBudget {
 }
 
 const limits = getWorkloadLimits()
+const mediaPlaybackReserve = limits.mediaStreams <= 4 ? 2 : 4
 const cacheUnit = Math.floor(limits.cacheBytes / 8)
 export const memoryCacheBudgets = {
   sourceMatch: cacheUnit * 2,
@@ -159,7 +160,14 @@ export const onMediaBudgetAvailable = (listener: () => void) => {
   }
 }
 
-export const tryAcquireMediaStream = (): Release | null => {
+export type MediaStreamKind = 'playback' | 'download'
+
+export const tryAcquireMediaStream = (kind: MediaStreamKind = 'playback'): Release | null => {
+  if (kind === 'download') {
+    const stats = mediaStreams.getStats()
+    // Keep the last slots for interactive playback and WebKit's seek requests.
+    if (stats.active >= stats.maxActive - mediaPlaybackReserve) return null
+  }
   const release = mediaStreams.tryAcquire()
   if (!release) return null
   let released = false
@@ -179,7 +187,7 @@ export const tryAcquireMediaStream = (): Release | null => {
 
 export const tryAcquireDownloadSlot = (): Release | null => {
   if (activeDownloads >= limits.downloads) return null
-  const release = tryAcquireMediaStream()
+  const release = tryAcquireMediaStream('download')
   if (!release) return null
   activeDownloads++
   let released = false
@@ -193,7 +201,7 @@ export const tryAcquireDownloadSlot = (): Release | null => {
 
 export const getResourceBudgetStats = () => ({
   buffered: bufferedRequests.getStats(),
-  media: mediaStreams.getStats(),
+  media: { ...mediaStreams.getStats(), playbackReserved: mediaPlaybackReserve },
   downloads: { active: activeDownloads, maxActive: limits.downloads },
   cacheLimits: memoryCacheBudgets,
 })
