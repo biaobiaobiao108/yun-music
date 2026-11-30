@@ -335,12 +335,12 @@ export const createUserLibraryRouter = (): Router => {
     if (unavailable) return unavailable
     try {
       const { listId, songIds } = await ctx.bodyJson<{ listId?: string; songIds?: string[] }>()
-      if (!listId || !Array.isArray(songIds)) return ctx.text('参数错误:需要listId和songIds数组', 400)
+      if (!listId || !Array.isArray(songIds)) return ctx.fail(400, '缺少 listId 或 songIds 数组')
       const userSpace = getUserSpace(username)
       await userSpace.listManage.runWithPersistence(() =>
         userSpace.listManage.listDataManage.listMusicRemove(listId, songIds),
       )
-      return ctx.text('删除成功', 200)
+      return ctx.json({ success: true })
     } catch (err: any) {
       return ctx.fail(500, toUserMessage(err, '删除失败，请稍后重试'))
     }
@@ -361,7 +361,7 @@ export const createUserLibraryRouter = (): Router => {
         musicInfos?: any[]
         location?: unknown
       }>()
-      if (!listId || !Array.isArray(musicInfos)) return ctx.text('参数错误:需要listId和musicInfos数组', 400)
+      if (!listId || !Array.isArray(musicInfos)) return ctx.fail(400, '缺少 listId 或 musicInfos 数组')
       const userLocation = global.lx.config.users.find(user => user.name === username)?.['list.addMusicLocationType']
       const configuredLocation = userLocation ?? global.lx.config['list.addMusicLocationType']
       const location =
@@ -374,7 +374,7 @@ export const createUserLibraryRouter = (): Router => {
       await userSpace.listManage.runWithPersistence(() =>
         userSpace.listManage.listDataManage.listMusicAdd(listId, musicInfos, location),
       )
-      return ctx.text('添加成功', 200)
+      return ctx.json({ success: true })
     } catch (err: any) {
       return ctx.fail(500, toUserMessage(err, '添加失败，请稍后重试'))
     }

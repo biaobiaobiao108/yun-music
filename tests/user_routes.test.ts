@@ -233,6 +233,8 @@ describe('User data routes', () => {
       }),
     )
     expect(add.status).toBe(200)
+    expect(add.headers.get('content-type')).toContain('application/json')
+    expect(await add.json()).toEqual({ success: true })
 
     // A refresh creates a new in-memory user space, so this verifies the
     // actual favorite-button write path rather than only the full-save route.
@@ -240,6 +242,35 @@ describe('User data routes', () => {
     const read = await router.handle(new Request('http://localhost/api/user/list', { headers: userHeaders }))
     expect(read.status).toBe(200)
     expect(await read.json()).toEqual({ defaultList: [], loveList: [song], userList: [] })
+
+    const remove = await router.handle(
+      new Request('http://localhost/api/music/user/list/remove', {
+        method: 'POST',
+        headers: { ...userHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ listId: 'love', songIds: [song.id] }),
+      }),
+    )
+    expect(remove.status).toBe(200)
+    expect(await remove.json()).toEqual({ success: true })
+
+    releaseUserSpace(username, true)
+    const afterRemove = await router.handle(new Request('http://localhost/api/user/list', { headers: userHeaders }))
+    expect(await afterRemove.json()).toEqual({ defaultList: [], loveList: [], userList: [] })
+  })
+
+  test('favorite add and remove reject invalid payloads as JSON', async () => {
+    const router = createUserRouter()
+    for (const path of ['/api/music/user/list/add', '/api/music/user/list/remove']) {
+      const response = await router.handle(
+        new Request(`http://localhost${path}`, {
+          method: 'POST',
+          headers: { ...userHeaders, 'content-type': 'application/json' },
+          body: JSON.stringify({ listId: 'love' }),
+        }),
+      )
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ code: 400, success: false })
+    }
   })
 
   test('public library writes require an administrator while personal libraries remain writable', async () => {
