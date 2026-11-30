@@ -13,6 +13,7 @@ import {
   readLegacyCurrentSettings,
   runDatabaseMigrations,
 } from './migrations'
+import { importLegacyMusicLibraryInTransaction } from './musicLibrary'
 
 let dbInstance: Database | null = null
 let activeDbPath: string | null = null
@@ -101,6 +102,50 @@ export const initDatabase = (customDbPath?: string): Database => {
       value TEXT NOT NULL,
       updated_at INTEGER NOT NULL,
       PRIMARY KEY (user_name, key)
+    );
+  `)
+
+  // 用户音乐库：歌单元数据、歌单歌曲与歌手/专辑收藏。
+  db.run(`
+    CREATE TABLE IF NOT EXISTS music_playlists (
+      user_name TEXT NOT NULL,
+      id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      source TEXT,
+      source_list_id TEXT,
+      icon TEXT,
+      location_update_time INTEGER,
+      position INTEGER NOT NULL,
+      metadata TEXT NOT NULL DEFAULT '{}',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_name, id)
+    );
+  `)
+  db.run('CREATE INDEX IF NOT EXISTS idx_music_playlists_order ON music_playlists(user_name, position, id);')
+  db.run(`
+    CREATE TABLE IF NOT EXISTS music_playlist_tracks (
+      user_name TEXT NOT NULL,
+      playlist_id TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      track_id TEXT NOT NULL,
+      data TEXT NOT NULL,
+      added_at INTEGER NOT NULL,
+      PRIMARY KEY (user_name, playlist_id, position)
+    );
+  `)
+  db.run(
+    'CREATE INDEX IF NOT EXISTS idx_music_playlist_tracks_song ON music_playlist_tracks(user_name, playlist_id, track_id);',
+  )
+  db.run(`
+    CREATE TABLE IF NOT EXISTS music_library_items (
+      user_name TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      item_key TEXT NOT NULL,
+      data TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_name, kind, position)
     );
   `)
 
@@ -379,6 +424,7 @@ export const restoreDatabaseBackupCopy = (sourcePath: string): void => {
       } finally {
         insertSetting.finalize()
       }
+      importLegacyMusicLibraryInTransaction(target)
       // Sessions from a historical backup must not revive logged-out credentials.
       target.run('DELETE FROM user_sessions')
       target.run('DELETE FROM player_sessions')

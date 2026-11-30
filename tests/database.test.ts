@@ -1,9 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach } from 'bun:test'
+import { Database } from 'bun:sqlite'
 import path from 'path'
 import fs from 'fs'
 import os from 'os'
-import { closeDb, getDatabaseStorageStats, getDb, initDatabase, vacuumDatabase } from '../src/database'
+import {
+  closeDb,
+  getDatabaseStorageStats,
+  getDb,
+  initDatabase,
+  restoreDatabaseBackupCopy,
+  vacuumDatabase,
+} from '../src/database'
 import { hashUserPassword, syncUsersToDatabase, verifyUserPassword } from '../src/user/data'
+import { readMediaLibraryItems, readMusicLibrary } from '../src/database/musicLibrary'
 
 let testDbPath = ''
 let testDataDir = ''
@@ -96,17 +105,17 @@ describe('Database (bun:sqlite) Structured Storage', () => {
   })
 
   it('accepts every supported legacy version, is idempotent, and rejects unknown versions', () => {
-    for (const version of [3, 4, 5, 6, 7]) {
+    for (const version of [3, 4, 5, 6, 7, 8]) {
       const db = getDb()
       db.run(`PRAGMA user_version = ${version}`)
       closeDb()
       const upgraded = initDatabase(testDbPath)
-      expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(8)
+      expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(9)
       closeDb()
     }
 
     const initialized = initDatabase(testDbPath)
-    expect(initialized.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(8)
+    expect(initialized.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(9)
     initialized.run('PRAGMA user_version = 99')
     closeDb()
     expect(() => initDatabase(testDbPath)).toThrow('数据库版本不兼容')
@@ -126,6 +135,134 @@ describe('Database (bun:sqlite) Structured Storage', () => {
     expect(user?.name).toBe('alice')
     expect(user?.password_hash).not.toBe('secret')
     expect(await verifyUserPassword(user?.password_hash, 'secret')).toBe(true)
+  })
+
+  it('migrates version 8 music library JSON into ordered relational tables', () => {
+    const db = getDb()
+    const now = Date.now()
+    const listData = {
+      defaultList: [{ id: 'default-song', name: 'Default' }],
+      loveList: [
+        { id: 'favorite', name: 'Favorite' },
+        { id: 'favorite', name: 'Duplicate' },
+      ],
+      userList: [
+        {
+          id: 'playlist-one',
+          name: 'Playlist One',
+          source: 'wy',
+          sourceListId: 'source-list',
+          icon: 'cloud-rain',
+          img: 'https://example.com/cover.jpg',
+          locationUpdateTime: 123,
+          list: [{ id: 'track-a' }, { id: 'track-b' }],
+        },
+      ],
+    }
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'alice',
+      'library_lists',
+      JSON.stringify(listData),
+      now,
+    ])
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'alice',
+      'library_artists',
+      JSON.stringify([{ id: 'artist-one', source: 'wy' }]),
+      now,
+    ])
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'alice',
+      'library_albums',
+      JSON.stringify([{ id: 'album-one', source: 'tx' }]),
+      now,
+    ])
+    db.run('DROP TABLE music_playlist_tracks')
+    db.run('DROP TABLE music_playlists')
+    db.run('DROP TABLE music_library_items')
+    db.run('PRAGMA user_version = 8')
+    closeDb()
+
+    const upgraded = initDatabase(testDbPath)
+    expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(9)
+    expect(upgraded.query('SELECT * FROM user_settings WHERE user_name = ?').all('alice')).toEqual([])
+    const lists = upgraded
+      .query<{ user_name: string; playlist_id: string; position: number; track_id: string }, [string]>(
+        'SELECT user_name, playlist_id, position, track_id FROM music_playlist_tracks WHERE user_name = ? ORDER BY playlist_id, position',
+      )
+      .all('alice')
+    expect(lists).toHaveLength(5)
+    expect(lists.filter(row => row.playlist_id === 'love').map(row => row.track_id)).toEqual(['favorite', 'favorite'])
+    expect(readMusicLibrary(upgraded, 'alice')).toEqual(listData as unknown as LX.List.ListData)
+    expect(readMediaLibraryItems(upgraded, 'alice', 'artist')).toEqual([
+      { id: 'artist-one', source: 'wy' },
+    ] as unknown as LX.Music.MusicInfo[])
+    expect(readMediaLibraryItems(upgraded, 'alice', 'album')).toEqual([
+      { id: 'album-one', source: 'tx' },
+    ] as unknown as LX.Music.MusicInfo[])
+  })
+
+  it('restores version 8 backups by importing their legacy music library JSON', () => {
+    const sourcePath = path.join(testDataDir, 'v8-backup.db')
+    const db = getDb()
+    const now = Date.now()
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'testuser',
+      'library_lists',
+      JSON.stringify({
+        defaultList: [{ id: 'restored-default' }],
+        loveList: [{ id: 'restored-love' }],
+        userList: [{ id: 'restored-list', name: 'Restored', locationUpdateTime: 1, list: [{ id: 'restored-track' }] }],
+      }),
+      now,
+    ])
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'testuser',
+      'library_artists',
+      JSON.stringify([{ id: 'restored-artist' }]),
+      now,
+    ])
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'testuser',
+      'library_albums',
+      JSON.stringify([{ id: 'restored-album' }]),
+      now,
+    ])
+    db.run('VACUUM INTO ?', [sourcePath])
+
+    const source = new Database(sourcePath)
+    source.run('DROP TABLE music_playlist_tracks')
+    source.run('DROP TABLE music_playlists')
+    source.run('DROP TABLE music_library_items')
+    source.run('PRAGMA user_version = 8')
+    source.close()
+
+    restoreDatabaseBackupCopy(sourcePath)
+    expect(readMusicLibrary(getDb(), 'testuser')).toEqual({
+      defaultList: [{ id: 'restored-default' }],
+      loveList: [{ id: 'restored-love' }],
+      userList: [
+        {
+          id: 'restored-list',
+          name: 'Restored',
+          locationUpdateTime: 1,
+          list: [{ id: 'restored-track' }],
+        },
+      ],
+    } as LX.List.ListData)
+    expect(readMediaLibraryItems(getDb(), 'testuser', 'artist')).toEqual([
+      { id: 'restored-artist' },
+    ] as unknown as LX.Music.MusicInfo[])
+    expect(readMediaLibraryItems(getDb(), 'testuser', 'album')).toEqual([
+      { id: 'restored-album' },
+    ] as unknown as LX.Music.MusicInfo[])
+    expect(
+      getDb()
+        .query<{ c: number }, [string]>(
+          "SELECT COUNT(*) c FROM user_settings WHERE user_name = ? AND key IN ('library_lists', 'library_artists', 'library_albums')",
+        )
+        .get('testuser')?.c,
+    ).toBe(0)
   })
 
   it('does not create snapshot history tables or per-user snapshot settings', () => {

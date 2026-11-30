@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { closeDb, getDb, initDatabase } from '@/database'
+import { readMusicLibrary, saveMediaLibraryItems, saveMusicLibrary } from '@/database/musicLibrary'
 import { releaseUserSpace, syncUsersToDatabase } from '@/user'
 import { createUserRouter } from '@/server/routes/user'
 import { createAuthRouter, revokeUserAuth, userSessions, verifyUserAuth } from '@/server/routes/auth'
@@ -245,12 +246,7 @@ describe('User data routes', () => {
     const router = createUserRouter()
     for (const type of ['artists', 'albums']) {
       const original = [{ id: 'saved-item', name: 'Saved' }]
-      getDb().run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
-        '_open',
-        `library_${type}`,
-        JSON.stringify(original),
-        Date.now(),
-      ])
+      saveMediaLibraryItems(getDb(), '_open', type === 'artists' ? 'artist' : 'album', original as LX.Music.MusicInfo[])
       const write = (owner: string, headers: Record<string, string>, body: unknown = []) =>
         router.handle(
           new Request(`http://localhost/api/user/library/${type}?user=${owner}`, {
@@ -344,12 +340,12 @@ describe('Deleted account credentials', () => {
 
   const seedUserData = () => {
     const now = Date.now()
-    getDb().run('INSERT OR REPLACE INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+    saveMusicLibrary(
+      getDb(),
       username,
-      'library_lists',
-      JSON.stringify({ defaultList: [], loveList: [{ id: 'favorite' }], userList: [] }),
-      now,
-    ])
+      { defaultList: [], loveList: [], userList: [] },
+      { defaultList: [], loveList: [{ id: 'favorite' }] as LX.Music.MusicInfo[], userList: [] },
+    )
     getDb().run('INSERT OR REPLACE INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
       username,
       'dislike_rules',
@@ -368,6 +364,11 @@ describe('Deleted account credentials', () => {
     settings: Number(
       getDb().query<{ c: number }, [string]>('SELECT COUNT(*) c FROM user_settings WHERE user_name = ?').get(username)
         ?.c ?? 0,
+    ),
+    libraryTracks: Number(
+      getDb()
+        .query<{ c: number }, [string]>('SELECT COUNT(*) c FROM music_playlist_tracks WHERE user_name = ?')
+        .get(username)?.c ?? 0,
     ),
     users: Number(
       getDb().query<{ c: number }, [string]>('SELECT COUNT(*) c FROM users WHERE name = ?').get(username)?.c ?? 0,
@@ -389,7 +390,7 @@ describe('Deleted account credentials', () => {
     const body = (await response.json()) as { dataPreserved?: string[] }
     expect(body.dataPreserved).toEqual([username])
     // Account gone (login must not be revived) but structured data kept.
-    expect(countRows()).toEqual({ settings: 3, users: 0, sessions: 0 })
+    expect(countRows()).toEqual({ settings: 2, libraryTracks: 1, users: 0, sessions: 0 })
     expect(fs.existsSync(path.join(musicDir, 'downloaded.mp3'))).toBe(true)
     expect(fs.existsSync(cacheDir)).toBe(false)
   })
@@ -402,7 +403,7 @@ describe('Deleted account credentials', () => {
     expect(response.status).toBe(200)
     const body = (await response.json()) as { dataPreserved?: string[] }
     expect(body.dataPreserved).toBeUndefined()
-    expect(countRows()).toEqual({ settings: 0, users: 0, sessions: 0 })
+    expect(countRows()).toEqual({ settings: 0, libraryTracks: 0, users: 0, sessions: 0 })
     expect(fs.existsSync(path.join(musicDir, 'downloaded.mp3'))).toBe(false)
   })
 
@@ -550,6 +551,9 @@ describe('Deleted account credentials', () => {
     expect(getDb().query('SELECT * FROM user_sessions WHERE user_name = ?').all(username)).toEqual([])
     expect(verifyUserAuth(cookieRequest)).toBeNull()
     expect(getDb().query('SELECT * FROM user_settings WHERE user_name = ?').all(username)).toEqual([])
+    expect(getDb().query('SELECT * FROM music_playlists WHERE user_name = ?').all(username)).toEqual([])
+    expect(getDb().query('SELECT * FROM music_playlist_tracks WHERE user_name = ?').all(username)).toEqual([])
+    expect(getDb().query('SELECT * FROM music_library_items WHERE user_name = ?').all(username)).toEqual([])
 
     const recreated = await users.handle(
       new Request('http://localhost/api/users', {
@@ -642,6 +646,46 @@ describe('Deleted account credentials', () => {
     } finally {
       queueRenameSpy.mockRestore()
       reloadSpy.mockRestore()
+      releaseUserSpace(renamed, true)
+    }
+  })
+
+  test('renaming a user moves its relational playlists and media favorites', async () => {
+    const renamed = `${username}_renamed`
+    saveMusicLibrary(
+      getDb(),
+      username,
+      { defaultList: [], loveList: [], userList: [] },
+      {
+        defaultList: [],
+        loveList: [{ id: 'rename-favorite' }] as LX.Music.MusicInfo[],
+        userList: [
+          {
+            id: 'rename-list',
+            name: 'Rename',
+            locationUpdateTime: 1,
+            list: [{ id: 'rename-track' }] as LX.Music.MusicInfo[],
+          },
+        ],
+      },
+    )
+    saveMediaLibraryItems(getDb(), username, 'artist', [{ id: 'rename-artist' }] as LX.Music.MusicInfo[])
+    try {
+      const response = await createUserRouter().handle(
+        new Request('http://localhost/api/users', {
+          method: 'PUT',
+          headers: adminHeaders,
+          body: JSON.stringify({ name: username, newName: renamed }),
+        }),
+      )
+      expect(response.status).toBe(200)
+      expect(readMusicLibrary(getDb(), username)).toEqual({ defaultList: [], loveList: [], userList: [] })
+      expect(readMusicLibrary(getDb(), renamed)).toMatchObject({
+        loveList: [{ id: 'rename-favorite' }],
+        userList: [{ id: 'rename-list', list: [{ id: 'rename-track' }] }],
+      })
+      expect(getDb().query('SELECT data FROM music_library_items WHERE user_name = ?').get(renamed)).toBeTruthy()
+    } finally {
       releaseUserSpace(renamed, true)
     }
   })

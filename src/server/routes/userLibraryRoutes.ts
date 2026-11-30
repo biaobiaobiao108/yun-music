@@ -1,9 +1,16 @@
 import { Router } from '../core'
+import type { HttpContext } from '../core/context'
 import { toUserMessage } from '../core/context'
 import { verifyAdminAuth } from '../auth'
 import { verifyUserAuth } from './auth'
 import { getUserSpace } from '@/user'
 import { getDb } from '@/database'
+import {
+  compareAndSwapMediaLibraryItems,
+  readMediaLibraryItems,
+  saveMediaLibraryItems,
+  type MediaLibraryKind,
+} from '@/database/musicLibrary'
 import { PlaylistIdConflictError, type PlaylistMutation } from '@/modules/list/listDataManage'
 import {
   MAX_USER_SETTING_BODY_BYTES,
@@ -150,21 +157,13 @@ export const createUserLibraryRouter = (): Router => {
       const kind = body.kind
       if (kind !== 'albums' && kind !== 'artists') return ctx.fail(404, '曲库不存在')
       if (!Array.isArray(body.expected) || !Array.isArray(body.next)) return ctx.fail(400, '曲库数据无效')
-      const db = getDb()
-      const key = `library_${kind}`
-      const applied = db.transaction(() => {
-        const row = db
-          .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
-          .get(username, key)
-        if (JSON.stringify(row ? JSON.parse(row.value) : []) !== JSON.stringify(body.expected)) return false
-        db.run('INSERT OR REPLACE INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
-          username,
-          key,
-          JSON.stringify(body.next),
-          Date.now(),
-        ])
-        return true
-      })()
+      const applied = compareAndSwapMediaLibraryItems(
+        getDb(),
+        username,
+        kind === 'artists' ? 'artist' : 'album',
+        body.expected as LX.Music.MusicInfo[],
+        body.next as LX.Music.MusicInfo[],
+      )
       if (!applied) return ctx.fail(409, '曲库已被其他客户端修改，请重试')
       return ctx.json({ success: true })
     } catch (err: any) {
@@ -294,88 +293,37 @@ export const createUserLibraryRouter = (): Router => {
     }
   })
 
+  const readMediaLibrary = (kind: MediaLibraryKind) => (ctx: HttpContext) => {
+    const username = resolveTargetUsername(ctx, false)
+    if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
+    try {
+      return ctx.json(readMediaLibraryItems(getDb(), username, kind))
+    } catch (e: any) {
+      return ctx.fail(500, toUserMessage(e, '服务器内部错误，请稍后重试'))
+    }
+  }
+
+  const saveMediaLibrary = (kind: MediaLibraryKind) => async (ctx: HttpContext) => {
+    const username = resolveTargetUsername(ctx, false)
+    if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
+    if (username === '_open' && !verifyAdminAuth(ctx.request)) return ctx.fail(403, '修改公开收藏需要管理员权限')
+    const unavailable = rejectUnavailableDataWrite(ctx, username)
+    if (unavailable) return unavailable
+    try {
+      const parsed = await ctx.bodyJson(MAX_USER_SETTING_BODY_BYTES)
+      if (!Array.isArray(parsed)) throw new Error('Expected an array')
+      saveMediaLibraryItems(getDb(), username, kind, parsed as LX.Music.MusicInfo[])
+      return ctx.json({ success: true })
+    } catch (e: any) {
+      return ctx.fail(400, toUserMessage(e, '请求参数不合法'))
+    }
+  }
+
   // 3. 用户曲库：歌手与专辑 (GET & POST)
-  router.get('/api/user/library/artists', ctx => {
-    const username = resolveTargetUsername(ctx, false)
-    if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
-
-    try {
-      const db = getDb()
-      const row = db
-        .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
-        .get(username, 'library_artists')
-
-      if (row) {
-        return ctx.json(JSON.parse(row.value))
-      }
-      return ctx.json([])
-    } catch (e: any) {
-      return ctx.fail(500, toUserMessage(e, '服务器内部错误，请稍后重试'))
-    }
-  })
-
-  router.post('/api/user/library/artists', async ctx => {
-    const username = resolveTargetUsername(ctx, false)
-    if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
-    if (username === '_open' && !verifyAdminAuth(ctx.request)) return ctx.fail(403, '修改公开收藏需要管理员权限')
-    const unavailable = rejectUnavailableDataWrite(ctx, username)
-    if (unavailable) return unavailable
-    try {
-      const parsed = await ctx.bodyJson(MAX_USER_SETTING_BODY_BYTES)
-      if (!Array.isArray(parsed)) throw new Error('Expected an array')
-      const db = getDb()
-      db.run('INSERT OR REPLACE INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
-        username,
-        'library_artists',
-        JSON.stringify(parsed),
-        Date.now(),
-      ])
-      return ctx.json({ success: true })
-    } catch (e: any) {
-      return ctx.fail(400, toUserMessage(e, '请求参数不合法'))
-    }
-  })
-
-  router.get('/api/user/library/albums', ctx => {
-    const username = resolveTargetUsername(ctx, false)
-    if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
-
-    try {
-      const db = getDb()
-      const row = db
-        .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
-        .get(username, 'library_albums')
-
-      if (row) {
-        return ctx.json(JSON.parse(row.value))
-      }
-      return ctx.json([])
-    } catch (e: any) {
-      return ctx.fail(500, toUserMessage(e, '服务器内部错误，请稍后重试'))
-    }
-  })
-
-  router.post('/api/user/library/albums', async ctx => {
-    const username = resolveTargetUsername(ctx, false)
-    if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
-    if (username === '_open' && !verifyAdminAuth(ctx.request)) return ctx.fail(403, '修改公开收藏需要管理员权限')
-    const unavailable = rejectUnavailableDataWrite(ctx, username)
-    if (unavailable) return unavailable
-    try {
-      const parsed = await ctx.bodyJson(MAX_USER_SETTING_BODY_BYTES)
-      if (!Array.isArray(parsed)) throw new Error('Expected an array')
-      const db = getDb()
-      db.run('INSERT OR REPLACE INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
-        username,
-        'library_albums',
-        JSON.stringify(parsed),
-        Date.now(),
-      ])
-      return ctx.json({ success: true })
-    } catch (e: any) {
-      return ctx.fail(400, toUserMessage(e, '请求参数不合法'))
-    }
-  })
+  router.get('/api/user/library/artists', readMediaLibrary('artist'))
+  router.post('/api/user/library/artists', saveMediaLibrary('artist'))
+  router.get('/api/user/library/albums', readMediaLibrary('album'))
+  router.post('/api/user/library/albums', saveMediaLibrary('album'))
 
   // 4. 用户设置 (GET & POST /api/user/settings)
 

@@ -1,7 +1,8 @@
 import type { Database } from 'bun:sqlite'
+import { importLegacyMusicLibrary } from './musicLibrary'
 
-export const DATABASE_VERSION = 8
-export const SUPPORTED_DATABASE_VERSIONS: readonly number[] = [3, 4, 5, 6, 7, DATABASE_VERSION]
+export const DATABASE_VERSION = 9
+export const SUPPORTED_DATABASE_VERSIONS: readonly number[] = [3, 4, 5, 6, 7, 8, DATABASE_VERSION]
 
 export const DATABASE_BACKUP_TABLES = [
   'system_info',
@@ -13,9 +14,19 @@ export const DATABASE_BACKUP_TABLES = [
   'admin_sessions',
   'login_failures',
   'cache_index',
+  'music_playlists',
+  'music_playlist_tracks',
+  'music_library_items',
 ] as const
 
-export const OPTIONAL_DATABASE_BACKUP_TABLES = new Set(['admin_sessions', 'login_failures', 'play_history_events'])
+export const OPTIONAL_DATABASE_BACKUP_TABLES = new Set([
+  'admin_sessions',
+  'login_failures',
+  'play_history_events',
+  'music_playlists',
+  'music_playlist_tracks',
+  'music_library_items',
+])
 
 export const BACKUP_MISSING_COLUMNS = new Map<string, Set<string>>([
   ['cache_index', new Set(['audio_size', 'lyric_size', 'name_key', 'singer_key'])],
@@ -182,6 +193,7 @@ const DATABASE_MIGRATIONS: DatabaseMigration[] = [
   { version: 4, name: 'cache sizes', run: migrateCacheSizes },
   { version: 6, name: 'legacy snapshot history', run: migrateLegacySnapshots },
   { version: 8, name: 'cache metadata keys', run: migrateCacheMetadata },
+  { version: 9, name: 'relational music library', run: importLegacyMusicLibrary },
 ]
 
 /**

@@ -1,8 +1,9 @@
 import { arrPush, arrUnshift } from '@/utils/common'
 import { LIST_IDS } from '@/constants'
 import { getDb } from '@/database'
+import { readMusicLibrary, saveMusicLibrary } from '@/database/musicLibrary'
 import { type UserDataManage } from '@/user/data'
-import { assertListData } from './listDataValidation'
+import { assertListData, musicInfoId } from './listDataValidation'
 
 export type PlaylistMutation =
   | { action: 'create'; playlist: LX.List.UserListInfo & { list: LX.Music.MusicInfo[]; img?: string } }
@@ -17,17 +18,12 @@ export class PlaylistIdConflictError extends Error {
   }
 }
 
-function musicInfoId(musicInfo: LX.Music.MusicInfo): string {
-  const record = musicInfo as unknown as Record<string, unknown>
-  const meta = record.meta && typeof record.meta === 'object' ? (record.meta as Record<string, unknown>) : {}
-  return String(record.id ?? record.songmid ?? record.hash ?? meta.songId ?? meta.songmid ?? '').trim()
-}
-
 export class ListDataManage {
   userDataManage: UserDataManage
   userLists: LX.List.UserListInfo[] = []
   allMusicList = new Map<string, LX.Music.MusicInfo[]>()
   private initPromise: Promise<void> | null = null
+  private persistedListData: LX.List.ListData = { defaultList: [], loveList: [], userList: [] }
 
   constructor(userDataManage: UserDataManage) {
     this.userDataManage = userDataManage
@@ -37,22 +33,8 @@ export class ListDataManage {
     if (!this.initPromise) {
       this.initPromise = Promise.resolve()
         .then(() => {
-          const row = getDb()
-            .query<{ value: string }, [string, string]>(
-              'SELECT value FROM user_settings WHERE user_name = ? AND key = ?',
-            )
-            .get(this.userDataManage.userName, 'library_lists')
-          let listData: LX.List.ListData = { defaultList: [], loveList: [], userList: [] }
-          if (row) {
-            try {
-              const parsed: unknown = JSON.parse(row.value)
-              assertListData(parsed)
-              listData = parsed
-            } catch {
-              // Match the previous persisted-data loader: malformed data opens
-              // as an empty library instead of blocking all user routes.
-            }
-          }
+          const listData = readMusicLibrary(getDb(), this.userDataManage.userName)
+          this.persistedListData = structuredClone(listData)
           this.allMusicList.clear()
           this.userLists.length = 0
           this.allMusicList.set(LIST_IDS.DEFAULT, listData.defaultList)
@@ -96,13 +78,10 @@ export class ListDataManage {
   }
 
   save = async (): Promise<void> => {
-    const value = JSON.stringify(await this.getListData())
-    getDb().run(
-      `INSERT INTO user_settings (user_name, key, value, updated_at)
-       VALUES (?, 'library_lists', ?, ?)
-       ON CONFLICT(user_name, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-      [this.userDataManage.userName, value, Date.now()],
-    )
+    await this.ensureInitialized()
+    const next = await this.getListData()
+    saveMusicLibrary(getDb(), this.userDataManage.userName, this.persistedListData, next)
+    this.persistedListData = structuredClone(next)
   }
 
   /** Apply one intent to the current state, without replacing unrelated lists

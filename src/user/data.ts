@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { filterFileName, toMD5 } from '@/utils'
 import { getDb } from '@/database'
+import { deleteMusicLibraryUserInTransaction, renameMusicLibraryUserInTransaction } from '@/database/musicLibrary'
 import { assertSafePathSegment } from '@/utils/pathSecurity'
 import { moveUserCacheData } from '@/server/fileCache'
 import { moveUserSourceData } from './sourceStorage'
@@ -272,6 +273,7 @@ export const refreshUsersFromDatabase = (): void => {
 
 /** 在调用方的事务内删除该用户的全部结构化数据（含 users 行）。 */
 const purgeUserRows = (db: ReturnType<typeof getDb>, userName: string): void => {
+  deleteMusicLibraryUserInTransaction(db, userName)
   db.run('DELETE FROM user_settings WHERE user_name = ?', [userName])
   db.run('DELETE FROM play_history_events WHERE user_name = ?', [userName])
   db.run('DELETE FROM user_sessions WHERE user_name = ?', [userName])
@@ -315,6 +317,7 @@ export const migrateUserData = (oldName: string, newName: string): string => {
       // before changing the primary key.
       db.run('DELETE FROM user_sessions WHERE user_name = ?', [oldName])
       db.run('UPDATE users SET name = ?, updated_at = ? WHERE name = ?', [newName, now, oldName])
+      renameMusicLibraryUserInTransaction(db, oldName, newName)
       db.run('UPDATE user_settings SET user_name = ? WHERE user_name = ?', [newName, oldName])
       db.run('UPDATE play_history_events SET user_name = ? WHERE user_name = ?', [newName, oldName])
       db.run('UPDATE cache_index SET user_name = ? WHERE user_name = ?', [newName, oldName])

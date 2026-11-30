@@ -3,6 +3,12 @@ import { LIST_IDS } from '@/constants'
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
+export function musicInfoId(musicInfo: LX.Music.MusicInfo): string {
+  const record = musicInfo as unknown as Record<string, unknown>
+  const meta = isRecord(record.meta) ? record.meta : {}
+  return String(record.id ?? record.songmid ?? record.hash ?? meta.songId ?? meta.songmid ?? '').trim()
+}
+
 /** Validate external backups before publishing any part of their state. */
 export function assertListData(value: unknown): asserts value is LX.List.ListData {
   const isMusicList = (list: unknown): boolean => Array.isArray(list) && list.every(isRecord)
