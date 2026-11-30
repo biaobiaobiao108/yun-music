@@ -74,22 +74,22 @@ export default {
 
   // http://nplserver.kuwo.cn/pl.svc?op=getlistinfo&pid=2849349915&pn=0&rn=100&encode=utf8&keyset=pl2012&identity=kuwo&pcmp4=1&vipver=MUSIC_9.0.5.0_W1&newver=1
   // 获取标签
-  getTag(tryNum: any = 0) {
+  getTag(signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
-    this._requestObj_tags = httpFetch(this.tagsUrl)
+    this._requestObj_tags = httpFetch(this.tagsUrl, { signal })
     releaseRequestWhenSettled(this, '_requestObj_tags')
     return this._requestObj_tags.promise.then(({ body }: any) => {
-      if (body.code !== this.successCode) return this.getTag(++tryNum)
+      if (body.code !== this.successCode) return this.getTag(signal, ++tryNum)
       return this.filterTagInfo(body.tags.data.v_group)
     })
   },
   // 获取标签
-  getHotTag(tryNum: any = 0) {
+  getHotTag(signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
-    this._requestObj_hotTags = httpFetch(this.hotTagUrl)
+    this._requestObj_hotTags = httpFetch(this.hotTagUrl, { signal })
     releaseRequestWhenSettled(this, '_requestObj_hotTags')
     return this._requestObj_hotTags.promise.then(({ statusCode, body }: any) => {
-      if (statusCode !== 200) return this.getHotTag(++tryNum)
+      if (statusCode !== 200) return this.getHotTag(signal, ++tryNum)
       return this.filterInfoHotTag(body)
     })
   },
@@ -123,13 +123,13 @@ export default {
   },
 
   // 获取列表数据
-  getList(sortId: any, tagId: any, page: any, tryNum: any = 0) {
+  getList(sortId: any, tagId: any, page: any, signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
-    this._requestObj_list = httpFetch(this.getListUrl(sortId, tagId, page))
+    this._requestObj_list = httpFetch(this.getListUrl(sortId, tagId, page), { signal })
     // console.log(this.getListUrl(sortId, tagId, page))
     releaseRequestWhenSettled(this, '_requestObj_list')
     return this._requestObj_list.promise.then(({ body }: any) => {
-      if (body.code !== this.successCode) return this.getList(sortId, tagId, page, ++tryNum)
+      if (body.code !== this.successCode) return this.getList(sortId, tagId, page, signal, ++tryNum)
       return tagId ? this.filterList2(body.playlist.data, page) : this.filterList(body.playlist.data, page)
     })
   },
@@ -197,7 +197,7 @@ export default {
     return id
   },
   // 获取歌曲列表内的音乐
-  async getListDetail(id: any, page: any = 1, limit: any = 50, tryNum: any = 0): Promise<any> {
+  async getListDetail(id: any, page: any = 1, limit: any = 50, signal?: AbortSignal, tryNum: any = 0): Promise<any> {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
 
     const pageNumber = Math.max(1, Number(page) || 1)
@@ -209,10 +209,11 @@ export default {
         Origin: 'https://y.qq.com',
         Referer: `https://y.qq.com/n/yqq/playsquare/${id}.html`,
       },
+      signal,
     })
     const { body } = await requestObj_listDetail.promise
 
-    if (body.code !== this.successCode) return this.getListDetail(id, pageNumber, pageLimit, tryNum + 1)
+    if (body.code !== this.successCode) return this.getListDetail(id, pageNumber, pageLimit, signal, tryNum + 1)
     const cdlist = body.cdlist[0]
     const allSongs = this.filterListDetail(cdlist.songlist || [])
     const rangeStart = (pageNumber - 1) * pageLimit
@@ -261,8 +262,8 @@ export default {
       }
     })
   },
-  getTags() {
-    return Promise.all([this.getTag(), this.getHotTag()]).then(([tags, hotTag]: any) => ({
+  getTags(signal?: AbortSignal) {
+    return Promise.all([this.getTag(signal), this.getHotTag(signal)]).then(([tags, hotTag]: any) => ({
       tags,
       hotTag,
       source: 'tx',

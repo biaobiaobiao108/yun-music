@@ -2,13 +2,13 @@ import { httpFetch } from '../../request'
 import { formatPlayCount } from '../../index'
 
 export default {
-  async getList(uid: any, tryNum: any = 0): Promise<any> {
+  async getList(uid: any, page: any = 1, signal?: AbortSignal, tryNum: any = 0): Promise<any> {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
 
     const APIURL = 'https://c.y.qq.com/rsc/fcgi-bin/fcg_user_created_diss'
     const params: Record<string, any> = {
       hostuin: uid,
-      sin: 0,
+      sin: Math.max(0, (Number(page) - 1) * 40),
       size: 40,
       r: Date.now(),
       g_tk_new_20200303: 1718906646,
@@ -31,10 +31,11 @@ export default {
         host: 'c.y.qq.com',
         referer: 'https://y.qq.com/',
       },
+      signal,
     })
 
     const { body } = await requestObj.promise
-    if (body.code !== 0) return this.getList(uid, tryNum + 1)
+    if (body.code !== 0) return this.getList(uid, page, signal, tryNum + 1)
 
     const { hostname, disslist } = body.data
     const lists: any[] = []

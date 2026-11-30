@@ -751,4 +751,34 @@ describe('Deleted account credentials', () => {
     )
     expect(await adminRead.json()).toEqual({ customAdminKey: 'enabled' })
   })
+
+  test('anonymous public settings only persist player options, never instance-wide cache configuration', async () => {
+    const router = createUserRouter()
+    global.lx.config['user.enablePublicNonAdminAccess'] = true
+    global.lx.config['user.enablePublicRestriction'] = false
+
+    const response = await router.handle(
+      new Request('http://localhost/api/user/settings', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          serverCacheLocation: 'data',
+          serverCacheNamingPattern: 'standard',
+          downloadConcurrency: 5,
+          preferredQuality: '320k',
+          enablePublicSources: false,
+        }),
+      }),
+    )
+
+    expect(response.status).toBe(200)
+    const stored = getDb()
+      .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
+      .get('_open', 'settings')?.value
+    expect(JSON.parse(stored || '{}')).toEqual({
+      downloadConcurrency: 5,
+      preferredQuality: '320k',
+      enablePublicSources: false,
+    })
+  })
 })

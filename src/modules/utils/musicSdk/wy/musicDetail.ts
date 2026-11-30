@@ -59,7 +59,7 @@ export default {
     // console.log(list)
     return list
   },
-  async getList(ids: any = [], retryNum: any = 0) {
+  async getList(ids: any = [], signal?: AbortSignal, retryNum: any = 0) {
     if (retryNum > 2) return Promise.reject(new Error('try max num'))
 
     const requestObj = httpFetch('https://music.163.com/weapi/v3/song/detail', {
@@ -73,6 +73,7 @@ export default {
         c: '[' + ids.map((id: any) => '{"id":' + id + '}').join(',') + ']',
         ids: '[' + ids.join(',') + ']',
       }),
+      signal,
     })
     const { body, statusCode } = await requestObj.promise
     if (statusCode != 200 || body.code !== 200) throw new Error('获取歌曲详情失败')

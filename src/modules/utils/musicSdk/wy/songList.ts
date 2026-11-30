@@ -60,7 +60,7 @@ export default {
     }
     return { id, cookie }
   },
-  async getListDetail(rawId: any, page: any = 1, limit: any = 50, tryNum: any = 0): Promise<any> {
+  async getListDetail(rawId: any, page: any = 1, limit: any = 50, signal?: AbortSignal, tryNum: any = 0): Promise<any> {
     // 获取歌曲列表内的音乐
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
 
@@ -86,10 +86,11 @@ export default {
           s: 8,
         },
       }),
+      signal,
     })
     const { statusCode, body } = await requestObj_listDetail.promise
     if (statusCode !== 200 || body.code !== this.successCode)
-      return this.getListDetail(id, pageNumber, pageLimit, tryNum + 1)
+      return this.getListDetail(id, pageNumber, pageLimit, signal, tryNum + 1)
 
     const trackIds = Array.isArray(body.playlist?.trackIds) ? body.playlist.trackIds : []
     const total = trackIds.length || body.playlist?.tracks?.length || 0
@@ -99,11 +100,12 @@ export default {
 
     if (pageIds.length > 0) {
       try {
-        list = (await musicDetailApi.getList(pageIds)).list
+        list = (await musicDetailApi.getList(pageIds, signal)).list
       } catch (err: any) {
         console.log(err)
         if (err.message === 'try max num') throw err
-        return this.getListDetail(id, pageNumber, pageLimit, tryNum + 1)
+        if (signal?.aborted) throw err
+        return this.getListDetail(id, pageNumber, pageLimit, signal, tryNum + 1)
       }
     } else if (trackIds.length === 0 && Array.isArray(body.playlist?.tracks)) {
       // 兼容部分接口只返回 tracks、不返回 trackIds 的响应。
@@ -173,7 +175,7 @@ export default {
   },
 
   // 获取列表数据
-  getList(sortId: any, tagId: any, page: any, tryNum: any = 0) {
+  getList(sortId: any, tagId: any, page: any, signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
     this._requestObj_list = httpFetch('https://music.163.com/weapi/playlist/list', {
       method: 'post',
@@ -184,11 +186,12 @@ export default {
         offset: this.limit_list * (page - 1),
         total: true,
       }),
+      signal,
     })
     releaseRequestWhenSettled(this, '_requestObj_list')
     return this._requestObj_list.promise.then(({ body }: any) => {
       // console.log(body)
-      if (body.code !== this.successCode) return this.getList(sortId, tagId, page, ++tryNum)
+      if (body.code !== this.successCode) return this.getList(sortId, tagId, page, signal, ++tryNum)
       return {
         list: this.filterList(body.playlists),
         total: parseInt(body.total),
@@ -215,15 +218,16 @@ export default {
   },
 
   // 获取标签
-  getTag(tryNum: any = 0) {
+  getTag(signal?: AbortSignal, tryNum: any = 0) {
     this._requestObj_tags = httpFetch('https://music.163.com/weapi/playlist/catalogue', {
       method: 'post',
       form: weapi({}),
+      signal,
     })
     releaseRequestWhenSettled(this, '_requestObj_tags')
     return this._requestObj_tags.promise.then(({ body }: any) => {
       // console.log(JSON.stringify(body))
-      if (body.code !== this.successCode) return this.getTag(++tryNum)
+      if (body.code !== this.successCode) return this.getTag(signal, ++tryNum)
       return this.filterTagInfo(body)
     })
   },
@@ -252,16 +256,17 @@ export default {
   },
 
   // 获取热门标签
-  getHotTag(tryNum: any = 0) {
+  getHotTag(signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
     this._requestObj_hotTags = httpFetch('https://music.163.com/weapi/playlist/hottags', {
       method: 'post',
       form: weapi({}),
+      signal,
     })
     releaseRequestWhenSettled(this, '_requestObj_hotTags')
     return this._requestObj_hotTags.promise.then(({ body }: any) => {
       // console.log(JSON.stringify(body))
-      if (body.code !== this.successCode) return this.getTag(++tryNum)
+      if (body.code !== this.successCode) return this.getHotTag(signal, ++tryNum)
       return this.filterHotTagInfo(body.tags)
     })
   },
@@ -273,8 +278,8 @@ export default {
     }))
   },
 
-  getTags() {
-    return Promise.all([this.getTag(), this.getHotTag()]).then(([tags, hotTag]: any) => ({
+  getTags(signal?: AbortSignal) {
+    return Promise.all([this.getTag(signal), this.getHotTag(signal)]).then(([tags, hotTag]: any) => ({
       tags,
       hotTag,
       source: 'wy',

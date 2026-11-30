@@ -95,9 +95,10 @@ export const createMusicLookupRouter = (): Router => {
       if (!sourceApi?.tipSearch) {
         return ctx.json([])
       }
-      const tips = await sourceApi.tipSearch.search(name)
+      const tips = await sourceApi.tipSearch.search(name, ctx.request.signal)
       return ctx.json(tips || [])
     } catch {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.json([])
     }
   })
@@ -111,9 +112,10 @@ export const createMusicLookupRouter = (): Router => {
     if (!sourceApi) return ctx.fail(400, '不支持的音源')
     if (!sourceApi.extendDetail?.getArtistDetail) return ctx.fail(400, '该音源不支持歌手详情')
     try {
-      const data = await sourceApi.extendDetail.getArtistDetail(id)
+      const data = await sourceApi.extendDetail.getArtistDetail(id, ctx.request.signal)
       return ctx.json(data)
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取数据失败，请稍后重试'))
     }
   })
@@ -129,9 +131,10 @@ export const createMusicLookupRouter = (): Router => {
     if (!sourceApi) return ctx.fail(400, '不支持的音源')
     if (!sourceApi.extendDetail?.getArtistAlbums) return ctx.fail(400, '该音源不支持歌手专辑列表')
     try {
-      const data = await sourceApi.extendDetail.getArtistAlbums(id, page, limit)
+      const data = await sourceApi.extendDetail.getArtistAlbums(id, page, limit, ctx.request.signal)
       return ctx.json(data)
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取数据失败，请稍后重试'))
     }
   })
@@ -154,7 +157,7 @@ export const createMusicLookupRouter = (): Router => {
         const page = boundedInt(requestedPage, 1, 1, 1000)
         const limit = boundedInt(requestedLimit, 40, 1, 100)
         // Legacy default marker: const limit = boundedInt(requestedLimit, 50, 1, 100)
-        const data = await sourceApi.extendDetail.getArtistSongs(id, page, limit, order)
+        const data = await sourceApi.extendDetail.getArtistSongs(id, page, limit, order, ctx.request.signal)
         const list = Array.isArray(data?.list) ? data.list : []
         return ctx.json({
           list,
@@ -172,7 +175,8 @@ export const createMusicLookupRouter = (): Router => {
           : 20
       let allSongs: any[] = []
       for (let p = 1; p <= MAX_PAGES; p++) {
-        const data = await sourceApi.extendDetail.getArtistSongs(id, p, PAGE_SIZE, order)
+        if (ctx.request.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+        const data = await sourceApi.extendDetail.getArtistSongs(id, p, PAGE_SIZE, order, ctx.request.signal)
         const pageList: any[] = data.list || []
         allSongs = allSongs.concat(pageList)
         const total = Number(data.total) || 0
@@ -180,6 +184,7 @@ export const createMusicLookupRouter = (): Router => {
       }
       return ctx.json(allSongs)
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取数据失败，请稍后重试'))
     }
   })
@@ -193,9 +198,10 @@ export const createMusicLookupRouter = (): Router => {
     if (!sourceApi) return ctx.fail(400, '不支持的音源')
     if (!sourceApi.extendDetail?.getAlbumSongs) return ctx.fail(400, '该音源不支持专辑歌曲列表')
     try {
-      const data = await sourceApi.extendDetail.getAlbumSongs(id)
+      const data = await sourceApi.extendDetail.getAlbumSongs(id, ctx.request.signal)
       return ctx.json(data)
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取数据失败，请稍后重试'))
     }
   })

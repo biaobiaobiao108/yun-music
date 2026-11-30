@@ -7,6 +7,8 @@ import { identifyLocalSong } from '../utils/identify'
 import * as fileCache from '../fileCache'
 import { getCacheRequestUsername, resolveCacheTarget } from './cacheRouteShared'
 
+const EMBED_LYRIC_BATCH_TIMEOUT_MS = 5 * 60_000
+
 export const createCacheTagRouter = (): Router => {
   const router = new Router()
 
@@ -31,17 +33,28 @@ export const createCacheTagRouter = (): Router => {
     if (!target.ok) return target.error
     const username = target.username
 
+    const batchController = new AbortController()
+    const abortBatch = () => batchController.abort()
+    const batchTimeout = setTimeout(abortBatch, EMBED_LYRIC_BATCH_TIMEOUT_MS)
+    ctx.request.signal.addEventListener('abort', abortBatch, { once: true })
+    let successCount = 0
+    let skippedCount = 0
+    let failCount = 0
+    let timedOut = false
+    const details: any[] = []
+
     try {
       const { filenames } = await ctx.bodyJson<{ filenames?: string[] }>()
       if (!filenames || !Array.isArray(filenames)) throw new Error('Missing filenames')
       if (filenames.length > 500) throw new Error('Too many files')
 
-      let successCount = 0
-      let skippedCount = 0
-      let failCount = 0
-      const details: any[] = []
-
       for (const filename of filenames) {
+        if (batchController.signal.aborted) {
+          if (ctx.request.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+          timedOut = true
+          break
+        }
+
         let filePath = ''
         let folder: 'cache' | 'music' = 'cache'
         let location = fileCache.getCacheLocation()
@@ -83,19 +96,29 @@ export const createCacheTagRouter = (): Router => {
 
           let existingLyrics = ''
           try {
-            existingLyrics = await fileCache.withCachePostProcess(undefined, 'check existing lyrics', async () => {
-              let checkTagger: any
-              try {
-                checkTagger = new (getMusicTagNative().MusicTagger)()
-                checkTagger.loadPath(filePath)
-                return checkTagger.lyrics || ''
-              } finally {
+            existingLyrics = await fileCache.withCachePostProcess(
+              batchController.signal,
+              'check existing lyrics',
+              async () => {
+                let checkTagger: any
                 try {
-                  if (checkTagger) checkTagger.dispose()
-                } catch {}
-              }
-            })
+                  checkTagger = new (getMusicTagNative().MusicTagger)()
+                  checkTagger.loadPath(filePath)
+                  return checkTagger.lyrics || ''
+                } finally {
+                  try {
+                    if (checkTagger) checkTagger.dispose()
+                  } catch {}
+                }
+              },
+            )
+            batchController.signal.throwIfAborted()
           } catch (checkError: any) {
+            if (ctx.request.signal.aborted) throw checkError
+            if (batchController.signal.aborted) {
+              timedOut = true
+              break
+            }
             const unsupportedStatus = fileCache.getAudioMetadataUnsupportedStatus(filePath)
             fileCache.setIndexEmbedLyric(
               filename,
@@ -134,12 +157,12 @@ export const createCacheTagRouter = (): Router => {
           let lyricText: string | null = null
 
           if (lrcPath && fs.existsSync(lrcPath)) {
-            lyricText = fs.readFileSync(lrcPath, 'utf8')
+            lyricText = await fs.promises.readFile(lrcPath, 'utf8')
             console.log(`[EmbedLyric] Using local .lrc for: ${filename}`)
           } else if (songInfo && songInfo.source && songInfo.source !== 'unknown') {
             const lyricFetcherFn = fileCache.getLyricFetcher()
             if (lyricFetcherFn) {
-              lyricText = await lyricFetcherFn(songInfo)
+              lyricText = await lyricFetcherFn(songInfo, batchController.signal)
             }
             if (lyricText) {
               console.log(`[EmbedLyric] Fetched lyric from SDK for: ${filename}`)
@@ -152,9 +175,11 @@ export const createCacheTagRouter = (): Router => {
             continue
           }
 
-          const embedResult = await fileCache.withCachePostProcess(undefined, 'embed lyric file', async () => {
-            return fileCache.embedLyricsIntoFile(filePath, lyricText)
-          })
+          const embedResult = await fileCache.withCachePostProcess(
+            batchController.signal,
+            'embed lyric file',
+            async () => fileCache.embedLyricsIntoFile(filePath, lyricText),
+          )
           fileCache.setIndexEmbedLyric(
             filename,
             username,
@@ -167,6 +192,11 @@ export const createCacheTagRouter = (): Router => {
             },
             location,
           )
+          if (batchController.signal.aborted) {
+            if (ctx.request.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+            timedOut = true
+            break
+          }
           if (!embedResult.success) {
             details.push({
               filename,
@@ -181,14 +211,25 @@ export const createCacheTagRouter = (): Router => {
           successCount++
           console.log(`[EmbedLyric] Embedded lyric for: ${filename}`)
         } catch (itemErr: any) {
+          if (ctx.request.signal.aborted) throw itemErr
+          if (batchController.signal.aborted) {
+            timedOut = true
+            break
+          }
           details.push({ filename, status: 'fail', reason: itemErr.message || '未知错误' })
           failCount++
         }
       }
 
-      return ctx.json({ success: true, successCount, skippedCount, failCount, details })
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
+      if (batchController.signal.aborted) timedOut = true
+      return ctx.json({ success: true, successCount, skippedCount, failCount, details, timedOut })
     } catch (e: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(400, toUserMessage(e, '请求参数不合法'))
+    } finally {
+      clearTimeout(batchTimeout)
+      ctx.request.signal.removeEventListener('abort', abortBatch)
     }
   })
 

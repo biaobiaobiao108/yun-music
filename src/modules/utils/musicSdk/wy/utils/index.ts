@@ -14,7 +14,7 @@ export const eapiRequest = (url: string, data: unknown, signal?: AbortSignal) =>
   })
 }
 
-export const weapiRequest = (url: string, data: unknown) => {
+export const weapiRequest = (url: string, data: unknown, signal?: AbortSignal) => {
   return httpFetch(`https://music.163.com/weapi${url}`, {
     method: 'post',
     headers: {
@@ -24,5 +24,6 @@ export const weapiRequest = (url: string, data: unknown) => {
       Referer: 'https://music.163.com/',
     },
     form: weapi(data),
+    signal,
   })
 }

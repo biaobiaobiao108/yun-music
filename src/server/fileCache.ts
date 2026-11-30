@@ -60,6 +60,7 @@ export {
   deleteUserCacheData,
   moveUserCacheData,
   checkAndCleanupCache,
+  cleanupStaleCacheTemps,
 } from './cacheMaintenance'
 export type { CacheCleanupResult } from './cacheMaintenance'
 export { markCachePlayback, removeCacheFile } from './cacheEntry'

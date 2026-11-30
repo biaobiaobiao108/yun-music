@@ -1,7 +1,7 @@
 import { httpFetch } from '../../request'
 
 export default {
-  async getList(retryNum: any = 0) {
+  async getList(signal?: AbortSignal, retryNum: any = 0) {
     if (retryNum > 2) return Promise.reject(new Error('try max num'))
 
     // const _requestObj = httpFetch('https://c.y.qq.com/splcloud/fcgi-bin/gethotkey.fcg', {
@@ -39,6 +39,7 @@ export default {
       headers: {
         Referer: 'https://y.qq.com/portal/player.html',
       },
+      signal,
     })
     const { body, statusCode } = await _requestObj.promise
     // console.log(body)

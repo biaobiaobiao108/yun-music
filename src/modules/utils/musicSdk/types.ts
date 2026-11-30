@@ -63,26 +63,36 @@ export interface ExtendSearchApi {
 }
 
 export interface ExtendDetailApi {
-  getArtistDetail?: (id: string) => Promise<any>
-  getArtistAlbums?: (id: string, page: number, limit?: number) => Promise<MusicSearchResult>
-  getArtistSongs?: (id: string, page: number, limit: number, order?: string) => Promise<MusicSearchResult>
-  getAlbumSongs?: (id: string) => Promise<MusicSearchResult>
+  getArtistDetail?: (id: string, signal?: AbortSignal) => Promise<any>
+  getArtistAlbums?: (id: string, page: number, limit?: number, signal?: AbortSignal) => Promise<MusicSearchResult>
+  getArtistSongs?: (
+    id: string,
+    page: number,
+    limit: number,
+    order?: string,
+    signal?: AbortSignal,
+  ) => Promise<MusicSearchResult>
+  getAlbumSongs?: (id: string, signal?: AbortSignal) => Promise<MusicSearchResult>
 }
 
 export interface SongListApi {
   sortList?: unknown
-  getTags?: () => Promise<any>
-  getList?: (sortId: string, tagId: string, page: number) => Promise<MusicSearchResult>
-  getListDetail?: (id: string, page: number, limit?: number) => Promise<MusicSearchResult>
+  getTags?: (signal?: AbortSignal) => Promise<any>
+  getList?: (sortId: string, tagId: string, page: number, signal?: AbortSignal) => Promise<MusicSearchResult>
+  getListDetail?: (id: string, page: number, limit?: number, signal?: AbortSignal) => Promise<MusicSearchResult>
   search?: (text: string, page: number, limit?: number, signal?: AbortSignal) => Promise<MusicSearchResult>
 }
 
 export interface LeaderboardApi {
-  getBoards?: () => Promise<any>
-  getList?: (id: string, page: number) => Promise<MusicSearchResult>
+  getBoards?: (signal?: AbortSignal) => Promise<any>
+  getList?: (id: string, page: number, signal?: AbortSignal) => Promise<MusicSearchResult>
 }
 
-export type CommentApi = Record<string, (...args: unknown[]) => unknown>
+export interface CommentApi {
+  getComment?: (songInfo: MusicSong, page?: number, limit?: number, signal?: AbortSignal) => Promise<unknown>
+  getHotComment?: (songInfo: MusicSong, page?: number, limit?: number, signal?: AbortSignal) => Promise<unknown>
+  [key: string]: unknown
+}
 
 export interface MusicPlatform {
   init?: () => Promise<unknown>
@@ -96,9 +106,9 @@ export interface MusicPlatform {
   songList?: SongListApi
   leaderboard?: LeaderboardApi
   comment?: CommentApi
-  hotSearch?: { getList: () => Promise<MusicSearchResult> }
-  tipSearch?: { search: (keyword: string) => Promise<any> }
-  userPlaylist?: { getList: (uid: string, page: number) => Promise<MusicSearchResult> }
+  hotSearch?: { getList: (signal?: AbortSignal) => Promise<MusicSearchResult> }
+  tipSearch?: { search: (keyword: string, signal?: AbortSignal) => Promise<any> }
+  userPlaylist?: { getList: (uid: string, page: number, signal?: AbortSignal) => Promise<MusicSearchResult> }
 }
 
 export interface MusicSdk {

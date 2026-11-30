@@ -7,8 +7,8 @@ export default {
    * 获取歌手详情
    * @param {*} id 歌手 ID
    */
-  getArtistDetail(id: any) {
-    return weapiRequest('/artist/head/info/get', { id }).promise.then(({ body }: any) => {
+  getArtistDetail(id: any, signal?: AbortSignal) {
+    return weapiRequest('/artist/head/info/get', { id }, signal).promise.then(({ body }: any) => {
       if (!body || body.code !== 200) throw new Error('Get artist detail failed')
       const data = body.data || {}
       const artist = data.artist || {}
@@ -28,15 +28,19 @@ export default {
    * 获取歌手歌曲
    * @param {*} id 歌手 ID
    */
-  getArtistSongs(id: any, page: any = 1, limit: any = 100, order: any = 'hot') {
-    return weapiRequest('/v1/artist/songs', {
-      id,
-      limit,
-      offset: limit * (page - 1),
-      order,
-      private_cloud: 'true',
-      work_type: 1,
-    }).promise.then(({ body }: any) => {
+  getArtistSongs(id: any, page: any = 1, limit: any = 100, order: any = 'hot', signal?: AbortSignal) {
+    return weapiRequest(
+      '/v1/artist/songs',
+      {
+        id,
+        limit,
+        offset: limit * (page - 1),
+        order,
+        private_cloud: 'true',
+        work_type: 1,
+      },
+      signal,
+    ).promise.then(({ body }: any) => {
       if (!body || body.code !== 200) throw new Error('Get artist songs failed')
       return {
         list: musicDetail.filterList({ songs: body.songs, privileges: body.songs.map((s: any) => s.privilege || {}) }),
@@ -50,12 +54,16 @@ export default {
    * 获取歌手专辑列表
    * @param {*} id 歌手 ID
    */
-  getArtistAlbums(id: any, page: any = 1, limit: any = 50) {
-    return weapiRequest(`/artist/albums/${id}`, {
-      limit,
-      offset: limit * (page - 1),
-      total: true,
-    }).promise.then(({ body }: any) => {
+  getArtistAlbums(id: any, page: any = 1, limit: any = 50, signal?: AbortSignal) {
+    return weapiRequest(
+      `/artist/albums/${id}`,
+      {
+        limit,
+        offset: limit * (page - 1),
+        total: true,
+      },
+      signal,
+    ).promise.then(({ body }: any) => {
       if (!body || body.code !== 200) throw new Error('Get artist albums failed')
       return {
         source: 'wy',
@@ -76,8 +84,8 @@ export default {
    * 获取专辑歌曲
    * @param {*} id 专辑 ID
    */
-  getAlbumSongs(id: any) {
-    return weapiRequest(`/v1/album/${id}`, {}).promise.then(({ body }: any) => {
+  getAlbumSongs(id: any, signal?: AbortSignal) {
+    return weapiRequest(`/v1/album/${id}`, {}, signal).promise.then(({ body }: any) => {
       if (!body || (body.code !== 200 && body.code !== 502)) {
         throw new Error(`Get album songs failed: ${body ? body.code : 'No body'}`)
       }

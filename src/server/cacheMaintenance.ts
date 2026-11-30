@@ -46,6 +46,38 @@ const removeDirectoryTree = (dir: string): CacheCleanupResult => {
   return { deletedCount, freedSize }
 }
 
+const STALE_TEMP_MAX_AGE_MS = 60 * 60 * 1000
+
+/**
+ * Remove staging files left by an interrupted download. This is deliberately
+ * independent from the optional cache-size quota, which may be disabled on
+ * installations that never run LRU cleanup.
+ */
+export const cleanupStaleCacheTemps = async (username?: string): Promise<number> => {
+  const normalizedUsername = normalizeCacheUsername(username)
+  const now = Date.now()
+  let removed = 0
+  for (const location of getCacheLocations()) {
+    for (const folder of ['cache', 'music'] as const) {
+      const dir = getCacheDir(normalizedUsername, folder === 'music', location, false)
+      for await (const filePath of walkCacheFilesAsync(dir)) {
+        if (path.extname(filePath).toLowerCase() !== '.tmp') continue
+        try {
+          const stats = await fs.promises.stat(filePath)
+          if (!stats.isFile() || now - stats.mtimeMs < STALE_TEMP_MAX_AGE_MS) continue
+          await fs.promises.unlink(filePath)
+          removed++
+        } catch (error: any) {
+          if (error?.code !== 'ENOENT') {
+            console.warn(`[FileCache] Failed to remove stale temp file ${filePath}:`, error)
+          }
+        }
+      }
+    }
+  }
+  return removed
+}
+
 const addCleanupResult = (target: CacheCleanupResult, source: CacheCleanupResult): void => {
   target.deletedCount += source.deletedCount
   target.freedSize += source.freedSize

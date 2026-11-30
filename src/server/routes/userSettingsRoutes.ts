@@ -63,15 +63,16 @@ const isSettingsRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
 function readSettingsRecord(username: string): Record<string, unknown> {
+  const row = getDb()
+    .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
+    .get(username, 'settings')
+  if (!row) return {}
   try {
-    const row = getDb()
-      .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
-      .get(username, 'settings')
-    if (!row) return {}
     const parsed: unknown = JSON.parse(row.value)
     return isSettingsRecord(parsed) ? parsed : {}
-  } catch (error) {
-    console.error('Failed to get user settings from DB:', error)
+  } catch {
+    // A malformed legacy value should not make the whole settings endpoint
+    // unavailable. Save requests replace it with a valid object.
     return {}
   }
 }
@@ -83,13 +84,23 @@ export const createUserSettingsRouter = (): Router => {
   router.get('/api/user/settings', ctx => {
     const resolvedUsername = resolveSettingsUsername(ctx)
     if (resolvedUsername instanceof Response) return resolvedUsername
-    return ctx.json(readSettingsRecord(resolvedUsername))
+    try {
+      return ctx.json(readSettingsRecord(resolvedUsername))
+    } catch (error) {
+      console.error('[User] Failed to get user settings from DB:', error)
+      return ctx.fail(503, '读取用户设置失败，请稍后重试')
+    }
   })
 
   router.get('/api/user/playback-settings', ctx => {
     const resolvedUsername = resolveSettingsUsername(ctx)
     if (resolvedUsername instanceof Response) return resolvedUsername
-    return ctx.json(normalizePlaybackSettings(readSettingsRecord(resolvedUsername)))
+    try {
+      return ctx.json(normalizePlaybackSettings(readSettingsRecord(resolvedUsername)))
+    } catch (error) {
+      console.error('[User] Failed to get playback settings from DB:', error)
+      return ctx.fail(503, '读取播放设置失败，请稍后重试')
+    }
   })
 
   router.post('/api/user/settings', async ctx => {
@@ -105,13 +116,10 @@ export const createUserSettingsRouter = (): Router => {
 
       if (resolvedUsername === '_open' && !verifyAdminAuth(ctx.request)) {
         const restrictedSettings: Record<string, unknown> = {}
-        const allowedKeys = [
-          'serverCacheLocation',
-          'serverCacheNamingPattern',
-          'downloadConcurrency',
-          'preferredQuality',
-          'enablePublicSources',
-        ]
+        // Cache root and naming are instance-wide configuration. They must go
+        // through the admin-only cache config endpoint, never through the
+        // public settings surface.
+        const allowedKeys = ['downloadConcurrency', 'preferredQuality', 'enablePublicSources']
         for (const key of allowedKeys) {
           if (settings[key] !== undefined) restrictedSettings[key] = settings[key]
         }

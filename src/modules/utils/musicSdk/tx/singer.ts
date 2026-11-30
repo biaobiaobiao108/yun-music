@@ -39,7 +39,7 @@ export const filterMusicInfoItem = (item: any) => {
  * @param {*} options
  * @param {*} retryNum
  */
-const createMusicuFetch = async (data: any, options: any = {}, retryNum: any = 0) => {
+const createMusicuFetch = async (data: any, options: any = {}, signal?: AbortSignal, retryNum: any = 0) => {
   if (retryNum > 2) throw new Error('try max num')
 
   let result
@@ -60,12 +60,14 @@ const createMusicuFetch = async (data: any, options: any = {}, retryNum: any = 0
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; WOW64; Trident/5.0)',
       },
+      signal,
     }).promise
   } catch (err: any) {
     console.log(err)
-    return createMusicuFetch(data, options, retryNum + 1)
+    if (signal?.aborted) throw err
+    return createMusicuFetch(data, options, signal, retryNum + 1)
   }
-  if (result.statusCode !== 200 || result.body.code != 0) return createMusicuFetch(data, options, retryNum + 1)
+  if (result.statusCode !== 200 || result.body.code != 0) return createMusicuFetch(data, options, signal, retryNum + 1)
 
   return result.body
 }
@@ -75,19 +77,23 @@ export default {
    * 获取歌手信息
    * @param {*} id
    */
-  getInfo(id: any) {
-    return createMusicuFetch({
-      singer: {
-        method: 'get_singer_detail_info',
-        param: {
-          sort: 5,
-          singermid: id,
-          sin: 0,
-          num: 50,
+  getInfo(id: any, signal?: AbortSignal) {
+    return createMusicuFetch(
+      {
+        singer: {
+          method: 'get_singer_detail_info',
+          param: {
+            sort: 5,
+            singermid: id,
+            sin: 0,
+            num: 50,
+          },
+          module: 'music.web_singer_info_svr',
         },
-        module: 'music.web_singer_info_svr',
       },
-    }).then((body: any) => {
+      {},
+      signal,
+    ).then((body: any) => {
       if (body.singer.code != 0) throw new Error('get singer info faild.')
 
       const data = body.singer.data
@@ -110,20 +116,24 @@ export default {
    * 获取歌手完整介绍 (Bio)
    * @param {string} id 歌手 MID
    */
-  getDesc(id: any) {
+  getDesc(id: any, signal?: AbortSignal) {
     return httpFetch(
       `https://c.y.qq.com/splcloud/fcgi-bin/fcg_get_singer_desc.fcg?singermid=${id}&format=xml&utf8=1&outCharset=utf-8`,
       {
         headers: {
           Referer: 'https://y.qq.com/portal/singer_detail.html',
         },
+        signal,
       },
     )
       .promise.then(({ body }: any) => {
         const match = body.match(/<desc><!\[CDATA\[([\s\S]*?)\]\]><\/desc>/)
         return match ? match[1].replace(/\n/g, '\n') : ''
       })
-      .catch(() => '')
+      .catch((error: any) => {
+        if (signal?.aborted) throw error
+        return ''
+      })
   },
   /**
    * 获取歌手专辑列表
@@ -131,19 +141,23 @@ export default {
    * @param {*} page
    * @param {*} limit
    */
-  getAlbumList(id: any, page: any = 1, limit: any = 10, _order: any = 'hot') {
-    return createMusicuFetch({
-      singerAlbum: {
-        method: 'get_singer_album',
-        param: {
-          singermid: id,
-          begin: (page - 1) * limit,
-          num: limit,
-          order: 'time',
+  getAlbumList(id: any, page: any = 1, limit: any = 10, _order: any = 'hot', signal?: AbortSignal) {
+    return createMusicuFetch(
+      {
+        singerAlbum: {
+          method: 'get_singer_album',
+          param: {
+            singermid: id,
+            begin: (page - 1) * limit,
+            num: limit,
+            order: 'time',
+          },
+          module: 'music.web_singer_info_svr',
         },
-        module: 'music.web_singer_info_svr',
       },
-    }).then((body: any) => {
+      {},
+      signal,
+    ).then((body: any) => {
       if (body.singerAlbum.code != 0) throw new Error('get singer album faild.')
 
       const list = this.filterAlbumList(body.singerAlbum.data.list)
@@ -162,19 +176,23 @@ export default {
    * @param {*} page
    * @param {*} limit
    */
-  async getSongList(id: any, page: any = 1, limit: any = 100, order: any = 'hot') {
-    return createMusicuFetch({
-      req: {
-        module: 'musichall.song_list_server',
-        method: 'GetSingerSongList',
-        param: {
-          singerMid: id,
-          order: order === 'time' ? 0 : 1, // 0: 最新, 1: 热门
-          begin: (page - 1) * limit,
-          num: limit,
+  async getSongList(id: any, page: any = 1, limit: any = 100, order: any = 'hot', signal?: AbortSignal) {
+    return createMusicuFetch(
+      {
+        req: {
+          module: 'musichall.song_list_server',
+          method: 'GetSingerSongList',
+          param: {
+            singerMid: id,
+            order: order === 'time' ? 0 : 1, // 0: 最新, 1: 热门
+            begin: (page - 1) * limit,
+            num: limit,
+          },
         },
       },
-    }).then((body: any) => {
+      {},
+      signal,
+    ).then((body: any) => {
       if (body.req.code != 0) throw new Error('get singer song list faild.')
 
       const list = this.filterSongList(body.req.data.songList)

@@ -8,7 +8,9 @@ import txSongList from '@/modules/utils/musicSdk/tx/songList'
 import wySongList from '@/modules/utils/musicSdk/wy/songList'
 import txTipSearch from '@/modules/utils/musicSdk/tx/tipSearch'
 import wyTipSearch from '@/modules/utils/musicSdk/wy/tipSearch'
+import txUserPlaylist from '@/modules/utils/musicSdk/tx/userPlaylist'
 import { releaseRequestWhenSettled } from '@/modules/utils/musicSdk/requestLifecycle'
+import { awaitCancelableRequest } from '@/server/routes/musicRouteShared'
 
 test('SDK singleton releases its completed response without changing the public promise', async () => {
   const response = { statusCode: 200, body: { payload: 'kept by caller' }, raw: Buffer.alloc(1024) }
@@ -121,4 +123,46 @@ test('overlapping singleton SDK calls keep each request alive', async () => {
   pending.forEach(({ request, response }) => request.resolve(response))
   await Promise.all(operations)
   expect(pending.every(({ request }) => request.request.cancelled === false)).toBe(true)
+})
+
+test('cancelable request bridges browser aborts to both SDK cancellation hooks', async () => {
+  let cancelHttpCalls = 0
+  let cancelCalls = 0
+  const request = {
+    promise: new Promise<never>(() => {}),
+    cancelHttp: () => {
+      cancelHttpCalls++
+    },
+    cancel: () => {
+      cancelCalls++
+    },
+  }
+  const controller = new AbortController()
+
+  const pending = awaitCancelableRequest(request, controller.signal)
+  controller.abort()
+
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(cancelHttpCalls).toBe(1)
+  expect(cancelCalls).toBe(1)
+})
+
+test('tx user playlist treats the second argument as the requested page offset', async () => {
+  let requestedUrl = ''
+  const fetch = spyOn(requestUtils, 'httpFetch').mockImplementation((url => {
+    requestedUrl = String(url)
+    return {
+      promise: Promise.resolve({
+        statusCode: 200,
+        body: { code: 0, data: { hostname: 'user', disslist: [] } },
+      }),
+      cancelHttp: () => {},
+    } as any
+  }) as typeof requestUtils.httpFetch)
+  try {
+    await txUserPlaylist.getList('123456', 3)
+    expect(requestedUrl).toContain('sin=80')
+  } finally {
+    fetch.mockRestore()
+  }
 })

@@ -32,12 +32,12 @@ export const initMusicServices = async (): Promise<void> => {
     }
     global.lx.config['cache.namingPattern'] = fileCache.setNamingPattern(global.lx.config['cache.namingPattern'])
 
-    // SQLite is the source of truth for user settings. Apply the public
-    // user's cache preferences before the initial index reconciliation so the
-    // scan runs against the configured cache root.
+    // Migrate legacy public-user settings, but do not let them override
+    // instance-wide cache configuration. Cache root and naming are managed by
+    // the admin-only cache config endpoint and config.js.
     try {
       const db = getDb()
-      let row = db
+      const row = db
         .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
         .get('_open', 'settings')
       if (!row) {
@@ -52,27 +52,25 @@ export const initMusicServices = async (): Promise<void> => {
             JSON.stringify(legacySettings),
             Date.now(),
           ])
-          row = { value: JSON.stringify(legacySettings) }
           startupLog.info('Migrated legacy _open settings.json to SQLite')
         }
       }
-      if (row) {
-        const savedSettings = JSON.parse(row.value) as Record<string, unknown>
-        if (typeof savedSettings.serverCacheLocation === 'string') {
-          fileCache.setCacheLocation(savedSettings.serverCacheLocation)
-        }
-        if (typeof savedSettings.serverCacheNamingPattern === 'string') {
-          fileCache.setNamingPattern(savedSettings.serverCacheNamingPattern)
-        }
-      }
     } catch (err: any) {
-      startupLog.warn('Failed to restore fileCache settings from SQLite:', err.message)
+      startupLog.warn('Failed to migrate legacy _open settings from SQLite:', err.message)
     }
+
+    const cleanupUserTemps = (name: string) => {
+      void fileCache.cleanupStaleCacheTemps(name).catch(error => {
+        startupLog.warn(`[FileCache] Failed to clean stale temp files for ${name}:`, error)
+      })
+    }
+    cleanupUserTemps('_open')
 
     // 后台同步活跃用户的缓存索引
     if (global.lx.config.users) {
       for (const user of global.lx.config.users) {
         if (user.name) {
+          cleanupUserTemps(user.name)
           void fileCache.syncCacheIndex(user.name)
         }
       }

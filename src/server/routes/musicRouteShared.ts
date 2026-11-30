@@ -38,3 +38,32 @@ export const boundedInt = (value: string | null, fallback: number, min: number, 
   const parsed = Number.parseInt(value || '', 10)
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback
 }
+
+/** Cancel an SDK request when the browser connection is aborted. */
+export const awaitCancelableRequest = async <T>(
+  request: { promise: Promise<T>; cancelHttp?: () => void; cancel?: () => void },
+  signal?: AbortSignal,
+): Promise<T> => {
+  const cancel = () => {
+    request.cancelHttp?.()
+    request.cancel?.()
+  }
+  if (!signal) return await request.promise
+  if (signal.aborted) {
+    cancel()
+    throw new DOMException('Aborted', 'AbortError')
+  }
+  let onAbort = () => {}
+  const aborted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => {
+      cancel()
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+  try {
+    return await Promise.race([request.promise, aborted])
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+  }
+}

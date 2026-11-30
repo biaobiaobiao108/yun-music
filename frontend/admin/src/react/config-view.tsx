@@ -191,7 +191,7 @@ export function ConfigView() {
               onChange={checked => update('user.enableRoot', checked)}
             />
             <ConfigToggle
-              label="限制公开本地音乐"
+              label="限制公开用户权限"
               checked={boolValue(draft, 'user.enablePublicRestriction')}
               onChange={checked => update('user.enablePublicRestriction', checked)}
             />

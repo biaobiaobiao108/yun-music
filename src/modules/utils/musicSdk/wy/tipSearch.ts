@@ -8,7 +8,7 @@ export default {
   cancelTipSearch() {
     if (this.requestObj && this.requestObj.cancelHttp) this.requestObj.cancelHttp()
   },
-  tipSearchBySong(str: any) {
+  tipSearchBySong(str: any, signal?: AbortSignal) {
     this.requestObj = httpFetch('https://music.163.com/weapi/search/suggest/web', {
       method: 'POST',
       headers: {
@@ -18,6 +18,7 @@ export default {
       form: weapi({
         s: str,
       }),
+      signal,
     })
     releaseRequestWhenSettled(this, 'requestObj')
     return this.requestObj.promise.then(({ statusCode, body }: any) => {
@@ -28,7 +29,7 @@ export default {
   handleResult(rawData: any) {
     return rawData.map((info: any) => `${info.name} - ${formatSingerName(info.artists, 'name')}`)
   },
-  async search(str: any) {
-    return this.tipSearchBySong(str).then((result: any) => this.handleResult(result))
+  async search(str: any, signal?: AbortSignal) {
+    return this.tipSearchBySong(str, signal).then((result: any) => this.handleResult(result))
   },
 }

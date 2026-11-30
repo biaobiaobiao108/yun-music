@@ -6,7 +6,7 @@ import { isRetiredOnlineSource, UnsupportedSourceError } from '@/common/musicSou
 import { getBuiltinSource } from '@/modules/utils/musicSdk'
 import * as fileCache from '../fileCache'
 import { canReadPublicLocalMusic } from '../localMusicAccess'
-import { MAX_MUSIC_JSON_BODY_BYTES } from './musicRouteShared'
+import { awaitCancelableRequest, MAX_MUSIC_JSON_BODY_BYTES } from './musicRouteShared'
 
 export const createMusicLyricRouter = (): Router => {
   const router = new Router()
@@ -61,11 +61,12 @@ export const createMusicLyricRouter = (): Router => {
       }
       try {
         const requestObj = sourceApi.getLyric(songInfo)
-        const result = await requestObj.promise
+        const result = await awaitCancelableRequest(requestObj, ctx.request.signal)
         return ctx.json(result, 200, {
           'Cache-Control': lyricCacheControl,
         })
       } catch (upstreamErr: any) {
+        if (ctx.request.signal.aborted) throw upstreamErr
         if (canReadLocalLyricCache) {
           const fallback = await fileCache.checkLyricCache(songInfo, lyricUsername)
           if (fallback.exists && fallback.content) {
@@ -77,6 +78,7 @@ export const createMusicLyricRouter = (): Router => {
         throw upstreamErr
       }
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       console.error('[Lyric] Fetch error (POST):', err?.message || err)
       return ctx.fail(500, toUserMessage(err, '获取数据失败，请稍后重试'))
     }
@@ -141,12 +143,13 @@ export const createMusicLyricRouter = (): Router => {
       }
 
       const requestObj = sourceApi.getLyric(songInfo)
-      const lyricInfo = await requestObj.promise
+      const lyricInfo = await awaitCancelableRequest(requestObj, ctx.request.signal)
 
       return ctx.json(lyricInfo, 200, {
         'Cache-Control': lyricCacheControl,
       })
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       console.error('[Lyric] Fetch error:', source, songmid, err.message || err)
       const fallbackResult = canReadLocalLyricCache
         ? await fileCache.checkLyricCache(

@@ -113,16 +113,17 @@ export default {
   _requestBoardsObj: null as any,
   boardsCache: null as Board[] | null,
   boardsCacheAt: 0,
-  getBoardsData() {
+  getBoardsData(signal?: AbortSignal) {
     this._requestBoardsObj = httpFetch('https://music.163.com/weapi/toplist', {
       method: 'post',
       form: weapi({}),
       timeout: 3000,
+      signal,
     })
     releaseRequestWhenSettled(this, '_requestBoardsObj')
     return this._requestBoardsObj.promise
   },
-  getData(id: any) {
+  getData(id: any, signal?: AbortSignal) {
     const requestBoardsDetailObj = httpFetch('https://music.163.com/weapi/v3/playlist/detail', {
       method: 'post',
       form: weapi({
@@ -130,6 +131,7 @@ export default {
         n: 100000,
         p: 1,
       }),
+      signal,
     })
     return requestBoardsDetailObj.promise
   },
@@ -149,7 +151,7 @@ export default {
     }
     return list
   },
-  async getBoards() {
+  async getBoards(signal?: AbortSignal) {
     const now = Date.now()
     if (this.boardsCache && now - this.boardsCacheAt < 10 * 60_000) {
       return { list: this.boardsCache, source: 'wy' }
@@ -157,7 +159,7 @@ export default {
 
     const list = topList.map(board => ({ ...board }))
     try {
-      const response = await this.getBoardsData()
+      const response = await this.getBoardsData(signal)
       if (response.statusCode === 200 && response.body.code === 200) {
         const covers = new Map<string, string>(
           (response.body.list || []).map((board: any) => [String(board.id), board.coverImgUrl]),
@@ -167,37 +169,44 @@ export default {
           if (img) board.img = img
         }
       }
-    } catch {}
+    } catch (error) {
+      if (signal?.aborted) throw error
+    }
 
     this.boardsCache = list
     this.boardsCacheAt = now
     this.list = list
     return { list, source: 'wy' }
   },
-  async getList(bangid: any, page: any, retryNum: any = 0): Promise<any> {
+  async getList(bangid: any, page: any, signal?: AbortSignal, retryNum: any = 0): Promise<any> {
     if (++retryNum > 6) return Promise.reject(new Error('try max num'))
     // console.log(bangid)
     let resp
     try {
-      resp = await this.getData(bangid)
+      resp = await this.getData(bangid, signal)
     } catch (err: any) {
       if (err.message == 'try max num') {
         throw err
       } else {
-        return this.getList(bangid, page, retryNum)
+        if (signal?.aborted) throw err
+        return this.getList(bangid, page, signal, retryNum)
       }
     }
-    if (resp.statusCode !== 200 || resp.body.code !== 200) return this.getList(bangid, page, retryNum)
+    if (resp.statusCode !== 200 || resp.body.code !== 200) return this.getList(bangid, page, signal, retryNum)
     // console.log(resp.body)
     let musicDetail
     try {
-      musicDetail = await musicDetailApi.getList(resp.body.playlist.trackIds.map((trackId: any) => trackId.id))
+      musicDetail = await musicDetailApi.getList(
+        resp.body.playlist.trackIds.map((trackId: any) => trackId.id),
+        signal,
+      )
     } catch (err: any) {
       console.log(err)
       if (err.message == 'try max num') {
         throw err
       } else {
-        return this.getList(bangid, page, retryNum)
+        if (signal?.aborted) throw err
+        return this.getList(bangid, page, signal, retryNum)
       }
     }
     // console.log(musicDetail)

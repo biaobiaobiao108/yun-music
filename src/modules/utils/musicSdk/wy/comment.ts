@@ -128,7 +128,7 @@ const cursorTools = {
 }
 
 export default {
-  async getComment({ songmid }: any, page: any = 1, limit: any = 20) {
+  async getComment({ songmid }: any, page: any = 1, limit: any = 20, signal?: AbortSignal) {
     const id = 'R_SO_4_' + songmid
 
     const cursorInfo = cursorTools.getCursor(songmid, page, limit)
@@ -150,6 +150,7 @@ export default {
         rid: id,
         threadId: id,
       }),
+      signal,
     })
     const { body, statusCode } = await _requestObj.promise
     // console.log(body)
@@ -164,7 +165,7 @@ export default {
       maxPage: Math.ceil(body.data.totalCount / limit) || 1,
     }
   },
-  async getHotComment({ songmid }: any, page: any = 1, limit: any = 100) {
+  async getHotComment({ songmid }: any, page: any = 1, limit: any = 100, signal?: AbortSignal) {
     const id = 'R_SO_4_' + songmid
     page = page - 1
 
@@ -182,6 +183,7 @@ export default {
         offset: limit * page,
         beforeTime: Date.now().toString(),
       }),
+      signal,
     })
     const { body, statusCode } = await _requestObj2.promise
     if (statusCode != 200 || body.code !== 200) throw new Error('获取热门评论失败')

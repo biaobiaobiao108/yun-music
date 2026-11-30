@@ -26,12 +26,29 @@ const sourceMatchCache = new NativeLruCache<string, any[]>({
   ttl: SOURCE_MATCH_CACHE_TTL,
   maxBytes: memoryCacheBudgets.sourceMatch - Math.floor(memoryCacheBudgets.sourceMatch / 32),
 })
-const sourceMatchPending = new NativeLruCache<string, Promise<any[]>>({
+interface PendingSourceMatch {
+  promise: Promise<any[]>
+  controller: AbortController
+  waiters: number
+}
+const sourceMatchPending = new NativeLruCache<string, PendingSourceMatch>({
   max: 512,
   ttl: SOURCE_MATCH_CACHE_TTL,
   maxBytes: Math.floor(memoryCacheBudgets.sourceMatch / 32),
   sizeCalculation: () => 128,
 })
+
+const createAbortError = () => new DOMException('Aborted', 'AbortError')
+
+const awaitAbortable = async <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> => {
+  if (!signal) return promise
+  if (signal.aborted) throw createAbortError()
+  return await new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(createAbortError())
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
 
 export const getSourceMatchCacheStats = () => ({
   results: sourceMatchCache.getStats(),
@@ -126,7 +143,8 @@ export const getSongMatchScore = (candidate: any, target: any) => {
   return nameScore + durationScore + albumScore
 }
 
-export const findServerSourceMatches = async (songInfo: any, username: string) => {
+export const findServerSourceMatches = async (songInfo: any, username: string, signal?: AbortSignal) => {
+  if (signal?.aborted) throw createAbortError()
   if (!songInfo?.name || !songInfo?.singer) return []
 
   // Search uses the original title/singer and ranking also considers the album.
@@ -141,8 +159,19 @@ export const findServerSourceMatches = async (songInfo: any, username: string) =
   ])}`
   const cached = sourceMatchCache.get(cacheKey)
   if (cached) return cached
-  const pending = sourceMatchPending.get(cacheKey)
-  if (pending) return pending
+  const existingPending = sourceMatchPending.get(cacheKey)
+  if (existingPending) {
+    existingPending.waiters++
+    try {
+      return await awaitAbortable(existingPending.promise, signal)
+    } finally {
+      existingPending.waiters--
+      if (signal?.aborted && existingPending.waiters <= 0 && sourceMatchPending.get(cacheKey) === existingPending) {
+        sourceMatchPending.delete(cacheKey)
+        existingPending.controller.abort()
+      }
+    }
+  }
 
   const searchSources = AUTO_SOURCE_ORDER.filter(
     source =>
@@ -151,15 +180,17 @@ export const findServerSourceMatches = async (songInfo: any, username: string) =
       getBuiltinSource(source)?.musicSearch?.search,
   )
   const query = `${songInfo.name} ${songInfo.singer}`
+  const controller = new AbortController()
   const promise = Promise.all(
     searchSources.map(async source => {
       try {
         const sourceApi = getBuiltinSource(source)
         if (!sourceApi?.musicSearch?.search) return []
-        const searchData = await sourceApi.musicSearch.search(query, 1, 20)
+        const searchData = await sourceApi.musicSearch.search(query, 1, 20, controller.signal)
         const list = Array.isArray(searchData?.list) ? searchData.list : []
         return list.map((item: any) => ({ ...item, source }))
       } catch (err: any) {
+        if (controller.signal.aborted) throw err
         console.warn(`[ServerAutoSource] Search failed for ${source}: ${err?.message || err}`)
         return []
       }
@@ -175,15 +206,24 @@ export const findServerSourceMatches = async (songInfo: any, username: string) =
   const trackedPromise = promise
     .then(result => {
       // Invalidated or evicted searches may finish, but cannot refill the cache.
-      if (sourceMatchPending.get(cacheKey) === trackedPromise) sourceMatchCache.set(cacheKey, result)
+      if (sourceMatchPending.get(cacheKey)?.promise === trackedPromise) sourceMatchCache.set(cacheKey, result)
       return result
     })
     .finally(() => {
-      if (sourceMatchPending.get(cacheKey) === trackedPromise) sourceMatchPending.delete(cacheKey)
+      if (sourceMatchPending.get(cacheKey)?.promise === trackedPromise) sourceMatchPending.delete(cacheKey)
     })
 
-  sourceMatchPending.set(cacheKey, trackedPromise)
-  return trackedPromise
+  const pending: PendingSourceMatch = { promise: trackedPromise, controller, waiters: 1 }
+  sourceMatchPending.set(cacheKey, pending)
+  try {
+    return await awaitAbortable(trackedPromise, signal)
+  } finally {
+    pending.waiters--
+    if (signal?.aborted && pending.waiters <= 0 && sourceMatchPending.get(cacheKey) === pending) {
+      sourceMatchPending.delete(cacheKey)
+      controller.abort()
+    }
+  }
 }
 
 /**
@@ -236,7 +276,7 @@ export const resolveServerSong = async (
   if (originalResult) return originalResult
 
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
-  const matches = await findServerSourceMatches(originalSong, username)
+  const matches = await findServerSourceMatches(originalSong, username, signal)
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
   const switchedResult = await tryCandidates(requestedQuality, matches)
   if (switchedResult) return switchedResult

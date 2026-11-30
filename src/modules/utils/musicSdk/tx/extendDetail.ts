@@ -2,9 +2,10 @@ import { httpFetch } from '../../request'
 import singer, { filterMusicInfoItem } from './singer'
 
 // 获取专辑内歌曲 (参考 qq-music-api.js 的 getAlbumSongList)
-const getAlbumSongsApi = async (albummid: any) => {
+const getAlbumSongsApi = async (albummid: any, signal?: AbortSignal) => {
   return httpFetch(
     `https://i.y.qq.com/v8/fcg-bin/fcg_v8_album_info_cp.fcg?platform=h5page&albummid=${albummid}&g_tk=938407465&uin=0&format=json&inCharset=utf-8&outCharset=utf-8&notice=0&platform=h5&needNewCode=1&_=1459961045571`,
+    { signal },
   ).promise.then(({ body }: any) => {
     if (body.code !== 0) throw new Error('Get TX album songs failed: ' + body.code)
     return body.data || {}
@@ -16,8 +17,8 @@ export default {
    * 获取歌手详情
    * @param {string} id 歌手 MID
    */
-  getArtistDetail(id: any) {
-    return Promise.all([singer.getInfo(id), singer.getDesc(id)]).then(([data, desc]: any) => {
+  getArtistDetail(id: any, signal?: AbortSignal) {
+    return Promise.all([singer.getInfo(id, signal), singer.getDesc(id, signal)]).then(([data, desc]: any) => {
       return {
         source: 'tx',
         id: data.id,
@@ -37,8 +38,8 @@ export default {
    * @param {number} limit
    * @param {string} order
    */
-  getArtistSongs(id: any, page: any = 1, limit: any = 100, order: any = 'hot') {
-    return singer.getSongList(id, page, limit, order)
+  getArtistSongs(id: any, page: any = 1, limit: any = 100, order: any = 'hot', signal?: AbortSignal) {
+    return singer.getSongList(id, page, limit, order, signal)
   },
 
   /**
@@ -48,8 +49,8 @@ export default {
    * @param {number} limit
    * @param {string} order
    */
-  getArtistAlbums(id: any, page: any = 1, limit: any = 50, order: any = 'hot') {
-    return singer.getAlbumList(id, page, limit, order).then((data: any) => {
+  getArtistAlbums(id: any, page: any = 1, limit: any = 50, order: any = 'hot', signal?: AbortSignal) {
+    return singer.getAlbumList(id, page, limit, order, signal).then((data: any) => {
       // 转换 data.list 以匹配标准格式 { id, name, img, singer, publishTime, total }
       const formattedList = data.list.map((item: any) => ({
         id: item.mid || item.id,
@@ -73,8 +74,8 @@ export default {
    * 获取专辑歌曲
    * @param {string} id 专辑 MID
    */
-  getAlbumSongs(id: any) {
-    return getAlbumSongsApi(id).then((data: any) => {
+  getAlbumSongs(id: any, signal?: AbortSignal) {
+    return getAlbumSongsApi(id, signal).then((data: any) => {
       const list = data.list || []
       const formattedList = list.map((item: any) => {
         // ... (原有映射逻辑保持不变)

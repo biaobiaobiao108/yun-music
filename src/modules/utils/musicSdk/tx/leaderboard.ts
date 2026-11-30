@@ -93,7 +93,7 @@ export default {
       bangid: 128,
     },
   ] as Array<{ id: string; name: string; bangid: string | number }>,
-  listDetailRequest(id: any, period: any, limit: any) {
+  listDetailRequest(id: any, period: any, limit: any, signal?: AbortSignal) {
     // console.log(id, period, limit)
     return httpFetch('https://u.y.qq.com/cgi-bin/musicu.fcg', {
       method: 'post',
@@ -117,6 +117,7 @@ export default {
           cv: 1859,
         },
       },
+      signal,
     }).promise
   },
   regExps: {
@@ -129,16 +130,16 @@ export default {
   _requestBoardsObj: null as any,
   boardsCache: null as Board[] | null,
   boardsCacheAt: 0,
-  getBoardsData() {
+  getBoardsData(signal?: AbortSignal) {
     this._requestBoardsObj = httpFetch(
       'https://c.y.qq.com/v8/fcg-bin/fcg_myqq_toplist.fcg?g_tk=1928093487&inCharset=utf-8&outCharset=utf-8&notice=0&format=json&uin=0&needNewCode=1&platform=h5',
-      { timeout: 3000 },
+      { timeout: 3000, signal },
     )
     releaseRequestWhenSettled(this, '_requestBoardsObj')
     return this._requestBoardsObj.promise
   },
-  getData(url: any) {
-    const requestDataObj = httpFetch(url)
+  getData(url: any, signal?: AbortSignal) {
+    const requestDataObj = httpFetch(url, { signal })
     return requestDataObj.promise
   },
   filterData(rawList: any) {
@@ -171,8 +172,8 @@ export default {
       }
     })
   },
-  getPeriods(bangid: any) {
-    return this.getData(this.periodUrl).then(({ body: html }) => {
+  getPeriods(bangid: any, signal?: AbortSignal) {
+    return this.getData(this.periodUrl, signal).then(({ body: html }) => {
       const result = html.match(this.regExps.periodList)
       if (!result) return Promise.reject(new Error('get data failed'))
       result.forEach((item: any) => {
@@ -208,7 +209,7 @@ export default {
     }
     return list
   },
-  async getBoards() {
+  async getBoards(signal?: AbortSignal) {
     const now = Date.now()
     if (this.boardsCache && now - this.boardsCacheAt < 10 * 60_000) {
       return { list: this.boardsCache, source: 'tx' }
@@ -216,7 +217,7 @@ export default {
 
     const list = boardList.map(board => ({ ...board }))
     try {
-      const response = await this.getBoardsData()
+      const response = await this.getBoardsData(signal)
       if (response.statusCode === 200 && response.body.code === 0) {
         const covers = new Map<string, string>(
           (response.body.data?.topList || []).map((board: any) => [String(board.id), board.picUrl]),
@@ -226,21 +227,23 @@ export default {
           if (img) board.img = img
         }
       }
-    } catch {}
+    } catch (error) {
+      if (signal?.aborted) throw error
+    }
 
     this.boardsCache = list
     this.boardsCacheAt = now
     this.list = list
     return { list, source: 'tx' }
   },
-  getList(bangid: any, page: any, retryNum: any = 0): Promise<any> {
+  getList(bangid: any, page: any, signal?: AbortSignal, retryNum: any = 0): Promise<any> {
     if (++retryNum > 3) return Promise.reject(new Error('try max num'))
     bangid = parseInt(bangid)
     const info = this.periods[bangid]
-    const p = info ? Promise.resolve(info.period) : this.getPeriods(bangid)
+    const p = info ? Promise.resolve(info.period) : this.getPeriods(bangid, signal)
     return p.then((period: any) => {
-      return this.listDetailRequest(bangid, period, this.limit).then((resp: any) => {
-        if (resp.body.code !== 0) return this.getList(bangid, page, retryNum)
+      return this.listDetailRequest(bangid, period, this.limit, signal).then((resp: any) => {
+        if (resp.body.code !== 0) return this.getList(bangid, page, signal, retryNum)
         return {
           total: resp.body.toplist.data.songInfoList.length,
           list: this.filterData(resp.body.toplist.data.songInfoList),

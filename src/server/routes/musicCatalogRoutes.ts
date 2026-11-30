@@ -15,9 +15,10 @@ export const createMusicCatalogRouter = (): Router => {
       if (!sourceApi?.hotSearch) {
         return ctx.json({ error: '该音源不支持热搜功能' }, 404)
       }
-      const result = await sourceApi.hotSearch.getList()
+      const result = await sourceApi.hotSearch.getList(ctx.request.signal)
       return ctx.json(result, 200, { 'Cache-Control': 'public, max-age=300' })
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       console.error('[HotSearch] Error:', err.message)
       return ctx.json([])
     }
@@ -31,10 +32,11 @@ export const createMusicCatalogRouter = (): Router => {
       if (!sourceApi?.songList?.getTags) {
         throw new Error(`Source ${source} does not support songList`)
       }
-      const result = await sourceApi.songList.getTags()
+      const result = await sourceApi.songList.getTags(ctx.request.signal)
       const sortList = sourceApi.songList.sortList
       return ctx.json({ ...result, sortList })
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取歌单标签失败'))
     }
   })
@@ -50,9 +52,10 @@ export const createMusicCatalogRouter = (): Router => {
       if (!sourceApi?.songList?.getList) {
         throw new Error(`Source ${source} does not support songList`)
       }
-      const result = await sourceApi.songList.getList(sortId, tagId, page)
+      const result = await sourceApi.songList.getList(sortId, tagId, page, ctx.request.signal)
       return ctx.json(result)
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取歌单列表失败'))
     }
   })
@@ -71,12 +74,13 @@ export const createMusicCatalogRouter = (): Router => {
       if (!sourceApi?.songList?.getListDetail) {
         throw new Error(`Source ${source} does not support songList`)
       }
-      const result = await sourceApi.songList.getListDetail(id, page, limit)
+      const result = await sourceApi.songList.getListDetail(id, page, limit, ctx.request.signal)
       if (result && result.list) {
         result.list = result.list.map(normalizeSongInfo)
       }
       return ctx.json(result)
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取歌单详情失败'))
     }
   })
@@ -112,9 +116,10 @@ export const createMusicCatalogRouter = (): Router => {
       if (!sourceApi?.userPlaylist) {
         throw new Error(`Source ${source} does not support userPlaylist`)
       }
-      const result = await sourceApi.userPlaylist.getList(uid, page)
+      const result = await sourceApi.userPlaylist.getList(uid, page, ctx.request.signal)
       return ctx.json(result)
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取用户歌单失败'))
     }
   })
@@ -127,9 +132,10 @@ export const createMusicCatalogRouter = (): Router => {
       if (!sourceApi?.leaderboard?.getBoards) {
         throw new Error(`Source ${source} does not support leaderboard`)
       }
-      const result = await sourceApi.leaderboard.getBoards()
+      const result = await sourceApi.leaderboard.getBoards(ctx.request.signal)
       return ctx.json(result, 200, { 'Cache-Control': 'public, max-age=600' })
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取排行榜列表失败'))
     }
   })
@@ -146,7 +152,7 @@ export const createMusicCatalogRouter = (): Router => {
       if (!sourceApi?.leaderboard?.getList) {
         throw new Error(`Source ${source} does not support leaderboard`)
       }
-      const result = await sourceApi.leaderboard.getList(bangid, page)
+      const result = await sourceApi.leaderboard.getList(bangid, page, ctx.request.signal)
       const allSongs = Array.isArray(result?.list) ? result.list.map(normalizeSongInfo) : []
       const total = Number(result?.total) > 0 ? Number(result.total) : allSongs.length
       // Built-in leaderboard adapters may return the complete board. Normalize
@@ -155,6 +161,7 @@ export const createMusicCatalogRouter = (): Router => {
       const list = allSongs.length > limit ? allSongs.slice((page - 1) * limit, page * limit) : allSongs
       return ctx.json({ ...result, list, total, page, limit })
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取排行榜歌曲失败'))
     }
   })
@@ -181,14 +188,13 @@ export const createMusicCatalogRouter = (): Router => {
         throw new Error(`Source ${source} not supported for comments`)
       }
 
-      const method = type === 'hot' ? 'getHotComment' : 'getComment'
-      if (typeof sourceApi.comment[method] !== 'function') {
-        throw new Error(`Method ${method} not supported for source ${source}`)
-      }
+      const commentMethod = type === 'hot' ? sourceApi.comment.getHotComment : sourceApi.comment.getComment
+      if (!commentMethod) throw new Error(`Comment method not supported for source ${source}`)
 
-      const result = await sourceApi.comment[method](songInfo, page, limit)
+      const result = await commentMethod(songInfo, page, limit, ctx.request.signal)
       return ctx.json(result)
     } catch (err: any) {
+      if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '服务器内部错误，请稍后重试'))
     }
   })

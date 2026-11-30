@@ -2324,4 +2324,39 @@ describe('Global Cache Stats and Audio-only Cache Cleanup', () => {
       fs.rmSync(root, { recursive: true, force: true })
     }
   })
+
+  it('removes stale .tmp staging files from both cache roots without touching active downloads', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-cache-temp-cleanup-'))
+    const previousLx = (global as any).lx
+    const previousLocation = fileCache.getCacheLocation()
+    try {
+      ;(global as any).lx = {
+        appPath: root,
+        dataPath: path.join(root, 'data'),
+        config: {},
+      }
+      fileCache.setCacheLocation(fileCache.CACHE_ROOTS.DATA)
+
+      const dataCacheDir = fileCache.getCacheDir('temp-user', false, fileCache.CACHE_ROOTS.DATA)
+      const rootMusicDir = fileCache.getCacheDir('temp-user', true, fileCache.CACHE_ROOTS.ROOT)
+      const staleCache = path.join(dataCacheDir, 'interrupted.mp3.123.tmp')
+      const staleMusic = path.join(rootMusicDir, 'download.flac.456.TMP')
+      const activeDownload = path.join(dataCacheDir, 'active.mp3.789.tmp')
+      fs.writeFileSync(staleCache, 'stale')
+      fs.writeFileSync(staleMusic, 'stale')
+      fs.writeFileSync(activeDownload, 'active')
+      const old = new Date(Date.now() - 2 * 60 * 60 * 1000)
+      fs.utimesSync(staleCache, old, old)
+      fs.utimesSync(staleMusic, old, old)
+
+      expect(await fileCache.cleanupStaleCacheTemps('temp-user')).toBe(2)
+      expect(fs.existsSync(staleCache)).toBe(false)
+      expect(fs.existsSync(staleMusic)).toBe(false)
+      expect(fs.existsSync(activeDownload)).toBe(true)
+    } finally {
+      ;(global as any).lx = previousLx
+      fileCache.setCacheLocation(previousLocation)
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

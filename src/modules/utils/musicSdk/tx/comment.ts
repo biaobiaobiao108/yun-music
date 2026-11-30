@@ -96,7 +96,7 @@ export default {
       promises.delete(key)
     }
   },
-  async getComment(mInfo: any, page: any = 1, limit: any = 20) {
+  async getComment(mInfo: any, page: any = 1, limit: any = 20, signal?: AbortSignal) {
     const songId = await this.getSongId(mInfo)
 
     const _requestObj = httpFetch('http://c.y.qq.com/base/fcgi-bin/fcg_global_comment_h5.fcg', {
@@ -116,6 +116,7 @@ export default {
         pagenum: page - 1,
         pagesize: limit,
       },
+      signal,
     })
     const { body, statusCode } = await _requestObj.promise
     if (statusCode != 200 || body.code !== 0) throw new Error('获取评论失败')
@@ -131,7 +132,7 @@ export default {
       maxPage: Math.ceil(total / limit) || 1,
     }
   },
-  async getHotComment(mInfo: any, page: any = 1, limit: any = 20) {
+  async getHotComment(mInfo: any, page: any = 1, limit: any = 20, signal?: AbortSignal) {
     // const _requestObj2 = httpFetch('http://c.y.qq.com/base/fcgi-bin/fcg_global_comment_h5.fcg', {
     //   method: 'POST',
     //   headers: {
@@ -187,6 +188,7 @@ export default {
         referer: 'https://y.qq.com/',
         origin: 'https://y.qq.com',
       },
+      signal,
     })
     const { body, statusCode } = await _requestObj2.promise
     // console.log('body', body)
