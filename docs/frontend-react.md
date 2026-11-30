@@ -56,6 +56,14 @@ bun run check:frontend-assets
 
 组件读取 Zustand 时应优先使用 selector，例如 `usePlaybackStore(state => state.currentSong)`，不要在高频播放进度变化时订阅整个 store。长列表使用稳定的行结构、图片懒加载和滚动容器的 `content-visibility` 防止整页重排。
 
+播放地址不再由 `AudioRuntime` 内部的全局 Map 管理：
+
+- `source_resolver.ts`：负责播放 URL 缓存、并发合并、消费者取消、TTL 和 LRU；缓存键包含会话、歌曲、音质和自动切源设置。
+- `playback_session.ts`：保存当前已解析音源、恢复尝试集合和按歌曲失效逻辑；不持有 DOM 或定时器。
+- `AudioRuntime`：保留 HTMLAudioElement、MediaSession、预读调度和浏览器事件绑定，作为唯一媒体适配层。
+
+修改播放链路时应优先测试这三个边界，而不是继续向 `AudioRuntime` 增加隐式状态。
+
 ## 播放链路与配额约束
 
 `AudioRuntime` 是唯一的音频命令式桥接层：
