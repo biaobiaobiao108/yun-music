@@ -353,6 +353,50 @@ const deleteLegacyKey = (db: Database, userName: string, key: string): void => {
   }
 }
 
+const importLegacyLists = (db: Database, userName: string, raw: string): void => {
+  const parsed: unknown = JSON.parse(raw)
+  assertListData(parsed)
+
+  if (hasPlaylistRows(db, userName)) {
+    if (Bun.deepEquals(readMusicLibrary(db, userName), parsed)) {
+      deleteLegacyKey(db, userName, 'library_lists')
+      return
+    }
+    // Rows can come from a user's own writes after an earlier failed import.
+    // Presence alone is not proof that this JSON snapshot was imported, so keep
+    // the only remaining copy instead of deleting it.
+    console.warn(`[MusicLibrary] 保留 ${userName} 的旧歌单 JSON：关系表已有不同数据，未覆盖或删除旧数据`)
+    return
+  }
+
+  db.transaction(() => {
+    replaceMusicLibraryInTransaction(db, userName, parsed)
+    deleteLegacyKey(db, userName, 'library_lists')
+  })()
+}
+
+const importLegacyMedia = (db: Database, userName: string, kind: MediaLibraryKind, raw: string): void => {
+  const parsed: unknown = JSON.parse(raw)
+  if (!Array.isArray(parsed)) throw new Error('媒体库数据格式无效')
+  const items = parsed as LX.Music.MusicInfo[]
+
+  if (hasMediaRows(db, userName, kind)) {
+    if (Bun.deepEquals(readMediaLibraryItems(db, userName, kind), items)) {
+      deleteLegacyKey(db, userName, `library_${kind}s`)
+      return
+    }
+    console.warn(
+      `[MusicLibrary] 保留 ${userName} 的旧${kind === 'artist' ? '歌手' : '专辑'} JSON：关系表已有不同数据，未覆盖或删除旧数据`,
+    )
+    return
+  }
+
+  db.transaction(() => {
+    replaceMediaLibraryInTransaction(db, userName, kind, items)
+    deleteLegacyKey(db, userName, `library_${kind}s`)
+  })()
+}
+
 /** Import the v8 JSON blobs exactly once; callers may run this inside a transaction. */
 export const importLegacyMusicLibraryInTransaction = (db: Database): void => {
   const rows = db
@@ -370,17 +414,10 @@ export const importLegacyMusicLibraryInTransaction = (db: Database): void => {
   for (const [userName, settings] of byUser) {
     const legacyLists = settings.get('library_lists')
     if (legacyLists !== undefined) {
-      if (hasPlaylistRows(db, userName)) {
-        deleteLegacyKey(db, userName, 'library_lists')
-      } else {
-        try {
-          const parsed: unknown = JSON.parse(legacyLists)
-          assertListData(parsed)
-          replaceMusicLibraryInTransaction(db, userName, parsed)
-          deleteLegacyKey(db, userName, 'library_lists')
-        } catch (error) {
-          console.warn(`[MusicLibrary] Failed to import legacy lists for ${userName}:`, error)
-        }
+      try {
+        importLegacyLists(db, userName, legacyLists)
+      } catch (error) {
+        console.warn(`[MusicLibrary] Failed to import legacy lists for ${userName}:`, error)
       }
     }
 
@@ -388,15 +425,8 @@ export const importLegacyMusicLibraryInTransaction = (db: Database): void => {
       const key = `library_${kind}s`
       const raw = settings.get(key)
       if (raw === undefined) continue
-      if (hasMediaRows(db, userName, kind)) {
-        deleteLegacyKey(db, userName, key)
-        continue
-      }
       try {
-        const parsed: unknown = JSON.parse(raw)
-        if (!Array.isArray(parsed)) throw new Error('媒体库数据格式无效')
-        replaceMediaLibraryInTransaction(db, userName, kind, parsed as LX.Music.MusicInfo[])
-        deleteLegacyKey(db, userName, key)
+        importLegacyMedia(db, userName, kind, raw)
       } catch (error) {
         console.warn(`[MusicLibrary] Failed to import legacy ${kind} library for ${userName}:`, error)
       }

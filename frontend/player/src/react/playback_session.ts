@@ -17,6 +17,8 @@ export class PlaybackSession {
   readonly recoveryAttempts = new Set<string>()
 
   resetUser(): void {
+    this.resolvedSongKey = ''
+    this.resolvedPlayback = null
     this.recoveryAttempts.clear()
   }
 

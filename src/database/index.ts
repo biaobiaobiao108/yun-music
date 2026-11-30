@@ -6,7 +6,6 @@ import { assertSafePathSegment } from '@/utils/pathSecurity'
 import {
   BACKUP_MISSING_COLUMNS,
   DATABASE_BACKUP_TABLES,
-  DATABASE_VERSION,
   OPTIONAL_DATABASE_BACKUP_TABLES,
   SUPPORTED_DATABASE_VERSIONS,
   cacheMetadataKeys,
@@ -219,17 +218,17 @@ export const initDatabase = (customDbPath?: string): Database => {
   // adds write and storage cost without improving the cache lookup prefix.
   db.run('DROP INDEX IF EXISTS idx_cache_query;')
 
-  const isCurrentVersion = currentVersion === DATABASE_VERSION
   runDatabaseMigrations(db, currentVersion)
-  if (isCurrentVersion) retryLegacyMusicLibraryImport(db)
+  // A v8 -> v9 upgrade can leave individual legacy keys behind when their JSON
+  // is malformed or an import fails. Retry in the same startup as well, while
+  // preserving every key that was not imported completely.
+  retryLegacyMusicLibraryImport(db)
   db.run(
     'CREATE INDEX IF NOT EXISTS idx_cache_stats ON cache_index(user_name, folder, location, audio_size, lyric_size);',
   )
   db.run(
     'CREATE INDEX IF NOT EXISTS idx_cache_metadata_match ON cache_index(location, user_name, quality, name_key, singer_key, folder, song_id)',
   )
-
-  db.run(`PRAGMA user_version = ${DATABASE_VERSION}`)
 
   dbInstance = db
   activeDbPath = dbPath

@@ -183,7 +183,7 @@ const migrateCacheMetadata = (db: Database): void => {
   })()
 }
 
-type DatabaseMigration = {
+export type DatabaseMigration = {
   version: number
   name: string
   run: (db: Database) => void
@@ -200,13 +200,25 @@ const DATABASE_MIGRATIONS: DatabaseMigration[] = [
  * Apply ordered schema migrations without changing existing migration SQL.
  * The first install is represented by the current base schema and starts at 0.
  */
-export const runDatabaseMigrations = (db: Database, currentVersion: number): number => {
-  if (currentVersion === 0) return DATABASE_VERSION
+export const runDatabaseMigrations = (
+  db: Database,
+  currentVersion: number,
+  migrations: readonly DatabaseMigration[] = DATABASE_MIGRATIONS,
+): number => {
+  if (currentVersion === 0) {
+    db.run(`PRAGMA user_version = ${DATABASE_VERSION}`)
+    return DATABASE_VERSION
+  }
   let version = currentVersion
-  for (const migration of DATABASE_MIGRATIONS) {
+  for (const migration of migrations) {
     if (version >= migration.version) continue
-    migration.run(db)
-    db.run(`PRAGMA user_version = ${migration.version}`)
+    // SQLite stores user_version transactionally. Committing the data changes
+    // and the schema version together prevents a crash from leaving a partially
+    // migrated database that still advertises the old version.
+    db.transaction(() => {
+      migration.run(db)
+      db.run(`PRAGMA user_version = ${migration.version}`)
+    })()
     version = migration.version
   }
   return version

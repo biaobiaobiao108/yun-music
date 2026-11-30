@@ -138,4 +138,52 @@ describe('playback source resolver', () => {
     expect(result.url).toBe('https://example.test/retry.flac')
     expect(calls).toEqual(['high', 'low'])
   })
+
+  test('aborted requests cannot backfill the resolver cache after their late response', async () => {
+    const releases: Array<(value: SongUrlResult) => void> = []
+    const { resolver } = createResolver({
+      request: () => {
+        return new Promise<SongUrlResult>(resolve => {
+          releases.push(resolve)
+        })
+      },
+    })
+    const policy = { quality: 'flac', enableAutoSwitchSource: true }
+    const controller = new AbortController()
+    const first = resolver.resolve(song, policy, controller.signal)
+    controller.abort()
+    await expect(first).rejects.toThrow('aborted')
+
+    releases[0]!({ url: 'https://example.test/stale-after-abort.flac' })
+    await Bun.sleep(0)
+    expect(resolver.peek(song, policy)).toBeUndefined()
+
+    const second = resolver.resolve(song, policy)
+    expect(releases).toHaveLength(2)
+    releases[1]!({ url: 'https://example.test/fresh-after-abort.flac' })
+    expect((await second).url).toBe('https://example.test/fresh-after-abort.flac')
+  })
+
+  test('invalidated requests cannot backfill the resolver cache after their late response', async () => {
+    const releases: Array<(value: SongUrlResult) => void> = []
+    const { resolver } = createResolver({
+      request: () => {
+        return new Promise<SongUrlResult>(resolve => {
+          releases.push(resolve)
+        })
+      },
+    })
+    const policy = { quality: 'flac', enableAutoSwitchSource: true }
+    const first = resolver.resolve(song, policy)
+    resolver.invalidate(song, policy)
+
+    releases[0]!({ url: 'https://example.test/stale-after-invalidate.flac' })
+    await first
+    expect(resolver.peek(song, policy)).toBeUndefined()
+
+    const second = resolver.resolve(song, policy)
+    expect(releases).toHaveLength(2)
+    releases[1]!({ url: 'https://example.test/fresh-after-invalidate.flac' })
+    expect((await second).url).toBe('https://example.test/fresh-after-invalidate.flac')
+  })
 })

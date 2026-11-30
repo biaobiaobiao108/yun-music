@@ -7,6 +7,8 @@ import { buildSongMatchSet, sameSong, songKey, songListId, songMatchSetHas } fro
 import {
   buildCachePlaybackUrl,
   buildPlaybackUrl,
+  currentMediaSource,
+  isSameMediaSource,
   normalizeCachePlaybackUrl,
   parseCachePlaybackUrl,
   selectImmediatePlaybackSource,
@@ -220,6 +222,23 @@ describe('React player module boundaries', () => {
       { time: 31.55, text: '相邻歌词', timedWords: [{ text: '相邻歌词', time: 31.55 }] },
     ])
     expect(nearbyLines[0].timedWords).toBeUndefined()
+  })
+
+  it('does not reuse a stale currentSrc after the audio source is removed', () => {
+    const removed = {
+      hasAttribute: () => false,
+      currentSrc: 'https://example.test/old.mp3',
+      src: '',
+    }
+    expect(currentMediaSource(removed)).toBe('')
+    expect(isSameMediaSource(currentMediaSource(removed), 'https://example.test/old.mp3')).toBe(false)
+
+    const attached = {
+      hasAttribute: () => true,
+      currentSrc: '',
+      src: 'https://example.test/new.mp3',
+    }
+    expect(currentMediaSource(attached)).toBe('https://example.test/new.mp3')
   })
 
   it('resolves song action entities by their own ids and supports search fallback metadata', () => {

@@ -191,7 +191,10 @@ export class SourceResolver {
         result => {
           markPlayerPerformance(`${traceName}:end`)
           measurePlayerPerformance(traceName, `${traceName}:start`, `${traceName}:end`)
-          if (result.url) {
+          // Cancelled, invalidated or superseded requests may still settle if
+          // the underlying transport ignores AbortSignal. Their stale URL must
+          // never refill the resolver cache.
+          if (result.url && this.pending.get(key) === entry && !controller.signal.aborted) {
             this.pruneExpired()
             this.cache.delete(key)
             this.cache.set(key, { result, expiresAt: this.now() + this.ttlMs })

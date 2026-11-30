@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { closeDb, getDb, initDatabase } from '@/database'
 import {
   compareAndSwapMediaLibraryItems,
+  findRemainingLegacyMusicLibraryKeys,
+  importLegacyMusicLibrary,
   readMediaLibraryItems,
   readMusicLibrary,
   saveMediaLibraryItems,
@@ -100,5 +102,82 @@ describe('relational music library', () => {
     expect(readMediaLibraryItems(db, 'alice', 'artist')).toEqual(first)
     expect(compareAndSwapMediaLibraryItems(db, 'alice', 'artist', first, next)).toBe(true)
     expect(readMediaLibraryItems(db, 'alice', 'artist')).toEqual(next)
+  })
+
+  test('rolls back a partially failed legacy import and retries without deleting the source', () => {
+    const db = getDb()
+    const legacy = {
+      defaultList: [song('first'), song('second')],
+      loveList: [],
+      userList: [],
+    } as unknown as LX.List.ListData
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'alice',
+      'library_lists',
+      JSON.stringify(legacy),
+      Date.now(),
+    ])
+    db.run(`
+      CREATE TRIGGER fail_second_track BEFORE INSERT ON music_playlist_tracks
+      WHEN NEW.playlist_id = 'default' AND NEW.position = 1
+      BEGIN
+        SELECT RAISE(ABORT, 'simulated track insert failure');
+      END;
+    `)
+
+    importLegacyMusicLibrary(db)
+
+    expect(findRemainingLegacyMusicLibraryKeys(db)).toEqual([{ userName: 'alice', key: 'library_lists' }])
+    expect(readMusicLibrary(db, 'alice')).toEqual(emptyLibrary())
+
+    db.run('DROP TRIGGER fail_second_track')
+    importLegacyMusicLibrary(db)
+
+    expect(findRemainingLegacyMusicLibraryKeys(db)).toEqual([])
+    expect(readMusicLibrary(db, 'alice')).toEqual(legacy)
+  })
+
+  test('preserves legacy JSON when relational rows came from later user writes', () => {
+    const db = getDb()
+    const userLibrary: LX.List.ListData = {
+      defaultList: [song('written-after-failure')],
+      loveList: [],
+      userList: [],
+    }
+    saveMusicLibrary(db, 'alice', emptyLibrary(), userLibrary)
+    const legacy = {
+      defaultList: [song('legacy-only')],
+      loveList: [],
+      userList: [{ id: 'legacy-list', name: 'Legacy', list: [song('legacy-track')] }],
+    } as unknown as LX.List.ListData
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'alice',
+      'library_lists',
+      JSON.stringify(legacy),
+      Date.now(),
+    ])
+
+    importLegacyMusicLibrary(db)
+
+    expect(findRemainingLegacyMusicLibraryKeys(db)).toEqual([{ userName: 'alice', key: 'library_lists' }])
+    expect(readMusicLibrary(db, 'alice')).toEqual(userLibrary)
+  })
+
+  test('preserves legacy media JSON when relational rows came from later user writes', () => {
+    const db = getDb()
+    const userArtists = [song('written-artist')]
+    saveMediaLibraryItems(db, 'alice', 'artist', userArtists)
+    const legacyArtists = [song('legacy-artist')]
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'alice',
+      'library_artists',
+      JSON.stringify(legacyArtists),
+      Date.now(),
+    ])
+
+    importLegacyMusicLibrary(db)
+
+    expect(findRemainingLegacyMusicLibraryKeys(db)).toEqual([{ userName: 'alice', key: 'library_artists' }])
+    expect(readMediaLibraryItems(db, 'alice', 'artist')).toEqual(userArtists)
   })
 })

@@ -14,6 +14,8 @@ import { safeImageUrl } from '../../../shared/src/runtime'
 import { emitPlaybackService } from './playback_service'
 import {
   buildPlaybackUrl,
+  currentMediaSource,
+  isSameMediaSource,
   normalizeCachePlaybackUrl,
   parseCachePlaybackUrl,
   selectImmediatePlaybackSource,
@@ -34,17 +36,6 @@ type ScreenWakeLockSentinel = {
 }
 type WakeLockNavigator = Navigator & {
   wakeLock?: { request: (type: 'screen') => Promise<ScreenWakeLockSentinel> }
-}
-
-function isSameMediaSource(currentSrc: string, targetUrl: string): boolean {
-  if (!currentSrc || !targetUrl) return false
-  if (currentSrc === targetUrl) return true
-  try {
-    const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin
-    return new URL(currentSrc, origin).href === new URL(targetUrl, origin).href
-  } catch {
-    return false
-  }
 }
 
 function setMediaSessionPlaybackState(state: MediaSessionPlaybackState): void {
@@ -436,7 +427,7 @@ export function AudioRuntime() {
               fromCache: Boolean(parseCachePlaybackUrl(immediate.url)),
               sourceName: undefined,
             })
-            if (!isSameMediaSource(audio.currentSrc || audio.src, targetUrl)) audio.src = targetUrl
+            if (!isSameMediaSource(currentMediaSource(audio), targetUrl)) audio.src = targetUrl
             const p = audio.play()
             if (p !== undefined) {
               p.catch(() => {})
@@ -448,7 +439,7 @@ export function AudioRuntime() {
       play: () => {
         const selected = usePlaybackStore.getState().currentSong
         if (!selected || !session.isResolved(songKey(selected))) return
-        const requestedSource = audio.currentSrc || audio.src
+        const requestedSource = currentMediaSource(audio)
         if (!requestedSource) {
           setPlaying(false)
           notify('请选择歌曲后再播放')
@@ -457,7 +448,7 @@ export function AudioRuntime() {
         void audio.play().catch(error => {
           // A stale play() rejection must not stop a newer source selected by
           // the user. This is especially common when switching songs quickly.
-          const activeSource = audio.currentSrc || audio.src
+          const activeSource = currentMediaSource(audio)
           if (
             !isSameMediaSource(activeSource, requestedSource) ||
             !usePlaybackStore.getState().isPlaying ||
@@ -875,7 +866,7 @@ export function AudioRuntime() {
               undefined,
               result.downloadToken,
             )
-            if (!isSameMediaSource(audio.currentSrc || audio.src, targetPlaybackUrl)) {
+            if (!isSameMediaSource(currentMediaSource(audio), targetPlaybackUrl)) {
               audio.src = targetPlaybackUrl
             }
             if (!parseCachePlaybackUrl(result.url) && !result.fromCache) {
@@ -1094,7 +1085,7 @@ export function AudioRuntime() {
           undefined,
           result.downloadToken,
         )
-        if (!isSameMediaSource(audio.currentSrc || audio.src, targetPlaybackUrl)) {
+        if (!isSameMediaSource(currentMediaSource(audio), targetPlaybackUrl)) {
           audio.src = targetPlaybackUrl
         }
         if (!parseCachePlaybackUrl(result.url) && !result.fromCache) {
@@ -1207,10 +1198,10 @@ export function AudioRuntime() {
       }
       return
     }
-    const requestedSource = audio.currentSrc || audio.src
+    const requestedSource = currentMediaSource(audio)
     void audio.play().catch(error => {
       if (
-        !isSameMediaSource(audio.currentSrc || audio.src, requestedSource) ||
+        !isSameMediaSource(currentMediaSource(audio), requestedSource) ||
         !usePlaybackStore.getState().isPlaying ||
         (error instanceof DOMException && error.name === 'AbortError')
       )

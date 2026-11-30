@@ -17,6 +17,21 @@ function browserOrigin(): string {
   return typeof window === 'undefined' ? 'http://localhost' : window.location.origin
 }
 
+/** Safari keeps reporting the old currentSrc after src is removed. */
+export function currentMediaSource(audio: Pick<HTMLAudioElement, 'hasAttribute' | 'currentSrc' | 'src'>): string {
+  return audio.hasAttribute('src') ? audio.currentSrc || audio.src : ''
+}
+
+export function isSameMediaSource(currentSrc: string, targetUrl: string): boolean {
+  if (!currentSrc || !targetUrl) return false
+  if (currentSrc === targetUrl) return true
+  try {
+    return new URL(currentSrc, browserOrigin()).href === new URL(targetUrl, browserOrigin()).href
+  } catch {
+    return false
+  }
+}
+
 /** Parse both public and private server-cache playback links. */
 export function parseCachePlaybackUrl(rawUrl: unknown): CachePlaybackReference | null {
   const raw = String(rawUrl ?? '').trim()

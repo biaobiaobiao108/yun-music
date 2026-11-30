@@ -13,6 +13,7 @@ import {
 } from '../src/database'
 import { hashUserPassword, syncUsersToDatabase, verifyUserPassword } from '../src/user/data'
 import { readMediaLibraryItems, readMusicLibrary } from '../src/database/musicLibrary'
+import { runDatabaseMigrations } from '../src/database/migrations'
 
 let testDbPath = ''
 let testDataDir = ''
@@ -297,6 +298,89 @@ describe('Database (bun:sqlite) Structured Storage', () => {
         )
         .get('testuser')?.c,
     ).toBe(0)
+  })
+
+  it('restores a large version 8 playlist while preserving order and duplicate songs', () => {
+    const sourcePath = path.join(testDataDir, 'v8-large-backup.db')
+    const db = getDb()
+    const now = Date.now()
+    const largeTracks = Array.from({ length: 1500 }, (_, index) => ({
+      id: `track-${index % 300}`,
+      name: `Track ${index}`,
+      singer: 'Singer',
+      source: 'wy',
+    }))
+    const listData = {
+      defaultList: largeTracks.slice(0, 700),
+      loveList: [largeTracks[0], largeTracks[0], ...largeTracks.slice(700, 900)],
+      userList: [
+        {
+          id: 'large-list',
+          name: 'Large List',
+          source: 'wy',
+          sourceListId: 'large-source',
+          locationUpdateTime: 1,
+          list: largeTracks.slice(900),
+        },
+        {
+          id: 'duplicate-list',
+          name: 'Duplicate List',
+          list: [largeTracks[0], largeTracks[1], largeTracks[0]],
+        },
+      ],
+    }
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'testuser',
+      'library_lists',
+      JSON.stringify(listData),
+      now,
+    ])
+    db.run('VACUUM INTO ?', [sourcePath])
+
+    const source = new Database(sourcePath)
+    source.run('DROP TABLE music_playlist_tracks')
+    source.run('DROP TABLE music_playlists')
+    source.run('DROP TABLE music_library_items')
+    source.run('PRAGMA user_version = 8')
+    source.close()
+
+    restoreDatabaseBackupCopy(sourcePath)
+
+    const restored = readMusicLibrary(getDb(), 'testuser')
+    expect(restored).toEqual(listData as unknown as LX.List.ListData)
+    expect(restored.defaultList).toHaveLength(700)
+    expect(restored.loveList.slice(0, 2).map(track => track.id)).toEqual(['track-0', 'track-0'])
+    expect(restored.userList[0]?.list.map(track => track.name)).toEqual(largeTracks.slice(900).map(track => track.name))
+    expect(
+      getDb()
+        .query<{ c: number }, [string]>(
+          "SELECT COUNT(*) c FROM user_settings WHERE user_name = ? AND key = 'library_lists'",
+        )
+        .get('testuser')?.c,
+    ).toBe(0)
+  })
+
+  it('commits migration content and the schema version atomically', () => {
+    const db = getDb()
+    db.run('CREATE TABLE atomic_migration_probe (value TEXT NOT NULL)')
+    db.run('PRAGMA user_version = 9')
+
+    expect(() =>
+      runDatabaseMigrations(db, 9, [
+        {
+          version: 10,
+          name: 'simulated failure',
+          run: database => {
+            database.run("INSERT INTO atomic_migration_probe (value) VALUES ('written')")
+            database.run('PRAGMA user_version = 10')
+            throw new Error('simulated migration failure')
+          },
+        },
+      ]),
+    ).toThrow('simulated migration failure')
+
+    expect(db.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(9)
+    expect(db.query<{ c: number }, []>('SELECT COUNT(*) c FROM atomic_migration_probe').get()?.c).toBe(0)
   })
 
   it('does not create snapshot history tables or per-user snapshot settings', () => {
