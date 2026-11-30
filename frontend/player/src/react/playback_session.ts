@@ -30,6 +30,15 @@ export class PlaybackSession {
     return this.resolvedPlayback?.songKey === songKey ? this.resolvedPlayback : null
   }
 
+  resolvedFor(songKey: string, quality: string): ResolvedPlayback | null {
+    const playback = this.playbackFor(songKey)
+    return playback?.quality === quality ? playback : null
+  }
+
+  isResolvedFor(songKey: string, quality: string): boolean {
+    return this.resolvedFor(songKey, quality) !== null
+  }
+
   markResolved(playback: ResolvedPlayback): void {
     this.resolvedSongKey = playback.songKey
     this.resolvedPlayback = playback

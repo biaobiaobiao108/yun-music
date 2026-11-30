@@ -12,7 +12,12 @@ import {
   vacuumDatabase,
 } from '../src/database'
 import { hashUserPassword, syncUsersToDatabase, verifyUserPassword } from '../src/user/data'
-import { readMediaLibraryItems, readMusicLibrary } from '../src/database/musicLibrary'
+import {
+  findRemainingLegacyMusicLibraryKeys,
+  importLegacyMusicLibrary,
+  readMediaLibraryItems,
+  readMusicLibrary,
+} from '../src/database/musicLibrary'
 import { runDatabaseMigrations } from '../src/database/migrations'
 
 let testDbPath = ''
@@ -381,6 +386,39 @@ describe('Database (bun:sqlite) Structured Storage', () => {
 
     expect(db.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(9)
     expect(db.query<{ c: number }, []>('SELECT COUNT(*) c FROM atomic_migration_probe').get()?.c).toBe(0)
+  })
+
+  it('rolls back the relational import and schema version together when v9 fails after importing', () => {
+    const db = getDb()
+    const legacy = {
+      defaultList: [{ id: 'atomic-legacy-track', name: 'Atomic Legacy' }],
+      loveList: [],
+      userList: [],
+    }
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'alice',
+      'library_lists',
+      JSON.stringify(legacy),
+      Date.now(),
+    ])
+    db.run('PRAGMA user_version = 8')
+
+    expect(() =>
+      runDatabaseMigrations(db, 8, [
+        {
+          version: 9,
+          name: 'relational music library',
+          run: database => {
+            importLegacyMusicLibrary(database)
+            throw new Error('simulated post-import failure')
+          },
+        },
+      ]),
+    ).toThrow('simulated post-import failure')
+
+    expect(db.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(8)
+    expect(readMusicLibrary(db, 'alice')).toEqual({ defaultList: [], loveList: [], userList: [] })
+    expect(findRemainingLegacyMusicLibraryKeys(db)).toEqual([{ userName: 'alice', key: 'library_lists' }])
   })
 
   it('does not create snapshot history tables or per-user snapshot settings', () => {

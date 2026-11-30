@@ -12,13 +12,17 @@ describe('playback session', () => {
     })
 
     expect(session.isResolved('wy:1')).toBe(true)
+    expect(session.isResolvedFor('wy:1', 'flac')).toBe(true)
+    expect(session.isResolvedFor('wy:1', '320k')).toBe(false)
     expect(session.playbackFor('wy:1')?.url).toBe('https://example.test/one.flac')
+    expect(session.resolvedFor('wy:1', '320k')).toBeNull()
     expect(session.playbackFor('wy:2')).toBeNull()
 
     session.clearResolved('wy:2')
     expect(session.isResolved('wy:1')).toBe(true)
     session.clearResolved('wy:1')
     expect(session.isResolved('wy:1')).toBe(false)
+    expect(session.isResolvedFor('wy:1', 'flac')).toBe(false)
     expect(session.playbackFor('wy:1')).toBeNull()
   })
 
@@ -37,6 +41,8 @@ describe('playback session', () => {
     session.resetUser()
     expect(session.hasRecovery('url-refresh:wy:1:flac')).toBe(false)
     expect(session.isResolved('wy:1')).toBe(false)
+    expect(session.isResolvedFor('wy:1', 'flac')).toBe(false)
+    expect(session.resolvedFor('wy:1', 'flac')).toBeNull()
     expect(session.playbackFor('wy:1')).toBeNull()
   })
 })

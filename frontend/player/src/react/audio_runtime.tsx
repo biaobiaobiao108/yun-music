@@ -216,7 +216,7 @@ export function AudioRuntime() {
   /** Single reader for the lyric view, the footer and media session progress. */
   const samplePosition = (): number | null => {
     const audio = audioRef.current
-    if (!audio || !session.isResolved(songId)) return null
+    if (!audio || !session.isResolvedFor(songId, quality)) return null
     if (audio.readyState < HTMLMediaElement.HAVE_METADATA) return null
     const resolved = resolveMediaClock(readMediaClock(audio), pendingSeek.current, Date.now(), audio.seeking)
     pendingSeek.current = resolved.hold
@@ -388,7 +388,7 @@ export function AudioRuntime() {
     const getSettings = () => useSettingsStore.getState().settings
     const disconnectAudioCommands = connectAudioCommands({
       prime: options => {
-        if (options?.song && session.isResolved(songKey(options.song))) {
+        if (options?.song && session.isResolvedFor(songKey(options.song), quality)) {
           if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) audio.currentTime = 0
           void audio.play().catch(() => undefined)
           return
@@ -438,7 +438,7 @@ export function AudioRuntime() {
       },
       play: () => {
         const selected = usePlaybackStore.getState().currentSong
-        if (!selected || !session.isResolved(songKey(selected))) return
+        if (!selected || !session.isResolvedFor(songKey(selected), quality)) return
         const requestedSource = currentMediaSource(audio)
         if (!requestedSource) {
           setPlaying(false)
@@ -489,7 +489,12 @@ export function AudioRuntime() {
     syncAudioVolume()
     const onPlay = () => {
       const state = usePlaybackStore.getState()
-      if (audio.paused || !session.isResolved(songId) || !state.currentSong || songKey(state.currentSong) !== songId)
+      if (
+        audio.paused ||
+        !session.isResolvedFor(songId, quality) ||
+        !state.currentSong ||
+        songKey(state.currentSong) !== songId
+      )
         return
       if (!state.isPlaying) {
         audio.pause()
@@ -500,7 +505,7 @@ export function AudioRuntime() {
       setMediaSessionPlaybackState('playing')
       emitPlaybackService({ type: 'play' })
       if (activeSong) {
-        const playback = session.playbackFor(songId)
+        const playback = session.resolvedFor(songId, quality)
         const playbackUrl = playback?.url || activeSong.url || ''
         const cacheReference = parseCachePlaybackUrl(playbackUrl)
         if (cacheReference) {
@@ -538,7 +543,7 @@ export function AudioRuntime() {
       }
     }
     const onPlaying = () => {
-      if (!session.isResolved(songId)) return
+      if (!session.isResolvedFor(songId, quality)) return
       const state = usePlaybackStore.getState()
       const activeSong = state.currentSong
       if (audio.paused || !state.isPlaying || !activeSong || songKey(activeSong) !== songId) return
@@ -575,7 +580,7 @@ export function AudioRuntime() {
       if (
         !audio.paused ||
         audio.ended ||
-        !session.isResolved(songId) ||
+        !session.isResolvedFor(songId, quality) ||
         songKey(usePlaybackStore.getState().currentSong ?? {}) !== songId
       )
         return
@@ -637,7 +642,7 @@ export function AudioRuntime() {
       return nextSong
     }
     const onTime = () => {
-      if (!session.isResolved(songId)) return
+      if (!session.isResolvedFor(songId, quality)) return
       // `timeupdate` is unreliable on Safari while a FLAC decode is repositioning,
       // so the shared sampler owns the reading instead of the event.
       const currentTime = onSamplePosition() ?? 0
@@ -697,7 +702,7 @@ export function AudioRuntime() {
       }
     }
     const onSeeked = () => {
-      if (!session.isResolved(songId)) return
+      if (!session.isResolvedFor(songId, quality)) return
       // The decoder has committed, so its reading is authoritative again. The
       // seeked event must always publish, otherwise a seek that Safari reports
       // while `seeking` is still set would be dropped entirely.
@@ -718,7 +723,7 @@ export function AudioRuntime() {
       emitPlaybackService({ type: 'progress', currentTime, duration })
     }
     const onLoaded = () => {
-      if (!session.isResolved(songId)) return
+      if (!session.isResolvedFor(songId, quality)) return
       const state = usePlaybackStore.getState()
       const resumeTime = state.currentTime
       pendingSeek.current = null
@@ -756,7 +761,7 @@ export function AudioRuntime() {
         !state.isPlaying ||
         !state.currentSong ||
         songKey(state.currentSong) !== songId ||
-        !session.isResolved(songId)
+        !session.isResolvedFor(songId, quality)
       )
         return
       if (state.mode === 'single' && !state.priorityNextSongKey) {
@@ -809,8 +814,8 @@ export function AudioRuntime() {
     }
     const onError = () => {
       const selected = usePlaybackStore.getState().currentSong
-      if (!audio.error || !selected || songKey(selected) !== songId || !session.isResolved(songId)) return
-      const activePlayback = session.playbackFor(songId)
+      if (!audio.error || !selected || songKey(selected) !== songId || !session.isResolvedFor(songId, quality)) return
+      const activePlayback = session.resolvedFor(songId, quality)
       const refreshKey = `url-refresh:${songId}:${quality}`
       if (
         activePlayback?.songKey === songId &&
@@ -935,7 +940,7 @@ export function AudioRuntime() {
     if (!isPlaying) return
     const tick = () => {
       const audio = audioRef.current
-      if (!audio || !session.isResolved(songId)) return
+      if (!audio || !session.isResolvedFor(songId, quality)) return
       const now = Date.now()
       if (now - lastProgressEmitAt.current < PROGRESS_EMIT_INTERVAL_MS) return
       const position = onSamplePosition()
@@ -946,7 +951,7 @@ export function AudioRuntime() {
     }
     const timer = window.setInterval(tick, PROGRESS_EMIT_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [isPlaying, session, songId])
+  }, [isPlaying, quality, session, songId])
 
   useEffect(() => {
     if (enableCrossfade || (!crossfadeTransition.current && !naturalFadeKey.current)) return
@@ -1147,13 +1152,13 @@ export function AudioRuntime() {
         wasPlayingBeforeSwitch &&
         selectedSongKey &&
         selectedSongKey !== songId &&
-        (session.isResolved(songId) || transition),
+        (session.isResolvedFor(songId, quality) || transition),
       )
       if (startTransition) {
         crossfadeTransition.current = { from: transition?.from || songId, to: selectedSongKey }
         crossfadeIncoming.current = false
       }
-      const playbackUrl = session.playbackFor(songId)?.url ?? null
+      const playbackUrl = session.resolvedFor(songId, quality)?.url ?? null
       session.clearResolved(songId)
       if (playbackUrl && usePlaybackStore.getState().resolvedUrl === playbackUrl) setResolvedUrl(null)
       if (!startTransition && !preserveTransition) {
@@ -1162,7 +1167,7 @@ export function AudioRuntime() {
         crossfadeIncoming.current = false
         fadeFactor.current = 1
         syncAudioVolume()
-        if (!session.isResolved(selectedSongKey)) {
+        if (!session.isResolvedFor(selectedSongKey, quality)) {
           audio.pause()
         }
         if (!selectedSongKey || !state.isPlaying) {
@@ -1176,7 +1181,12 @@ export function AudioRuntime() {
   useEffect(() => {
     const audio = audioRef.current
     const state = usePlaybackStore.getState()
-    if (!audio || !state.currentSong || !state.isPlaying || !session.isResolved(songKey(state.currentSong))) {
+    if (
+      !audio ||
+      !state.currentSong ||
+      !state.isPlaying ||
+      !session.isResolvedFor(songKey(state.currentSong), state.quality)
+    ) {
       if (audio && !state.isPlaying) {
         audio.pause()
         if (naturalFadeKey.current) {
