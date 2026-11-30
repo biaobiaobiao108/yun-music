@@ -202,6 +202,40 @@ describe('Database (bun:sqlite) Structured Storage', () => {
     ] as unknown as LX.Music.MusicInfo[])
   })
 
+  it('retries a legacy music library import left by an earlier failed migration', () => {
+    const db = getDb()
+    const now = Date.now()
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'alice',
+      'library_lists',
+      '{invalid json',
+      now,
+    ])
+    db.run('DROP TABLE music_playlist_tracks')
+    db.run('DROP TABLE music_playlists')
+    db.run('DROP TABLE music_library_items')
+    db.run('PRAGMA user_version = 8')
+    closeDb()
+
+    const failed = initDatabase(testDbPath)
+    expect(
+      failed.query("SELECT value FROM user_settings WHERE user_name = 'alice' AND key = 'library_lists'").get(),
+    ).toEqual({ value: '{invalid json' })
+    expect(readMusicLibrary(failed, 'alice')).toEqual({ defaultList: [], loveList: [], userList: [] })
+
+    const listData = { defaultList: [{ id: 'retry-default' }], loveList: [], userList: [] }
+    failed.run("UPDATE user_settings SET value = ? WHERE user_name = 'alice' AND key = 'library_lists'", [
+      JSON.stringify(listData),
+    ])
+    closeDb()
+
+    const retried = initDatabase(testDbPath)
+    expect(
+      retried.query("SELECT value FROM user_settings WHERE user_name = 'alice' AND key = 'library_lists'").get(),
+    ).toBeNull()
+    expect(readMusicLibrary(retried, 'alice')).toEqual(listData as unknown as LX.List.ListData)
+  })
+
   it('restores version 8 backups by importing their legacy music library JSON', () => {
     const sourcePath = path.join(testDataDir, 'v8-backup.db')
     const db = getDb()

@@ -256,6 +256,7 @@ describe('Core Router & HttpContext', () => {
     expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin')
     expect(res.headers.get('X-Frame-Options')).toBe('DENY')
     expect(res.headers.get('Content-Security-Policy')).toContain("media-src 'self' blob: https:")
+    expect(res.headers.get('Content-Security-Policy')).toContain("img-src 'self' data: blob: https: http:")
   })
 
   test('Context cookie and query parsing', async () => {

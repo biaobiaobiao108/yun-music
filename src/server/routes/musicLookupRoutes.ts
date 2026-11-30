@@ -3,6 +3,8 @@ import { toUserMessage } from '../core/context'
 import { getBuiltinSource } from '@/modules/utils/musicSdk'
 import { boundedInt } from './musicRouteShared'
 
+const SEARCH_TYPES = new Set(['song', 'singer', 'album', 'playlist'])
+
 export const createMusicLookupRouter = (): Router => {
   const router = new Router()
 
@@ -16,13 +18,11 @@ export const createMusicLookupRouter = (): Router => {
     const fetchPages = boundedInt(ctx.query.get('pages'), 1, 1, 5)
 
     if (!name) return ctx.fail(400, '缺少必要参数：name')
+    const sourceApi = getBuiltinSource(source)
+    if (!sourceApi) return ctx.fail(400, '不支持的音源')
+    if (!SEARCH_TYPES.has(type)) return ctx.fail(400, '不支持的搜索类型')
 
     try {
-      const sourceApi = getBuiltinSource(source)
-      if (!sourceApi) {
-        throw new Error(`Source ${source} is not supported`)
-      }
-
       let result: any
       if (type === 'song') {
         // Some upstream search endpoints cap one request at 20 items even
@@ -64,25 +64,17 @@ export const createMusicLookupRouter = (): Router => {
         }
         result = allSongs.slice(offsetInFirstPage, offsetInFirstPage + limit)
       } else if (type === 'singer') {
-        if (!sourceApi.extendSearch?.searchSinger) {
-          throw new Error(`Source ${source} does not support singer search`)
-        }
+        if (!sourceApi.extendSearch?.searchSinger) return ctx.fail(400, '该音源不支持歌手搜索')
         const searchData = await sourceApi.extendSearch.searchSinger(name, page, limit, ctx.request.signal)
         result = searchData.list || []
       } else if (type === 'album') {
-        if (!sourceApi.extendSearch?.searchAlbum) {
-          throw new Error(`Source ${source} does not support album search`)
-        }
+        if (!sourceApi.extendSearch?.searchAlbum) return ctx.fail(400, '该音源不支持专辑搜索')
         const searchData = await sourceApi.extendSearch.searchAlbum(name, page, limit, ctx.request.signal)
         result = searchData.list || []
       } else if (type === 'playlist') {
-        if (!sourceApi.extendSearch?.searchPlaylist) {
-          throw new Error(`Source ${source} does not support playlist search`)
-        }
+        if (!sourceApi.extendSearch?.searchPlaylist) return ctx.fail(400, '该音源不支持歌单搜索')
         const searchData = await sourceApi.extendSearch.searchPlaylist(name, page, limit, ctx.request.signal)
         result = searchData.list || []
-      } else {
-        throw new Error(`Invalid search type: ${type}`)
       }
 
       return ctx.json(result)
@@ -115,9 +107,10 @@ export const createMusicLookupRouter = (): Router => {
     const id = ctx.query.get('id')
     const source = ctx.query.get('source') || 'wy'
     if (!id) return ctx.fail(400, '缺少必要参数：id')
+    const sourceApi = getBuiltinSource(source)
+    if (!sourceApi) return ctx.fail(400, '不支持的音源')
+    if (!sourceApi.extendDetail?.getArtistDetail) return ctx.fail(400, '该音源不支持歌手详情')
     try {
-      const sourceApi = getBuiltinSource(source)
-      if (!sourceApi?.extendDetail?.getArtistDetail) throw new Error(`Source ${source} does not support artist details`)
       const data = await sourceApi.extendDetail.getArtistDetail(id)
       return ctx.json(data)
     } catch (err: any) {
@@ -132,9 +125,10 @@ export const createMusicLookupRouter = (): Router => {
     const page = boundedInt(ctx.query.get('page'), 1, 1, 1000)
     const limit = boundedInt(ctx.query.get('limit'), 40, 1, 100)
     if (!id) return ctx.fail(400, '缺少必要参数：id')
+    const sourceApi = getBuiltinSource(source)
+    if (!sourceApi) return ctx.fail(400, '不支持的音源')
+    if (!sourceApi.extendDetail?.getArtistAlbums) return ctx.fail(400, '该音源不支持歌手专辑列表')
     try {
-      const sourceApi = getBuiltinSource(source)
-      if (!sourceApi?.extendDetail?.getArtistAlbums) throw new Error(`Source ${source} does not support artist albums`)
       const data = await sourceApi.extendDetail.getArtistAlbums(id, page, limit)
       return ctx.json(data)
     } catch (err: any) {
@@ -150,10 +144,10 @@ export const createMusicLookupRouter = (): Router => {
     const requestedPage = ctx.query.get('page')
     const requestedLimit = ctx.query.get('limit')
     if (!id) return ctx.fail(400, '缺少必要参数：id')
+    const sourceApi = getBuiltinSource(source)
+    if (!sourceApi) return ctx.fail(400, '不支持的音源')
+    if (!sourceApi.extendDetail?.getArtistSongs) return ctx.fail(400, '该音源不支持歌手歌曲列表')
     try {
-      const sourceApi = getBuiltinSource(source)
-      if (!sourceApi?.extendDetail?.getArtistSongs) throw new Error(`Source ${source} does not support artist songs`)
-
       // Web Player 按页读取，避免进入高产歌手详情时串行抓取并传输上千首歌曲。
       // 未传分页参数时仍保留旧的全量数组响应，兼容现有 API 调用方。
       if (requestedPage !== null || requestedLimit !== null) {
@@ -195,9 +189,10 @@ export const createMusicLookupRouter = (): Router => {
     const id = ctx.query.get('id')
     const source = ctx.query.get('source') || 'wy'
     if (!id) return ctx.fail(400, '缺少必要参数：id')
+    const sourceApi = getBuiltinSource(source)
+    if (!sourceApi) return ctx.fail(400, '不支持的音源')
+    if (!sourceApi.extendDetail?.getAlbumSongs) return ctx.fail(400, '该音源不支持专辑歌曲列表')
     try {
-      const sourceApi = getBuiltinSource(source)
-      if (!sourceApi?.extendDetail?.getAlbumSongs) throw new Error(`Source ${source} does not support album songs`)
       const data = await sourceApi.extendDetail.getAlbumSongs(id)
       return ctx.json(data)
     } catch (err: any) {

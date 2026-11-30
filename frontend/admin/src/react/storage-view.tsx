@@ -5,6 +5,8 @@ import { useAdminStore } from './store'
 import { ViewFrame } from './view_frame'
 import { formatBytes, formatDate, safeImageUrl } from '../../../shared/src/runtime'
 
+const STORAGE_COVER_FALLBACK = '/assets/yun-yin.png'
+
 type ConfirmRequest = { title: string; message: string; confirmLabel?: string; onConfirm: () => void | Promise<void> }
 
 function storageItemKey(item: StorageItem): string {
@@ -59,7 +61,20 @@ function StorageSongRow({
       <td className="admin-storage-index">{String(index + 1).padStart(2, '0')}</td>
       <th scope="row" className="admin-data-song-cell">
         <div className="admin-data-song-content">
-          <img src={storageCover(item)} width="44" height="44" loading="lazy" decoding="async" alt="" />
+          <img
+            src={storageCover(item)}
+            width="44"
+            height="44"
+            loading="lazy"
+            decoding="async"
+            alt=""
+            onError={event => {
+              const image = event.currentTarget
+              if (image.dataset.fallbackApplied === 'true') return
+              image.dataset.fallbackApplied = 'true'
+              image.src = STORAGE_COVER_FALLBACK
+            }}
+          />
           <span>
             <strong>{name}</strong>
             <small>{String(item.singer ?? '未知歌手')}</small>

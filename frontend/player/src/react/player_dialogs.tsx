@@ -12,15 +12,15 @@ import {
 } from './store'
 import type { Song } from './types'
 import { sameSong, songArtist, songImage, songTitle } from './types'
-import { formatDate, safeImageUrl } from '../../../shared/src/runtime'
+import { formatDate } from '../../../shared/src/runtime'
 
 function CommentItemView({ item, nested = false }: { item: CommentItem; nested?: boolean }) {
   const replies = Array.isArray(item.reply) ? item.reply : []
   const timestamp = item.timeStr || (item.time ? formatDate(item.time) : '')
   return (
     <article className={`react-comment-item ${nested ? 'is-reply' : ''}`}>
-      <img
-        src={safeImageUrl(item.avatar)}
+      <SafeImage
+        src={item.avatar}
         width="40"
         height="40"
         loading="lazy"

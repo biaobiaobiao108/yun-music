@@ -81,7 +81,8 @@ export const securityHeadersMiddleware: Middleware = async (ctx, next) => {
           "object-src 'none'",
           "frame-ancestors 'none'",
           "form-action 'self'",
-          "img-src 'self' data: blob: https:",
+          // HTTP 部署和部分音源会返回 http 封面；HTTPS 页面由 safeImageUrl 升级远程图片。
+          "img-src 'self' data: blob: https: http:",
           "media-src 'self' blob: https:",
           "connect-src 'self' https: wss:",
           "style-src 'self' 'unsafe-inline'",

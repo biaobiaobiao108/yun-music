@@ -408,6 +408,29 @@ export const importLegacyMusicLibrary = (db: Database): void => {
   db.transaction(() => importLegacyMusicLibraryInTransaction(db))()
 }
 
+export const findRemainingLegacyMusicLibraryKeys = (db: Database): Array<{ userName: string; key: string }> =>
+  db
+    .query<{ user_name: string; key: string }, [string, string, string]>(
+      `SELECT user_name, key FROM user_settings
+       WHERE key IN (${LEGACY_KEYS.map(() => '?').join(', ')})
+       ORDER BY user_name, key`,
+    )
+    .all(...LEGACY_KEYS)
+    .map(row => ({ userName: row.user_name, key: row.key }))
+
+/** Retry legacy imports left behind by an earlier failed migration or restore. */
+export const retryLegacyMusicLibraryImport = (db: Database): void => {
+  if (findRemainingLegacyMusicLibraryKeys(db).length === 0) return
+  importLegacyMusicLibrary(db)
+  const remaining = findRemainingLegacyMusicLibraryKeys(db)
+  if (remaining.length === 0) return
+  console.warn(
+    `[MusicLibrary] 旧曲库仍有 ${remaining.length} 项未导入，原始数据已保留：${remaining
+      .map(item => `${item.userName}/${item.key}`)
+      .join(', ')}`,
+  )
+}
+
 export const deleteMusicLibraryUserInTransaction = (db: Database, userName: string): void => {
   db.run('DELETE FROM music_playlist_tracks WHERE user_name = ?', [userName])
   db.run('DELETE FROM music_playlists WHERE user_name = ?', [userName])

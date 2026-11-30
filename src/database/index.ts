@@ -13,7 +13,7 @@ import {
   readLegacyCurrentSettings,
   runDatabaseMigrations,
 } from './migrations'
-import { importLegacyMusicLibraryInTransaction } from './musicLibrary'
+import { importLegacyMusicLibraryInTransaction, retryLegacyMusicLibraryImport } from './musicLibrary'
 
 let dbInstance: Database | null = null
 let activeDbPath: string | null = null
@@ -219,7 +219,9 @@ export const initDatabase = (customDbPath?: string): Database => {
   // adds write and storage cost without improving the cache lookup prefix.
   db.run('DROP INDEX IF EXISTS idx_cache_query;')
 
+  const isCurrentVersion = currentVersion === DATABASE_VERSION
   runDatabaseMigrations(db, currentVersion)
+  if (isCurrentVersion) retryLegacyMusicLibraryImport(db)
   db.run(
     'CREATE INDEX IF NOT EXISTS idx_cache_stats ON cache_index(user_name, folder, location, audio_size, lyric_size);',
   )

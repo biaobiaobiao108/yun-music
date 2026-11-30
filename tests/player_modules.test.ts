@@ -32,6 +32,10 @@ const read = (file: string) => {
 }
 
 describe('React player module boundaries', () => {
+  it('uses the shared image fallback for remote player avatars', () => {
+    expect(read('frontend/player/src/react/player_dialogs.tsx')).toMatch(/<SafeImage\s+src=\{item\.avatar\}/)
+  })
+
   it('publishes separate React player and login entries', () => {
     const playerHtml = read('public/music/index.html')
     const loginHtml = read('public/music/login.html')
