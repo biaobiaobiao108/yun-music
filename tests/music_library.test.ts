@@ -62,6 +62,18 @@ describe('relational music library', () => {
     expect(
       db.query<{ c: number }, [string]>('SELECT COUNT(*) c FROM user_settings WHERE user_name = ?').get('alice')?.c,
     ).toBe(0)
+    const trackColumns = db
+      .query<{ name: string }, []>('PRAGMA table_info(music_playlist_tracks)')
+      .all()
+      .map(column => column.name)
+    expect(trackColumns).toContain('song_id')
+    expect(trackColumns).not.toContain('data')
+    const playlistColumns = db
+      .query<{ name: string }, []>('PRAGMA table_info(music_playlists)')
+      .all()
+      .map(column => column.name)
+    expect(playlistColumns).toContain('img')
+    expect(playlistColumns).not.toContain('metadata')
 
     const updated: LX.List.ListData = {
       defaultList: [],

@@ -137,9 +137,14 @@ describe('User data routes', () => {
     expect(await read.json()).toEqual(savedHistory)
     expect(
       getDb()
+        .query<{ count: number }, [string]>('SELECT COUNT(*) AS count FROM play_history_items WHERE user_name = ?')
+        .get(username),
+    ).toEqual({ count: 1 })
+    expect(
+      getDb()
         .query<{ value: string }, [string, string]>('SELECT value FROM user_settings WHERE user_name = ? AND key = ?')
-        .get(username, 'play_history')?.value,
-    ).toBe(JSON.stringify(savedHistory.items))
+        .get(username, 'play_history'),
+    ).toBeNull()
   })
 
   test('merges playback events across devices and ignores retries', async () => {
@@ -715,7 +720,7 @@ describe('Deleted account credentials', () => {
         loveList: [{ id: 'rename-favorite' }],
         userList: [{ id: 'rename-list', list: [{ id: 'rename-track' }] }],
       })
-      expect(getDb().query('SELECT data FROM music_library_items WHERE user_name = ?').get(renamed)).toBeTruthy()
+      expect(getDb().query('SELECT track_id FROM music_library_items WHERE user_name = ?').get(renamed)).toBeTruthy()
     } finally {
       releaseUserSpace(renamed, true)
     }

@@ -12,7 +12,16 @@ import {
   readLegacyCurrentSettings,
   runDatabaseMigrations,
 } from './migrations'
-import { importLegacyMusicLibraryInTransaction, retryLegacyMusicLibraryImport } from './musicLibrary'
+import {
+  createMusicLibrarySchema,
+  importLegacyMusicLibraryInTransaction,
+  importLegacyPlayHistoryInTransaction,
+  readV9MediaLibrary,
+  readV9MusicLibrary,
+  replaceMediaLibraryInTransaction,
+  replaceMusicLibraryInTransaction,
+  retryLegacyMusicLibraryImport,
+} from './musicLibrary'
 
 let dbInstance: Database | null = null
 let activeDbPath: string | null = null
@@ -104,49 +113,7 @@ export const initDatabase = (customDbPath?: string): Database => {
     );
   `)
 
-  // 用户音乐库：歌单元数据、歌单歌曲与歌手/专辑收藏。
-  db.run(`
-    CREATE TABLE IF NOT EXISTS music_playlists (
-      user_name TEXT NOT NULL,
-      id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      source TEXT,
-      source_list_id TEXT,
-      icon TEXT,
-      location_update_time INTEGER,
-      position INTEGER NOT NULL,
-      metadata TEXT NOT NULL DEFAULT '{}',
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      PRIMARY KEY (user_name, id)
-    );
-  `)
-  db.run('CREATE INDEX IF NOT EXISTS idx_music_playlists_order ON music_playlists(user_name, position, id);')
-  db.run(`
-    CREATE TABLE IF NOT EXISTS music_playlist_tracks (
-      user_name TEXT NOT NULL,
-      playlist_id TEXT NOT NULL,
-      position INTEGER NOT NULL,
-      track_id TEXT NOT NULL,
-      data TEXT NOT NULL,
-      added_at INTEGER NOT NULL,
-      PRIMARY KEY (user_name, playlist_id, position)
-    );
-  `)
-  db.run(
-    'CREATE INDEX IF NOT EXISTS idx_music_playlist_tracks_song ON music_playlist_tracks(user_name, playlist_id, track_id);',
-  )
-  db.run(`
-    CREATE TABLE IF NOT EXISTS music_library_items (
-      user_name TEXT NOT NULL,
-      kind TEXT NOT NULL,
-      position INTEGER NOT NULL,
-      item_key TEXT NOT NULL,
-      data TEXT NOT NULL,
-      updated_at INTEGER NOT NULL,
-      PRIMARY KEY (user_name, kind, position)
-    );
-  `)
+  createMusicLibrarySchema(db)
 
   // Short-lived idempotency keys for playback events; account data can outlive an account.
   db.run(`CREATE TABLE IF NOT EXISTS play_history_events (
@@ -330,8 +297,27 @@ export const restoreDatabaseBackupCopy = (sourcePath: string): void => {
     source.run('PRAGMA trusted_schema = OFF')
     const check = source.query<{ quick_check: string }, []>('PRAGMA quick_check').get()
     if (check?.quick_check !== 'ok') throw new Error('备份数据库损坏')
+    const sourceMusicColumns = (table: string): Set<string> =>
+      new Set(
+        source
+          .query<{ name: string }, []>(`PRAGMA table_info("${table}")`)
+          .all()
+          .map(column => column.name),
+      )
+    const legacyMusic =
+      Boolean(
+        source
+          .query<{ name: string }, [string]>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
+          .get('music_playlist_tracks'),
+      ) && sourceMusicColumns('music_playlist_tracks').has('data')
+    const legacyLists = legacyMusic ? readV9MusicLibrary(source) : new Map<string, LX.List.ListData>()
+    const legacyMedia = legacyMusic
+      ? readV9MediaLibrary(source)
+      : new Map<string, Map<'artist' | 'album', LX.Music.MusicInfo[]>>()
     const schemas = tables
       .map(table => {
+        if (legacyMusic && ['music_playlists', 'music_playlist_tracks', 'music_library_items'].includes(table))
+          return null
         const definition = source
           .query<{ type: string; sql: string }, [string]>('SELECT type, sql FROM sqlite_master WHERE name = ?')
           .get(table)
@@ -425,7 +411,17 @@ export const restoreDatabaseBackupCopy = (sourcePath: string): void => {
       } finally {
         insertSetting.finalize()
       }
+      if (legacyMusic) {
+        for (const [userName, data] of legacyLists) replaceMusicLibraryInTransaction(target, userName, data)
+        for (const [userName, byKind] of legacyMedia) {
+          for (const kind of ['artist', 'album'] as const) {
+            const items = byKind.get(kind)
+            if (items?.length) replaceMediaLibraryInTransaction(target, userName, kind, items)
+          }
+        }
+      }
       importLegacyMusicLibraryInTransaction(target)
+      importLegacyPlayHistoryInTransaction(target)
       // Sessions from a historical backup must not revive logged-out credentials.
       target.run('DELETE FROM user_sessions')
       target.run('DELETE FROM player_sessions')

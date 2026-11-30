@@ -8,6 +8,8 @@ import { getDb } from '@/database'
 import {
   compareAndSwapMediaLibraryItems,
   readMediaLibraryItems,
+  readPlayHistory,
+  replacePlayHistoryInTransaction,
   saveMediaLibraryItems,
   type MediaLibraryKind,
 } from '@/database/musicLibrary'
@@ -20,7 +22,6 @@ import {
 } from './userRouteShared'
 
 const MAX_PLAY_HISTORY_ITEMS = 50
-const PLAY_HISTORY_SETTING_KEY = 'play_history'
 
 function playHistorySongKey(song: Record<string, unknown>): string {
   return `${String(song.source || 'unknown')}:${String(song.songmid ?? song.id ?? song.hash ?? song.name ?? '')}`
@@ -200,14 +201,10 @@ export const createUserLibraryRouter = (): Router => {
     if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
 
     try {
-      const row = getDb()
-        .query<{ value: string; updated_at: number }, [string, string]>(
-          'SELECT value, updated_at FROM user_settings WHERE user_name = ? AND key = ?',
-        )
-        .get(username, PLAY_HISTORY_SETTING_KEY)
-      const revision = row?.updated_at ?? 0
+      const history = readPlayHistory(getDb(), username)
+      const revision = history.revision
       const unchanged = ctx.query.get('since') === String(revision)
-      const items = unchanged ? [] : row ? validatePlayHistoryItems(JSON.parse(row.value)) : []
+      const items = unchanged ? [] : history.items
       return new Response(JSON.stringify({ items, revision, ...(unchanged ? { unchanged: true } : {}) }), {
         status: 200,
         headers: {
@@ -236,14 +233,8 @@ export const createUserLibraryRouter = (): Router => {
       })
       const db = getDb()
       const result = db.transaction(() => {
-        const getSetting = (key: string) =>
-          db
-            .query<{ value: string; updated_at: number }, [string, string]>(
-              'SELECT value, updated_at FROM user_settings WHERE user_name = ? AND key = ?',
-            )
-            .get(username, key)
-        const previous = getSetting(PLAY_HISTORY_SETTING_KEY)
-        let history = previous ? validatePlayHistoryItems(JSON.parse(previous.value)) : []
+        const previous = readPlayHistory(db, username)
+        let history = previous.items
         const now = Date.now()
         const insert = db.prepare(
           'INSERT OR IGNORE INTO play_history_events (user_name, event_id, created_at) VALUES (?, ?, ?)',
@@ -265,15 +256,10 @@ export const createUserLibraryRouter = (): Router => {
         } finally {
           insert.finalize()
         }
-        let revision = previous?.updated_at ?? 0
+        let revision = previous.revision
         if (changed) {
           revision = Math.max(now, revision + 1)
-          db.run('INSERT OR REPLACE INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
-            username,
-            PLAY_HISTORY_SETTING_KEY,
-            JSON.stringify(history),
-            revision,
-          ])
+          replacePlayHistoryInTransaction(db, username, history, revision)
           db.run('DELETE FROM play_history_events WHERE user_name = ? AND created_at < ?', [
             username,
             now - 30 * 86400000,

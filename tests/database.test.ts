@@ -17,6 +17,7 @@ import {
   importLegacyMusicLibrary,
   readMediaLibraryItems,
   readMusicLibrary,
+  readPlayHistory,
 } from '../src/database/musicLibrary'
 import { runDatabaseMigrations } from '../src/database/migrations'
 
@@ -104,7 +105,10 @@ describe('Database (bun:sqlite) Structured Storage', () => {
     const upgraded = initDatabase(testDbPath)
     expect(
       upgraded.query("SELECT value FROM user_settings WHERE user_name = 'alice' AND key = 'play_history'").get(),
-    ).toEqual({ value: '[]' })
+    ).toBeNull()
+    expect(
+      upgraded.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'play_history_items'").get(),
+    ).toBeTruthy()
     expect(
       upgraded.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'play_history_events'").get(),
     ).toBeTruthy()
@@ -116,12 +120,12 @@ describe('Database (bun:sqlite) Structured Storage', () => {
       db.run(`PRAGMA user_version = ${version}`)
       closeDb()
       const upgraded = initDatabase(testDbPath)
-      expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(9)
+      expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(10)
       closeDb()
     }
 
     const initialized = initDatabase(testDbPath)
-    expect(initialized.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(9)
+    expect(initialized.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(10)
     initialized.run('PRAGMA user_version = 99')
     closeDb()
     expect(() => initDatabase(testDbPath)).toThrow('数据库版本不兼容')
@@ -190,7 +194,7 @@ describe('Database (bun:sqlite) Structured Storage', () => {
     closeDb()
 
     const upgraded = initDatabase(testDbPath)
-    expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(9)
+    expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(10)
     expect(upgraded.query('SELECT * FROM user_settings WHERE user_name = ?').all('alice')).toEqual([])
     const lists = upgraded
       .query<{ user_name: string; playlist_id: string; position: number; track_id: string }, [string]>(
@@ -206,6 +210,195 @@ describe('Database (bun:sqlite) Structured Storage', () => {
     expect(readMediaLibraryItems(upgraded, 'alice', 'album')).toEqual([
       { id: 'album-one', source: 'tx' },
     ] as unknown as LX.Music.MusicInfo[])
+  })
+
+  it('migrates version 9 JSON rows into typed music columns', () => {
+    const db = getDb()
+    const now = Date.now()
+    const track = {
+      id: 'v9-track',
+      name: 'V9 Track',
+      singer: 'Singer',
+      source: 'wy',
+      interval: null,
+      meta: { songId: 'v9-track', albumName: 'Album', qualitys: [], _qualitys: {} },
+    }
+    const listData = {
+      defaultList: [track],
+      loveList: [{ ...track, id: 'v9-favorite', meta: { ...track.meta, songId: 'v9-favorite' } }],
+      userList: [
+        {
+          id: 'v9-list',
+          name: 'V9 List',
+          source: 'wy',
+          sourceListId: 'source-v9',
+          icon: 'cloud-rain',
+          img: 'https://example.com/v9.jpg',
+          locationUpdateTime: 9,
+          list: [{ ...track, id: 'v9-list-track', meta: { ...track.meta, songId: 'v9-list-track' } }],
+        },
+      ],
+    }
+    db.run('DROP TABLE music_playlist_tracks')
+    db.run('DROP TABLE music_playlists')
+    db.run('DROP TABLE music_library_items')
+    db.run(`CREATE TABLE music_playlists (
+      user_name TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, source TEXT, source_list_id TEXT,
+      icon TEXT, location_update_time INTEGER, position INTEGER NOT NULL, metadata TEXT NOT NULL DEFAULT '{}',
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_name, id)
+    )`)
+    db.run(`CREATE TABLE music_playlist_tracks (
+      user_name TEXT NOT NULL, playlist_id TEXT NOT NULL, position INTEGER NOT NULL,
+      track_id TEXT NOT NULL, data TEXT NOT NULL, added_at INTEGER NOT NULL,
+      PRIMARY KEY (user_name, playlist_id, position)
+    )`)
+    db.run(`CREATE TABLE music_library_items (
+      user_name TEXT NOT NULL, kind TEXT NOT NULL, position INTEGER NOT NULL,
+      item_key TEXT NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_name, kind, position)
+    )`)
+    db.run('INSERT INTO music_playlists VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+      'alice',
+      'v9-list',
+      'V9 List',
+      'wy',
+      'source-v9',
+      'cloud-rain',
+      9,
+      0,
+      JSON.stringify({
+        img: 'https://example.com/v9.jpg',
+        locationUpdateTime: 9,
+      }),
+      now,
+      now,
+    ])
+    const insertTrack = db.prepare(
+      'INSERT INTO music_playlist_tracks (user_name, playlist_id, position, track_id, data, added_at) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    insertTrack.run('alice', 'default', 0, 'v9-track', JSON.stringify(listData.defaultList[0]), now)
+    insertTrack.run('alice', 'love', 0, 'v9-favorite', JSON.stringify(listData.loveList[0]), now)
+    insertTrack.run('alice', 'v9-list', 0, 'v9-list-track', JSON.stringify(listData.userList[0]!.list[0]), now)
+    insertTrack.finalize()
+    db.run('INSERT INTO music_library_items VALUES (?, ?, ?, ?, ?, ?)', [
+      'alice',
+      'artist',
+      0,
+      'wy:artist:v9-artist',
+      JSON.stringify({ id: 'v9-artist', name: 'V9 Artist', source: 'wy' }),
+      now,
+    ])
+    db.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'alice',
+      'play_history',
+      JSON.stringify([{ id: 'v9-recent', name: 'V9 Recent', source: 'wy', playedAt: 123 }]),
+      777,
+    ])
+    db.run('PRAGMA user_version = 9')
+    closeDb()
+
+    const upgraded = initDatabase(testDbPath)
+    expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(10)
+    expect(readMusicLibrary(upgraded, 'alice')).toEqual(listData as unknown as LX.List.ListData)
+    expect(readMediaLibraryItems(upgraded, 'alice', 'artist')).toEqual([
+      { id: 'v9-artist', name: 'V9 Artist', source: 'wy' },
+    ] as unknown as LX.Music.MusicInfo[])
+    expect(readPlayHistory(upgraded, 'alice')).toEqual({
+      items: [{ id: 'v9-recent', name: 'V9 Recent', source: 'wy', playedAt: 123 }],
+      revision: 777,
+    })
+    expect(
+      upgraded.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '_v9_music_%'").all(),
+    ).toEqual([])
+  })
+
+  it('restores version 9 backups through the legacy music reader', () => {
+    const sourcePath = path.join(testDataDir, 'v9-backup.db')
+    const db = getDb()
+    const now = Date.now()
+    db.run('VACUUM INTO ?', [sourcePath])
+    const source = new Database(sourcePath)
+    for (const table of [
+      'music_playlist_tracks',
+      'music_playlists',
+      'music_library_items',
+      'play_history_items',
+      'play_history_state',
+    ])
+      source.run(`DROP TABLE IF EXISTS "${table}"`)
+    source.run(`CREATE TABLE music_playlists (
+      user_name TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, source TEXT, source_list_id TEXT,
+      icon TEXT, location_update_time INTEGER, position INTEGER NOT NULL, metadata TEXT NOT NULL DEFAULT '{}',
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_name, id)
+    )`)
+    source.run(`CREATE TABLE music_playlist_tracks (
+      user_name TEXT NOT NULL, playlist_id TEXT NOT NULL, position INTEGER NOT NULL,
+      track_id TEXT NOT NULL, data TEXT NOT NULL, added_at INTEGER NOT NULL,
+      PRIMARY KEY (user_name, playlist_id, position)
+    )`)
+    source.run(`CREATE TABLE music_library_items (
+      user_name TEXT NOT NULL, kind TEXT NOT NULL, position INTEGER NOT NULL,
+      item_key TEXT NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_name, kind, position)
+    )`)
+    source.run('INSERT INTO music_playlists VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+      'testuser',
+      'v9-backup-list',
+      'V9 Backup',
+      'wy',
+      null,
+      'music',
+      12,
+      0,
+      JSON.stringify({ locationUpdateTime: 12 }),
+      now,
+      now,
+    ])
+    const track = {
+      id: 'v9-backup-track',
+      name: 'V9 Backup Track',
+      singer: 'Singer',
+      source: 'wy',
+      interval: null,
+      meta: { songId: 'v9-backup-track', albumName: 'Album', qualitys: [], _qualitys: {} },
+    }
+    source.run('INSERT INTO music_playlist_tracks VALUES (?, ?, ?, ?, ?, ?)', [
+      'testuser',
+      'love',
+      0,
+      'v9-backup-track',
+      JSON.stringify(track),
+      now,
+    ])
+    source.run('INSERT INTO music_library_items VALUES (?, ?, ?, ?, ?, ?)', [
+      'testuser',
+      'album',
+      0,
+      'wy:album:v9-backup-album',
+      JSON.stringify({ id: 'v9-backup-album', name: 'V9 Backup Album', source: 'wy' }),
+      now,
+    ])
+    source.run('INSERT INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
+      'testuser',
+      'play_history',
+      JSON.stringify([{ id: 'v9-backup-recent', name: 'Recent', source: 'wy', playedAt: 456 }]),
+      999,
+    ])
+    source.run('PRAGMA user_version = 9')
+    source.close()
+
+    restoreDatabaseBackupCopy(sourcePath)
+    expect(readMusicLibrary(getDb(), 'testuser')).toMatchObject({
+      loveList: [track],
+      userList: [{ id: 'v9-backup-list', name: 'V9 Backup', locationUpdateTime: 12, list: [] }],
+    })
+    expect(readMediaLibraryItems(getDb(), 'testuser', 'album')).toEqual([
+      { id: 'v9-backup-album', name: 'V9 Backup Album', source: 'wy' },
+    ] as unknown as LX.Music.MusicInfo[])
+    expect(readPlayHistory(getDb(), 'testuser')).toEqual({
+      items: [{ id: 'v9-backup-recent', name: 'Recent', source: 'wy', playedAt: 456 }],
+      revision: 999,
+    })
   })
 
   it('retries a legacy music library import left by an earlier failed migration', () => {

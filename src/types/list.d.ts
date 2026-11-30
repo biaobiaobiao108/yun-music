@@ -7,6 +7,7 @@ declare namespace LX {
       source?: LX.OnlineSource
       sourceListId?: string
       icon?: string
+      img?: string
       // position?: number
       locationUpdateTime: number | null
     }

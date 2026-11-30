@@ -10,7 +10,7 @@
 ## 目录边界
 
 - `src/server/core/`：HTTP 路由与上下文；业务路由位于 `src/server/routes/`，服务实现位于 `src/server/`。
-- `src/database/`：SQLite 结构化数据访问；歌单、收藏和屏蔽规则保存在 `user_settings`。
+- `src/database/`：SQLite 结构化数据访问；歌单、歌单歌曲、歌手/专辑收藏和播放历史保存在音乐关系表，屏蔽规则等其余键值数据保存在 `user_settings`。
 - `frontend/`：前端源码；`public/`：构建产物，禁止手动修改。
 - 前端状态、请求和播放边界详见 [`docs/frontend-react.md`](docs/frontend-react.md)。部署与实例限制详见 [`README.md`](README.md)。
 
