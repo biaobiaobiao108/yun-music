@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseLyric } from '../frontend/player/src/react/api'
-import { formatDate, parseDate } from '../frontend/shared/src/runtime'
+import { formatDate, parseDate, safeImageUrl } from '../frontend/shared/src/runtime'
 import { buildSongMatchSet, sameSong, songKey, songListId, songMatchSetHas } from '../frontend/player/src/react/types'
 import {
   buildCachePlaybackUrl,
@@ -35,6 +35,17 @@ const read = (file: string) => {
 }
 
 describe('React player module boundaries', () => {
+  it('uses HTTPS for NetEase artwork even when the player is served over HTTP', () => {
+    expect(safeImageUrl('http://p1.music.126.net/art/cover.jpg?param=96y96')).toBe(
+      'https://p1.music.126.net/art/cover.jpg?param=96y96',
+    )
+    expect(safeImageUrl({ picUrl: '//p2.music.126.net/art/artist.jpg' })).toBe(
+      'https://p2.music.126.net/art/artist.jpg',
+    )
+    expect(safeImageUrl('http://music.126.net.example.test/art.jpg')).toBe('http://music.126.net.example.test/art.jpg')
+    expect(safeImageUrl('/api/music/cache/cover/example.flac')).toBe('/api/music/cache/cover/example.flac')
+  })
+
   it('uses the shared image fallback for remote player avatars', () => {
     expect(read('frontend/player/src/react/player_dialogs.tsx')).toMatch(/<SafeImage\s+src=\{item\.avatar\}/)
   })

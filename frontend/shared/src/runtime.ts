@@ -39,13 +39,12 @@ export function safeImageUrl(value: unknown, fallback = '/music/assets/yun-yin.p
     const base = typeof window === 'undefined' ? 'http://localhost/' : window.location.href
     const parsed = new URL(source, base)
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      if (
-        parsed.protocol === 'http:' &&
-        typeof window !== 'undefined' &&
-        window.location.protocol === 'https:' &&
-        parsed.origin !== window.location.origin
-      )
+      const neteaseArtwork = parsed.hostname === 'music.126.net' || parsed.hostname.endsWith('.music.126.net')
+      const securePage = typeof window !== 'undefined' && window.location.protocol === 'https:'
+      // NetEase returns legacy HTTP artwork URLs even though the CDN also serves them over HTTPS.
+      if (parsed.protocol === 'http:' && (neteaseArtwork || securePage)) {
         parsed.protocol = 'https:'
+      }
       return parsed.href
     }
   } catch {
