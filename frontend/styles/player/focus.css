@@ -1,0 +1,36 @@
+/* Use a quiet neutral focus indicator throughout the player. */
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 1px solid var(--app-text-dim) !important;
+    outline-offset: -1px !important;
+    border-color: var(--app-border) !important;
+    box-shadow: none !important;
+}
+
+:is(.react-global-search, .react-search-input, .react-playlist-catalog-search) input:focus-visible {
+    outline: 1px solid transparent !important;
+}
+
+:is(.react-global-search, .react-search-input, .react-playlist-catalog-search):has(input:focus-visible) {
+    outline: 1px solid var(--app-text-dim);
+}
+
+.react-playlist-page .react-song-row.is-selectable:has(.react-song-select > input:focus-visible) {
+    outline-color: var(--app-text-dim);
+}
+
+@media (forced-colors: active) {
+    button:focus-visible,
+    a:focus-visible,
+    [tabindex]:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    :is(.react-global-search, .react-search-input, .react-playlist-catalog-search) input:focus-visible {
+        outline: 1px solid Highlight !important;
+    }
+}

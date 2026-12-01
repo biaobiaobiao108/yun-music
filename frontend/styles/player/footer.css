@@ -1,0 +1,189 @@
+/* Wide player footer: song identity, transport and secondary actions read as
+   three calm zones, with the progress control anchored beneath transport. */
+@media (min-width: 901px) {
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) {
+        left: var(--app-sidebar-width) !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        grid-template-columns: minmax(15rem, 0.85fr) minmax(20rem, 1.3fr) minmax(10rem, 0.85fr) !important;
+        gap: clamp(1rem, 2vw, 2rem);
+        width: calc(100% - var(--app-sidebar-width)) !important;
+        height: 6rem;
+        min-height: 6rem;
+        padding: 0.65rem clamp(1rem, 2.4vw, 2.6rem);
+        transform: none !important;
+        border: 0 !important;
+        border-top: 1px solid var(--app-border) !important;
+        border-radius: 0 !important;
+        background: var(--app-surface-solid) !important;
+        box-shadow:
+            0 -1px 0 var(--app-border),
+            0 -0.45rem 1.6rem rgb(0 0 0 / 3%);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    .react-player-main {
+        overflow: visible !important;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song-section {
+        display: block;
+        min-width: 0;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song {
+        display: flex;
+        min-width: 0;
+        gap: 0.85rem;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-cover-button {
+        width: 4rem;
+        height: 4rem;
+        border-radius: 0.85rem;
+        box-shadow: 0 0.25rem 0.8rem rgb(0 0 0 / 12%);
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song-meta {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-title-row strong {
+        font-size: 0.95rem;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song-meta small {
+        font-size: 0.82rem;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song .react-like-button {
+        display: grid;
+        width: 2.4rem !important;
+        min-width: 2.4rem;
+        height: 2.4rem;
+        place-items: center;
+        margin-inline-start: 0.15rem;
+        color: var(--app-text-dim);
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song .react-like-button.is-active {
+        color: var(--app-accent);
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song .react-like-button span {
+        display: none;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-center {
+        grid-column: 2;
+        grid-row: 1;
+        gap: 0.12rem;
+        align-self: center;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-controls {
+        justify-content: center;
+        gap: clamp(0.6rem, 1.5vw, 1.4rem);
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-controls .react-mode-button {
+        margin-inline-end: 0.2rem;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-play-button {
+        width: 3rem;
+        height: 3rem;
+        background: transparent;
+        color: var(--app-text);
+        font-size: 1.45rem;
+        box-shadow: none;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-play-button:hover {
+        background: color-mix(in srgb, var(--app-text) 7%, transparent);
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-progress-row {
+        gap: 0.55rem;
+        font-size: 0.72rem;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-progress-row input[type="range"] {
+        height: 0.28rem;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-actions {
+        grid-column: 3;
+        grid-row: 1;
+        gap: 0.35rem;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-actions > button,
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-actions .react-volume-control {
+        width: 2.65rem;
+        height: 2.65rem;
+    }
+}
+
+@media (min-width: 721px) and (max-width: 900px) {
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) {
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        grid-template-columns: minmax(12rem, 1fr) minmax(17rem, 1.2fr) auto !important;
+        gap: 0.65rem;
+        width: 100% !important;
+        height: 6rem;
+        min-height: 6rem;
+        padding: 0.5rem 0.9rem;
+        transform: none !important;
+        border-radius: 0 !important;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song-section {
+        display: block;
+        min-width: 0;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song .react-like-button {
+        display: grid;
+        width: 2rem !important;
+        min-width: 2rem;
+        height: 2rem;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song .react-like-button span {
+        display: none;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-center {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-controls {
+        justify-content: center;
+        gap: 0.25rem;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-actions {
+        display: flex;
+        grid-column: 3;
+        grid-row: 1;
+        gap: 0;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-actions > :not(.react-queue-button):not(.react-volume-control) {
+        display: none;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-actions > .react-comments-action {
+        display: grid !important;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-actions > .react-volume-control {
+        display: block !important;
+    }
+}

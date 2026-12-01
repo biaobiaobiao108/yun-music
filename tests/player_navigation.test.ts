@@ -14,6 +14,7 @@ import {
   songSizeValue,
   songTitle,
 } from '../frontend/player/src/react/types'
+import { readPlayerStyleSource } from './player_style_source'
 
 const root = path.join(import.meta.dir, '..')
 const playerViewModules = [
@@ -32,8 +33,8 @@ const read = (file: string) => {
 
 describe('React player navigation and state restoration', () => {
   it('keeps the complete sidebar reachable between mobile and desktop breakpoints', () => {
-    const shell = read('frontend/player/src/react/shell.tsx')
-    const css = read('frontend/styles/player.css')
+    const shell = read('frontend/player/src/react/player_navigation.tsx')
+    const css = readPlayerStyleSource()
     const sidebarStart = shell.indexOf('<nav className="react-sidebar-nav">')
     const sidebar = shell.slice(sidebarStart, shell.indexOf('</nav>', sidebarStart))
     expect(shell).toContain('className="react-floating-menu-button"')
@@ -44,7 +45,7 @@ describe('React player navigation and state restoration', () => {
       /@media \(min-width: 721px\) and \(max-width: 900px\) \{\s*\.react-floating-menu-button \{\s*display: grid;/,
     )
     expect(sidebar.indexOf('SIDEBAR_HOME_ITEMS.map')).toBeLessThan(sidebar.indexOf('SIDEBAR_MY_MUSIC_ITEMS.map'))
-    expect(shell).toContain('const targetTab = initialTab')
+    expect(read('frontend/player/src/react/shell.tsx')).toContain('const targetTab = initialTab')
     expect(parsePlayerHash('').tab).toBe('home')
     expect(parsePlayerHash('#recent').tab).toBe('recent')
   })
@@ -170,20 +171,21 @@ describe('React player navigation and state restoration', () => {
   })
 
   it('uses React-owned navigation, drawers and native dialog semantics', () => {
+    const navigation = read('frontend/player/src/react/player_navigation.tsx')
     const shell = read('frontend/player/src/react/shell.tsx')
     const store = read('frontend/player/src/react/store.ts')
     const routeState = read('frontend/player/src/react/route_state.ts')
     const views = read('frontend/player/src/react/views.tsx')
     const components = read('frontend/player/src/react/components.tsx')
     const footer = read('frontend/player/src/react/player_footer.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(store).not.toContain('window.history.pushState')
     expect(routeState).toContain('serializePlayerHash')
     expect(shell).toContain('createPlayerHistoryController')
-    expect(shell).toContain('react-sidebar')
+    expect(navigation).toContain('react-sidebar')
     expect(shell).toContain('PlayerFooterBar')
     expect(footer).toContain('react-player-footer')
-    expect(shell).toContain('aria-label="播放队列"')
+    expect(read('frontend/player/src/react/queue_drawer.tsx')).toContain('aria-label="播放队列"')
     expect(footer).toContain("setDrawer(drawer === 'queue' ? null : 'queue')")
     expect(footer).toContain("aria-label={drawer === 'queue' ? '关闭播放队列' : '打开播放队列'}")
     expect(footer).toContain("aria-expanded={drawer === 'queue'}")
@@ -200,8 +202,8 @@ describe('React player navigation and state restoration', () => {
     expect(shell).toContain('isActive={!hidden}')
     expect(footer).not.toContain('react-immersive-utility-actions')
     expect(views).not.toContain('react-immersive-header-label')
-    expect(shell).not.toContain('react-sidebar-brand-row')
-    expect(shell).not.toContain('react-sidebar-user')
+    expect(navigation).not.toContain('react-sidebar-brand-row')
+    expect(navigation).not.toContain('react-sidebar-user')
     expect(css).toContain('width: 0 !important')
     expect(css).toContain('.react-immersive-lyrics-list::-webkit-scrollbar')
     expect(css).toMatch(
@@ -221,13 +223,13 @@ describe('React player navigation and state restoration', () => {
     expect(shell).toContain("<PlayerFooter hidden={immersiveFooterHost !== 'normal'} />")
     expect(views).toContain('consumeImmersiveLyricsTrigger')
     expect(views).toContain('#player-footer .react-footer-cover-button')
-    expect(shell).not.toContain('react-sidebar-close')
+    expect(navigation).not.toContain('react-sidebar-close')
   })
 
   it('shows lyrics inline on mobile and gives home artists more space', () => {
     const views = read('frontend/player/src/react/views.tsx')
     const library = read('frontend/player/src/react/library_views.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(views).toContain('className="react-immersive-lyrics-list"')
     expect(views).not.toContain('react-immersive-mobile-actions')
     expect(views).not.toContain('react-immersive-mobile-lyric-header')
@@ -242,8 +244,8 @@ describe('React player navigation and state restoration', () => {
     expect(library).toContain('export function MobileLibraryView()')
     expect(library).toContain("title: '账户登录'")
     expect(library).toContain("setDialog('userLogin')")
-    expect(read('frontend/player/src/react/shell.tsx')).toMatch(/case 'library':\s*return <MobileLibraryView \/>/)
-    expect(read('frontend/player/src/react/shell.tsx')).toContain(
+    expect(read('frontend/player/src/react/player_view.tsx')).toMatch(/case 'library':\s*return <MobileLibraryView \/>/)
+    expect(read('frontend/player/src/react/player_navigation.tsx')).toContain(
       "{ id: 'library', label: '资料库', icon: 'folder-open'",
     )
     expect(library.match(/react-home-fixed-grid/g)?.length).toBeGreaterThanOrEqual(2)
@@ -284,7 +286,7 @@ describe('React player navigation and state restoration', () => {
     const library = read('frontend/player/src/react/library_views.tsx')
     const footer = read('frontend/player/src/react/player_footer.tsx')
     const views = read('frontend/player/src/react/views.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(shell).not.toContain('react-player-topbar')
     expect(library).toContain("title: '账户登录'")
     expect(library).toContain("onClick: () => (userName ? setTab('settings') : setDialog('userLogin'))")
@@ -309,7 +311,7 @@ describe('React player navigation and state restoration', () => {
     const library = read('frontend/player/src/react/library_views.tsx')
     const heavyViews = read('frontend/player/src/react/heavy_views.tsx')
     const views = read('frontend/player/src/react/views.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(library).not.toContain('把喜欢的音乐，放在触手可及的地方')
     expect(library).not.toMatch(/<ViewFrame[^>]*subtitle=/)
     expect(heavyViews).not.toContain('subtitle=')
@@ -321,7 +323,7 @@ describe('React player navigation and state restoration', () => {
   it('refreshes search results when source or type changes and keeps search controls aligned', () => {
     const searchStore = read('frontend/player/src/react/store/search.ts')
     const views = read('frontend/player/src/react/views.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(searchStore).toContain('if (query) void get().search(query, 1, { force: true })')
     expect(views).not.toContain('<span>音源</span>')
     expect(views).not.toContain('<span>类型</span>')
@@ -380,10 +382,10 @@ describe('React player navigation and state restoration', () => {
   })
 
   it('uses fixed queue columns and swaps duration for the remove control on hover', () => {
-    const shell = read('frontend/player/src/react/shell.tsx')
-    const css = read('frontend/styles/player.css')
-    expect(shell).toContain('formatSongDuration(songDurationValue(song))')
-    expect(shell).toContain('<span className="react-queue-actions">')
+    const queueDrawer = read('frontend/player/src/react/queue_drawer.tsx')
+    const css = readPlayerStyleSource()
+    expect(queueDrawer).toContain('formatSongDuration(songDurationValue(song))')
+    expect(queueDrawer).toContain('<span className="react-queue-actions">')
     expect(css).toContain('grid-template-columns: minmax(0, 1fr) 5rem;')
     expect(css).toContain('grid-template-columns: 2.75rem minmax(0, 1fr)')
     expect(css).not.toContain('.react-queue-reorder')
@@ -399,11 +401,11 @@ describe('React player navigation and state restoration', () => {
     expect(css).toContain('.react-queue-remove:hover,')
     expect(css).toMatch(/\.react-queue-remove:focus-visible\s*\{\s*outline: 0;\s*box-shadow: none;/)
     expect(css).toContain('background: transparent;')
-    expect(shell).toContain('transform: `translateY(${deltaY}px) scale(.995)`')
+    expect(queueDrawer).toContain('transform: `translateY(${deltaY}px) scale(.995)`')
   })
 
   it('animates the queue and download drawers with a reduced-motion fallback', () => {
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(css).toContain('.react-player-drawer.react-glass-drawer:not(.is-open)')
     expect(css).toContain('.react-player-drawer.react-glass-drawer.is-open')
     expect(css).toMatch(/translate3d\(8px, 0, 0\) scale\(0?\.99\)/)
@@ -437,7 +439,7 @@ describe('React player navigation and state restoration', () => {
     expect(footer).toContain("'--volume'")
     expect(footer).not.toContain("'repeat-1'")
     expect(footer).toContain("'--progress'")
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(css).toContain('width: min(56rem')
     expect(css).toContain('min-height: 4.05rem')
     expect(css).toContain('var(--progress, 0%)')
@@ -457,36 +459,37 @@ describe('React player navigation and state restoration', () => {
   })
 
   it('keeps entity favorites and filtering controls inside the React surface', () => {
+    const view = read('frontend/player/src/react/player_view.tsx')
+    const navigation = read('frontend/player/src/react/player_navigation.tsx')
     const views = read('frontend/player/src/react/views.tsx')
     const components = read('frontend/player/src/react/components.tsx')
     const heavyViews = read('frontend/player/src/react/heavy_views.tsx')
-    const shell = read('frontend/player/src/react/shell.tsx')
     const libraryViews = read('frontend/player/src/react/library_views.tsx')
     expect(views).toContain('toggleRemotePlaylist')
     expect(views).toContain('toggleMedia')
     expect(views).toContain('react-detail-favorite')
     expect(components).toContain('role="listbox"')
     expect(heavyViews).toContain('<SelectMenu')
-    expect(shell).not.toContain("{ id: 'genres', label: '风格'")
-    expect(shell).not.toContain("{ id: 'genres', label: '分类'")
-    expect(shell).toMatch(/case 'genres':\s*return <SongListView/)
-    expect(shell).not.toContain('GenresView')
+    expect(navigation).not.toContain("{ id: 'genres', label: '风格'")
+    expect(navigation).not.toContain("{ id: 'genres', label: '分类'")
+    expect(view).toMatch(/case 'genres':\s*return <SongListView/)
+    expect(view).not.toContain('GenresView')
     expect(libraryViews).not.toContain('GenresView')
     expect(heavyViews).not.toContain("setTab('genres')")
   })
 
   it('keeps the love page separate from custom playlists while preserving legacy list data', () => {
+    const navigation = read('frontend/player/src/react/player_navigation.tsx')
     const api = read('frontend/player/src/react/api.ts')
     const library = read('frontend/player/src/react/store/library.ts')
-    const shell = read('frontend/player/src/react/shell.tsx')
     const views = read('frontend/player/src/react/views.tsx')
     expect(api).toContain('export type UserPlaylist')
     expect(library).toContain('defaultList')
     expect(library).toContain('userList')
     expect(library).toContain('Promise<UserPlaylist>')
     expect(library).toContain('removeSongs')
-    expect(shell).toContain("favoriteListId === 'love'")
-    expect(shell).toContain("aria-current={isActive ? 'page' : undefined}")
+    expect(navigation).toContain("favoriteListId === 'love'")
+    expect(navigation).toContain("aria-current={isActive ? 'page' : undefined}")
     expect(views).toContain('name="我喜欢的音乐"')
     expect(views).toContain('function UserPlaylistView')
     expect(views).toContain('react-playlist-page')
@@ -505,8 +508,7 @@ describe('React player navigation and state restoration', () => {
     const libraryViews = read('frontend/player/src/react/library_views.tsx')
     const views = read('frontend/player/src/react/views.tsx')
     const viewFrame = read('frontend/player/src/react/view_frame.tsx')
-    const shell = read('frontend/player/src/react/shell.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     const playerManifest = read('frontend/player/manifest.json')
     const adminManifest = read('frontend/admin/manifest.json')
     const listTypes = read('src/types/list.d.ts')
@@ -536,7 +538,8 @@ describe('React player navigation and state restoration', () => {
     expect(views).not.toContain('<legend>选择歌单氛围</legend>')
     expect(views).not.toContain('<span>{option.label}</span>')
     expect(views).toContain('createList(name.trim(), icon)')
-    expect(shell).toContain('playlistIcon(list.icon)')
+    const navigation = read('frontend/player/src/react/player_navigation.tsx')
+    expect(navigation).toContain('playlistIcon(list.icon)')
     expect(css).toContain('border: 0;')
     expect(css).toMatch(/margin-top:\s*0?\.45rem;/)
     expect(css).toContain(
@@ -574,30 +577,30 @@ describe('React player navigation and state restoration', () => {
     expect(css).toMatch(
       /\.react-playlist-catalog-row::after\s*\{\s*content: "";\s*position: absolute;\s*inset-inline: 4\.65rem 0;\s*bottom: 0;\s*height: 1px;\s*background: var\(--app-border\);\s*\}/,
     )
-    const sidebarStart = shell.indexOf('<nav className="react-sidebar-nav">')
-    const sidebar = shell.slice(sidebarStart, shell.indexOf('</nav>', sidebarStart))
+    const sidebarStart = navigation.indexOf('<nav className="react-sidebar-nav">')
+    const sidebar = navigation.slice(sidebarStart, navigation.indexOf('</nav>', sidebarStart))
     const playlistHeading = sidebar.indexOf('>我的歌单</p>')
     expect(sidebar.indexOf('SIDEBAR_HOME_ITEMS.map')).toBeLessThan(sidebar.indexOf('SIDEBAR_MY_MUSIC_ITEMS.map'))
     expect(sidebar.indexOf('SIDEBAR_MY_MUSIC_ITEMS.map')).toBeLessThan(sidebar.indexOf('SIDEBAR_LIBRARY_ITEMS.map'))
     expect(sidebar.indexOf('SIDEBAR_LIBRARY_ITEMS.map')).toBeLessThan(sidebar.indexOf('SIDEBAR_DISCOVERY_ITEMS.map'))
     expect(sidebar.indexOf('SIDEBAR_DISCOVERY_ITEMS.map')).toBeLessThan(playlistHeading)
     expect(playlistHeading).toBeLessThan(sidebar.indexOf('userLists.map'))
-    expect(shell).toContain('id="react-sidebar-account-menu"')
-    expect(shell).toContain('缓存与下载')
+    expect(navigation).toContain('id="react-sidebar-account-menu"')
+    expect(navigation).toContain('缓存与下载')
     expect(sidebar).not.toContain('我的音乐</p>')
     expect(sidebar).not.toContain('react-sidebar-more-label">资料库')
     expect(sidebar).not.toContain('react-sidebar-more-label">发现')
-    expect(shell).toContain("{ id: 'recent', label: '最近播放', icon: 'clock' }")
-    expect(shell).toContain("{ id: 'favorites', label: '我的收藏', icon: 'heart' }")
-    expect(shell).toContain("{ id: 'localmusic', label: '本地音乐', icon: 'folder-open' }")
-    expect(shell).toContain("{ id: 'leaderboard', label: '排行榜', icon: 'chart-line' }")
+    expect(navigation).toContain("{ id: 'recent', label: '最近播放', icon: 'clock' }")
+    expect(navigation).toContain("{ id: 'favorites', label: '我的收藏', icon: 'heart' }")
+    expect(navigation).toContain("{ id: 'localmusic', label: '本地音乐', icon: 'folder-open' }")
+    expect(navigation).toContain("{ id: 'leaderboard', label: '排行榜', icon: 'chart-line' }")
     expect(css).toContain('.react-sidebar-playlists-heading .react-icon-button')
     expect(css).toContain('width: 1.75rem;')
-    expect(shell).toContain('className="react-floating-history"')
-    expect(shell).not.toContain('react-sidebar-search')
-    expect(shell).not.toContain('react-player-topbar')
-    expect(shell).toContain('id="player-history-back"')
-    expect(shell).toContain('id="player-history-forward"')
+    expect(navigation).toContain('className="react-floating-history"')
+    expect(navigation).not.toContain('react-sidebar-search')
+    expect(navigation).not.toContain('react-player-topbar')
+    expect(navigation).toContain('id="player-history-back"')
+    expect(navigation).toContain('id="player-history-forward"')
     expect(css).toContain('.react-floating-navigation')
     expect(css).toContain('.react-playlist-icon-option.is-selected .react-playlist-icon-option-visual')
     expect(css).toContain('overflow: hidden;')
@@ -625,7 +628,7 @@ describe('React player navigation and state restoration', () => {
 
   it('keeps local music rows and batch selection aligned with playlist pages', () => {
     const heavyViews = read('frontend/player/src/react/heavy_views.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(heavyViews).toContain('const [batchMode, setBatchMode] = useState(false)')
     expect(heavyViews).toContain('aria-label="多选操作"')
     expect(heavyViews).not.toContain('react-local-cache-row is-selectable')
@@ -636,12 +639,12 @@ describe('React player navigation and state restoration', () => {
   })
 
   it('renders one visible heading for playlist pages while retaining the browser title', () => {
-    const shell = read('frontend/player/src/react/shell.tsx')
+    const navigation = read('frontend/player/src/react/player_navigation.tsx')
     const views = read('frontend/player/src/react/views.tsx')
     const components = read('frontend/player/src/react/components.tsx')
-    const css = read('frontend/styles/player.css')
-    expect(shell).not.toContain('className="react-topbar-title"')
-    expect(shell).toContain('document.title = `${title} - 云鹿音乐`')
+    const css = readPlayerStyleSource()
+    expect(navigation).not.toContain('className="react-topbar-title"')
+    expect(navigation).toContain('document.title = `${title} - 云鹿音乐`')
     expect(views).not.toContain(
       '<h2>歌曲</h2>{batchMode && selectedSongs.size > 0 && <p>已选择 {selectedSongs.size} 首</p>}',
     )
@@ -657,7 +660,7 @@ describe('React player navigation and state restoration', () => {
 
   it('preserves responsive, reduced-motion and long-list performance guards', () => {
     const html = read('public/music/index.html')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     const source = `${read('frontend/player/src/react/views.tsx')}\n${read('frontend/player/src/react/components.tsx')}`
     expect(html).toContain('viewport-fit=cover')
     expect(html).toContain('<div id="root"></div>')
@@ -688,7 +691,7 @@ describe('React player navigation and state restoration', () => {
   it('uses the reference artwork lyrics layout without the retired vinyl markup', () => {
     const views = read('frontend/player/src/react/views.tsx')
     const footer = read('frontend/player/src/react/player_footer.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(views).toContain('react-immersive-lyrics-grid')
     expect(views).toContain('react-immersive-lyrics-list')
     expect(views).toContain('react-immersive-lyrics-track-meta')
@@ -720,7 +723,7 @@ describe('React player navigation and state restoration', () => {
   it('keeps floating navigation, three-row recent grids and immersive footer geometry stable', () => {
     const shell = read('frontend/player/src/react/shell.tsx')
     const views = read('frontend/player/src/react/views.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(css).toContain('.react-player-main {\n    display: block !important;')
     expect(css).toContain('height: 0 !important;\n    min-height: 0 !important;')
     expect(css).toContain('.react-home-rail {\n    display: grid;\n    grid-template-rows: repeat(2, minmax(0, auto));')
@@ -750,7 +753,7 @@ describe('React player navigation and state restoration', () => {
 
   it('uses the shared settings account and keeps source management in the admin app', () => {
     const views = read('frontend/player/src/react/views.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(views).toContain('react-account-card')
     expect(views).toContain('react-account-badge')
     expect(views).not.toContain('自定义音源由管理员在管理后台配置')
@@ -761,7 +764,7 @@ describe('React player navigation and state restoration', () => {
   })
 
   it('keeps the main player surface open instead of wrapping it in a card', () => {
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(css).toContain('#player-main-content.react-player-content {')
     expect(css).toContain('background: transparent !important')
     expect(css).toContain('border-radius: 0 !important')
@@ -772,7 +775,7 @@ describe('React player navigation and state restoration', () => {
     const heavyViews = read('frontend/player/src/react/heavy_views.tsx')
     const views = read('frontend/player/src/react/views.tsx')
     const types = read('frontend/player/src/react/types.ts')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     expect(types).toContain("'info', 'playlist', 'diss'")
     expect(heavyViews).toContain('listItemImage(payload as Song, detail.image)')
     expect(heavyViews).toContain('info.name')
@@ -791,6 +794,12 @@ describe('React player navigation and state restoration', () => {
       'frontend/player/src/react/index.tsx',
       'frontend/player/src/react/login.tsx',
       'frontend/player/src/react/shell.tsx',
+      'frontend/player/src/react/player_app.tsx',
+      'frontend/player/src/react/player_navigation.tsx',
+      'frontend/player/src/react/player_view.tsx',
+      'frontend/player/src/react/queue_drawer.tsx',
+      'frontend/player/src/react/cache_drawer.tsx',
+      'frontend/player/src/react/firefox_content_scrollbar.tsx',
       'frontend/player/src/react/views.tsx',
       'frontend/player/src/react/components.tsx',
       'public/music/index.html',
@@ -803,14 +812,13 @@ describe('React player navigation and state restoration', () => {
   })
 
   it('keeps page history controls floating and transfer controls in the sidebar', () => {
-    const shellSource = read('frontend/player/src/react/shell.tsx')
+    const shellSource = read('frontend/player/src/react/player_navigation.tsx')
     const sidebar = shellSource.slice(
       shellSource.indexOf('function Sidebar()'),
       shellSource.indexOf('const MOBILE_NAV_ITEMS'),
     )
     const controlsStart = shellSource.indexOf('function FloatingNavigation()')
-    const controlsEnd = shellSource.indexOf('\nfunction ', controlsStart + 1)
-    const controls = shellSource.slice(controlsStart, controlsEnd)
+    const controls = shellSource.slice(controlsStart)
     expect(sidebar).not.toContain('player-history-')
     expect(sidebar).toContain("setDrawer('cache')")
     expect(sidebar).toContain('<span>缓存与下载</span>')

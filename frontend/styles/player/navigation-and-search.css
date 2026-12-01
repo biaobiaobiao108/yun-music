@@ -1,0 +1,525 @@
+.react-floating-navigation {
+    position: fixed;
+    z-index: 55;
+    inset-block-start: 0.75rem;
+    inset-inline-start: calc(var(--app-sidebar-width) + 0.75rem);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    pointer-events: none;
+}
+
+.react-floating-history {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.2rem;
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    background: var(--app-surface-solid);
+    box-shadow: 0 0.12rem 0.4rem rgba(0, 0, 0, 0.04);
+    pointer-events: auto;
+}
+
+.react-floating-history button,
+.react-floating-menu-button {
+    position: relative;
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--app-text-muted);
+    cursor: pointer;
+}
+
+.react-floating-history button:hover,
+.react-floating-menu-button:hover {
+    background: var(--app-surface-soft);
+    color: var(--app-text);
+}
+
+.react-floating-history button:focus-visible,
+.react-floating-menu-button:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 1px;
+}
+
+.react-floating-history button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+.react-floating-menu-button {
+    display: none;
+    border: 1px solid var(--app-border);
+    background: color-mix(in srgb, var(--app-surface-solid) 72%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.1);
+    backdrop-filter: blur(14px) saturate(1.1);
+    pointer-events: auto;
+}
+
+@media (min-width: 901px) {
+    .react-player-main {
+        display: block !important;
+        position: relative;
+    }
+
+    #player-main-content.react-player-content {
+        position: absolute;
+        inset: 0;
+        box-sizing: border-box;
+        width: auto;
+        height: auto;
+        padding: clamp(3.25rem, 4vw, 4rem) clamp(1.4rem, 2.8vw, 3.5rem) calc(6rem + 2.5rem);
+        overflow: auto;
+        scroll-padding-block: 1rem calc(6rem + 2.5rem);
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) {
+        box-sizing: border-box;
+        height: 6rem !important;
+        min-height: 6rem !important;
+        padding: 0.45rem clamp(0.8rem, 1.5vw, 1.5rem) !important;
+    }
+}
+
+@media (max-width: 900px) {
+    .react-floating-navigation {
+        inset-block-start: max(0.65rem, env(safe-area-inset-top, 0px));
+        inset-inline-start: 0.75rem;
+    }
+}
+
+@media (min-width: 721px) and (max-width: 900px) {
+    .react-floating-menu-button {
+        display: grid;
+    }
+}
+
+@media (max-width: 720px) {
+    .react-floating-menu-button {
+        display: none;
+    }
+
+    .react-floating-history {
+        display: none;
+    }
+}
+
+:root {
+    --player-paper: var(--app-bg, #faf9f7);
+}
+
+:root[data-appearance="dark"] {
+    --player-paper: var(--app-bg, #121214);
+}
+
+.react-player-shell {
+    --app-bg: var(--player-paper);
+    --app-sidebar-width: clamp(14rem, 15vw, 18rem);
+    grid-template-columns: minmax(14rem, var(--app-sidebar-width)) minmax(0, 1fr) !important;
+    background: var(--player-paper) !important;
+}
+
+.react-player-main,
+.react-player-content {
+    background: var(--player-paper) !important;
+}
+
+@media (min-width: 721px) and (max-width: 900px) {
+    .react-artwork-grid.react-home-songs-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-rows: repeat(3, minmax(0, auto));
+        grid-auto-flow: row;
+        grid-auto-rows: 0;
+        overflow: hidden;
+    }
+
+    .react-artwork-grid.react-home-songs-grid > .react-artwork-card:nth-child(n) {
+        display: block;
+    }
+
+    .react-artwork-grid.react-home-songs-grid > .react-artwork-card:nth-child(n + 13) {
+        display: none;
+    }
+}
+
+@media (max-width: 720px) {
+    .react-artwork-grid.react-home-songs-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(3, minmax(0, auto));
+        grid-auto-flow: row;
+        grid-auto-rows: 0;
+        gap: 0.75rem 0.55rem;
+        overflow: hidden;
+    }
+
+    .react-artwork-grid.react-home-songs-grid > .react-artwork-card:nth-child(n) {
+        display: block;
+    }
+
+    .react-artwork-grid.react-home-songs-grid > .react-artwork-card:nth-child(n + 7) {
+        display: none;
+    }
+}
+
+@media (max-width: 900px) {
+    .react-player-shell {
+        --app-sidebar-width: min(17rem, calc(100vw - 1rem));
+    }
+}
+
+.react-sidebar-nav .react-sidebar-playlists-heading {
+    margin: 0.9rem 0.65rem 0.35rem;
+    padding: 1.15rem 0.7rem 0.35rem;
+}
+
+.react-sidebar-playlists-heading .react-sidebar-label {
+    flex: 1;
+    margin: 0;
+    padding: 0;
+}
+
+.react-sidebar-playlists-heading .react-icon-button {
+    width: 1.75rem;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    min-height: 1.75rem;
+    margin: 0;
+    border-radius: 50%;
+    font-size: 0.7rem;
+}
+
+.react-sidebar-playlists-heading .react-icon-button:hover {
+    background: transparent;
+    color: var(--app-text);
+}
+
+.react-sidebar-account {
+    position: relative;
+    flex: 0 0 auto;
+    margin: 0.4rem 0.3rem 0;
+    padding-top: 0.25rem;
+}
+
+.react-sidebar-account-trigger {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 3.1rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid transparent;
+    border-radius: 0.8rem;
+    background: transparent;
+    color: var(--app-text);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--app-motion-fast) ease;
+}
+
+.react-sidebar-account-trigger:is(:hover, .is-open) {
+    background: color-mix(in srgb, var(--app-text) 5%, transparent);
+}
+
+.react-sidebar-account-trigger:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 1px;
+}
+
+.react-sidebar-account-trigger strong {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    font-size: 0.91rem;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.react-sidebar-account-chevron {
+    flex: 0 0 auto;
+    color: var(--app-text-dim);
+    transition: transform var(--app-motion-fast) ease;
+}
+
+.react-sidebar-account-trigger.is-open .react-sidebar-account-chevron {
+    transform: rotate(180deg);
+}
+
+.react-account-menu {
+    position: absolute;
+    z-index: 100;
+    inset: auto 0 calc(100% - 0.25rem);
+    display: grid;
+    gap: 0.12rem;
+    padding: 0.45rem;
+    border: 1px solid var(--app-border-strong);
+    border-radius: 1rem;
+    background: var(--app-surface-solid);
+    box-shadow: var(--app-shadow);
+}
+
+.react-account-menu[hidden] {
+    display: none;
+}
+
+.react-account-menu > button {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.65rem;
+    padding: 0.5rem 0.65rem;
+    border: 0;
+    border-radius: 0.65rem;
+    background: transparent;
+    color: var(--app-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.react-account-menu > button:hover,
+.react-account-menu > button:focus-visible {
+    background: var(--app-surface-soft);
+}
+
+.react-account-menu > button:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: -2px;
+}
+
+.react-account-menu > button > .fas {
+    flex: 0 0 1.25rem;
+    color: var(--app-text-muted);
+    text-align: center;
+}
+
+.react-account-menu-divider {
+    height: 1px;
+    margin: 0.25rem 0.4rem;
+    background: var(--app-border);
+}
+
+.react-account-menu > .react-account-menu-logout:hover,
+.react-account-menu > .react-account-menu-logout:focus-visible {
+    color: var(--app-accent);
+}
+
+.react-account-menu > .react-account-menu-logout:hover > .fas,
+.react-account-menu > .react-account-menu-logout:focus-visible > .fas {
+    color: var(--app-accent);
+}
+
+.react-search-page {
+    min-width: 0;
+    padding: 1.15rem 0.15rem 2rem;
+}
+
+.react-search-page-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 0 0 1.5rem;
+}
+
+.react-search-page-title {
+    min-width: 0;
+}
+
+.react-search-page-title p {
+    margin: 0.45rem 0 0;
+    color: var(--app-text-muted);
+    font-size: 0.9rem;
+    font-weight: 550;
+}
+
+.react-search-page-title h1 {
+    margin: 0;
+    color: var(--app-text);
+    font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.react-search-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.5rem;
+    align-items: center;
+    gap: 0.5rem;
+    width: min(33rem, 52%);
+    flex: 0 1 33rem;
+}
+
+.react-search-toolbar .react-search-input {
+    border-color: var(--app-border);
+    border-radius: 0.7rem;
+    background: var(--app-surface-solid);
+}
+
+.react-search-toolbar .react-search-input input {
+    min-height: 2.55rem;
+    color: var(--app-text);
+}
+
+.react-search-toolbar > .react-player-button {
+    width: 2.5rem;
+    min-width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border-radius: 0.7rem;
+}
+
+.react-search-tabs {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    gap: 0.15rem;
+    padding: 0.2rem;
+    border-radius: 0.7rem;
+    background: var(--app-surface-soft);
+}
+
+.react-search-tabs button {
+    min-width: 4.3rem;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.8rem;
+    border: 0;
+    border-radius: 0.55rem;
+    background: transparent;
+    color: var(--app-text-muted);
+    font: inherit;
+    cursor: pointer;
+    transition:
+        background-color var(--app-motion-fast) ease,
+        color var(--app-motion-fast) ease;
+}
+
+.react-search-tabs button + button {
+    position: relative;
+}
+
+.react-search-tabs button + button::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.45rem;
+    inset-inline-start: -0.1rem;
+    width: 1px;
+    background: var(--app-border-strong);
+}
+
+.react-search-tabs button.is-active {
+    background: var(--app-surface-solid);
+    color: var(--app-text);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+
+.react-search-tabs button:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 1px;
+}
+
+.react-search-results {
+    min-width: 0;
+    margin-top: 1.1rem;
+}
+
+.react-search-results > .react-song-table {
+    border: 0;
+    background: transparent;
+}
+
+@media (max-width: 800px) {
+    .react-search-page-heading {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .react-search-toolbar {
+        width: 100%;
+        flex-basis: auto;
+    }
+}
+
+@media (max-width: 520px) {
+    .react-search-page {
+        padding-top: 0.6rem;
+    }
+
+    .react-search-page-heading {
+        padding-bottom: 1rem;
+    }
+
+    .react-search-page-title h1 {
+        font-size: 2rem;
+    }
+
+    .react-search-toolbar {
+        grid-template-columns: minmax(0, 1fr) 2.5rem;
+    }
+
+    .react-search-toolbar > .react-player-button {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .react-search-tabs {
+        width: 100%;
+    }
+
+    .react-search-tabs button {
+        min-width: 0;
+        flex: 1 1 0;
+        padding-inline: 0.35rem;
+    }
+}
+
+:root[data-appearance="dark"] .react-sidebar-nav .netease-nav-item.active-tab,
+:root[data-appearance="dark"] #main-sidebar.react-sidebar .react-sidebar-nav .netease-nav-item.active-tab {
+    background: color-mix(in srgb, var(--app-text) 8%, transparent) !important;
+    color: var(--app-text) !important;
+    font-weight: 650;
+}
+
+:root[data-appearance="dark"] .react-sidebar-nav .netease-nav-item.active-tab i {
+    color: var(--app-accent);
+}
+
+:root[data-appearance="dark"] .react-sidebar-nav .netease-nav-item:not(.active-tab):is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--app-text) 5%, transparent) !important;
+    color: var(--app-text) !important;
+}
+
+:root[data-appearance="dark"] .react-sidebar-playlist {
+    color: var(--app-text-muted);
+}
+
+:root[data-appearance="dark"] .react-sidebar-playlist:is(:hover, :focus-visible, .is-active) {
+    background: color-mix(in srgb, var(--app-text) 7%, transparent);
+    color: var(--app-text);
+}
+
+:root[data-appearance="dark"] .react-sidebar-playlist.is-active {
+    font-weight: 650;
+}
+
+:root[data-appearance="dark"] .react-sidebar-playlist small,
+:root[data-appearance="dark"] .react-sidebar-nav > .react-sidebar-label {
+    color: var(--app-text-dim);
+}

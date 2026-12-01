@@ -17,6 +17,7 @@ import { connectAudioCommands, normalizePlayHistory, usePlaybackStore } from '..
 import { getSessionScope, scopedStorageKey, setSessionScope } from '../frontend/player/src/react/session'
 import { songEntityDetail, songEntityId, songEntityName } from '../frontend/player/src/react/song_details'
 import type { Song } from '../frontend/player/src/react/types'
+import { readPlayerStyleSource } from './player_style_source'
 
 const root = path.join(import.meta.dir, '..')
 const playerViewModules = [
@@ -52,9 +53,10 @@ describe('React player module boundaries', () => {
 
   it('lazy loads player surfaces from focused view modules', () => {
     const shell = read('frontend/player/src/react/shell.tsx')
+    const view = read('frontend/player/src/react/player_view.tsx')
     const views = read('frontend/player/src/react/views.tsx')
     for (const module of ['search_views', 'collection_views', 'immersive_lyrics_view', 'player_dialogs']) {
-      expect(shell).toContain(`import('./${module}')`)
+      expect(module.endsWith('_views') ? view : shell).toContain(`import('./${module}')`)
       expect(views).toContain(`from './${module}'`)
     }
   })
@@ -64,6 +66,12 @@ describe('React player module boundaries', () => {
       'frontend/player/src/react/index.tsx',
       'frontend/player/src/react/login.tsx',
       'frontend/player/src/react/shell.tsx',
+      'frontend/player/src/react/player_app.tsx',
+      'frontend/player/src/react/player_navigation.tsx',
+      'frontend/player/src/react/player_view.tsx',
+      'frontend/player/src/react/queue_drawer.tsx',
+      'frontend/player/src/react/cache_drawer.tsx',
+      'frontend/player/src/react/firefox_content_scrollbar.tsx',
       'frontend/player/src/react/views.tsx',
       'frontend/player/src/react/store.ts',
       'frontend/player/src/react/store/playback.ts',
@@ -671,9 +679,13 @@ describe('React player module boundaries', () => {
   })
 
   it('publishes the reference navigation and shared theme contracts', () => {
+    const cacheDrawer = read('frontend/player/src/react/cache_drawer.tsx')
+    const queueDrawer = read('frontend/player/src/react/queue_drawer.tsx')
+    const view = read('frontend/player/src/react/player_view.tsx')
+    const navigation = read('frontend/player/src/react/player_navigation.tsx')
     const shell = read('frontend/player/src/react/shell.tsx')
     const audioRuntime = read('frontend/player/src/react/audio_runtime.tsx')
-    const playerCss = read('frontend/styles/player.css')
+    const playerCss = readPlayerStyleSource()
     const library = read('frontend/player/src/react/library_views.tsx')
     const mediaLibrary = read('frontend/player/src/react/store/media_library.ts')
     const admin = read('frontend/admin/src/react/index.tsx')
@@ -692,25 +704,25 @@ describe('React player module boundaries', () => {
       'songlist',
       'leaderboard',
     ])
-      expect(shell).toContain(`id: '${label}'`)
-    expect(shell).not.toContain("{ id: 'genres', label: '风格'")
-    expect(shell).not.toContain("{ id: 'genres', label: '分类'")
-    expect(shell).toMatch(/case 'genres':\s*return <SongListView/)
-    expect(shell).not.toContain('GenresView')
+      expect(navigation).toContain(`id: '${label}'`)
+    expect(navigation).not.toContain("{ id: 'genres', label: '风格'")
+    expect(navigation).not.toContain("{ id: 'genres', label: '分类'")
+    expect(view).toMatch(/case 'genres':\s*return <SongListView/)
+    expect(view).not.toContain('GenresView')
     expect(library).not.toContain('GenresView')
     expect(shell).toContain('listId: navigation.listId')
-    expect(shell).not.toContain('react-global-search')
-    expect(shell).toContain('aria-label="播放队列"')
-    expect(shell).not.toContain('startQueueDrag')
-    expect(shell).not.toContain('QueueDragSession')
-    expect(shell).not.toContain('queuePointerMove')
-    expect(shell).not.toContain('onPointerDown={event => startQueueDrag(event, key)}')
-    expect(shell).not.toContain('react-queue-drag-preview')
-    expect(shell).toContain('className="react-queue-song"')
-    expect(shell).not.toContain('className="react-queue-reorder"')
-    expect(shell).toContain('使用上下方向键调整歌曲顺序。')
-    expect(shell).not.toContain('react-queue-state-chip')
-    expect(shell).not.toContain('react-queue-next-chip')
+    expect(navigation).not.toContain('react-global-search')
+    expect(queueDrawer).toContain('aria-label="播放队列"')
+    expect(queueDrawer).not.toContain('startQueueDrag')
+    expect(queueDrawer).not.toContain('QueueDragSession')
+    expect(queueDrawer).not.toContain('queuePointerMove')
+    expect(queueDrawer).not.toContain('onPointerDown={event => startQueueDrag(event, key)}')
+    expect(queueDrawer).not.toContain('react-queue-drag-preview')
+    expect(queueDrawer).toContain('className="react-queue-song"')
+    expect(queueDrawer).not.toContain('className="react-queue-reorder"')
+    expect(queueDrawer).toContain('使用上下方向键调整歌曲顺序。')
+    expect(queueDrawer).not.toContain('react-queue-state-chip')
+    expect(queueDrawer).not.toContain('react-queue-next-chip')
     expect(playerCss).not.toContain('.react-queue-drag-preview')
     expect(playerCss).not.toContain('.react-queue-list li.is-dragging')
     expect(playerCss).not.toMatch(/\.react-queue[^{}]*\{[^{}]*touch-action:\s*none/)
@@ -719,16 +731,16 @@ describe('React player module boundaries', () => {
     expect(playerCss).toContain('object-fit: cover')
     expect(playerCss).not.toContain('.react-queue-state-chip')
     expect(playerCss).not.toContain('.react-queue-next-chip')
-    expect(shell).toContain('prefers-reduced-motion: reduce')
-    expect(shell).toContain("event.key !== 'ArrowUp' && event.key !== 'ArrowDown'")
+    expect(queueDrawer).toContain('prefers-reduced-motion: reduce')
+    expect(queueDrawer).toContain("event.key !== 'ArrowUp' && event.key !== 'ArrowDown'")
     expect(audioRuntime).toContain('priorityNextSongKey')
-    expect(shell).toContain('正在恢复播放列表…')
-    expect(shell).toContain('播放列表为空')
-    expect(shell).toContain('下载任务加载失败')
-    expect(shell).toContain('暂无下载任务')
-    expect(shell).toContain('无法刷新任务：{error}')
-    expect(shell).toContain('清理已完成')
-    expect(shell).toContain('task.songInfo')
+    expect(queueDrawer).toContain('正在恢复播放列表…')
+    expect(queueDrawer).toContain('播放列表为空')
+    expect(cacheDrawer).toContain('下载任务加载失败')
+    expect(cacheDrawer).toContain('暂无下载任务')
+    expect(cacheDrawer).toContain('无法刷新任务：{error}')
+    expect(cacheDrawer).toContain('清理已完成')
+    expect(cacheDrawer).toContain('task.songInfo')
     const cacheStore = read('frontend/player/src/react/store/cache.ts')
     const cacheApi = read('frontend/player/src/react/api.ts')
     expect(cacheStore).toContain('pauseTask: (id: string) => Promise<boolean>')
@@ -772,7 +784,7 @@ describe('React player module boundaries', () => {
   it('keeps the React-only build free of retired player bridges and jumpy artwork motion', () => {
     const buildScript = read('scripts/build-frontend.ts')
     const assetCheck = read('scripts/check-frontend-assets.ts')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     const adminCss = read('frontend/styles/admin.css')
 
     expect(buildScript).not.toContain('vendor_bridge.ts')

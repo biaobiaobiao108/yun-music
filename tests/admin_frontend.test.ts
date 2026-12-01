@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { reorderCustomSourceIds } from '../frontend/admin/src/react/custom-source-order'
+import { readPlayerStyleSource } from './player_style_source'
 
 const root = path.join(import.meta.dir, '..')
 const playerViewModules = [
@@ -144,7 +145,7 @@ describe('React admin frontend', () => {
       read('frontend/player/src/react/views.tsx'),
       read('frontend/player/src/react/heavy_views.tsx'),
     ].join('\n')
-    const css = read('frontend/styles/admin.css') + read('frontend/styles/player.css')
+    const css = read('frontend/styles/admin.css') + readPlayerStyleSource()
     for (const panel of ['admin-users-panel', 'admin-storage-panel']) expect(adminViews).toContain(panel)
     expect(adminViews).toContain('admin-react-search-field')
     expect(playerViews).toContain('react-global-search react-search-input')
@@ -158,7 +159,7 @@ describe('React admin frontend', () => {
     const adminCss = read('frontend/styles/admin.css')
     const playerEntry = read('frontend/player/src/react/components.tsx')
     const playerViews = read('frontend/player/src/react/views.tsx')
-    const playerCss = read('frontend/styles/player.css')
+    const playerCss = readPlayerStyleSource()
     expect(adminEntry).toContain('toastPhase')
     expect(adminEntry).not.toContain('toast-close')
     expect(playerEntry).toContain('const [phase, setPhase]')

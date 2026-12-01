@@ -1,0 +1,747 @@
+/* Keep recent and favorite cards in a compact grid with at most three rows. */
+@media (min-width: 721px) {
+    .react-artwork-grid.react-home-songs-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-rows: repeat(3, minmax(0, auto));
+        grid-auto-rows: 0;
+        gap: 1rem 0.8rem;
+        overflow: hidden;
+    }
+
+    .react-artwork-grid.react-home-songs-grid > .react-artwork-card:nth-child(n + 13) {
+        display: block;
+    }
+    .react-artwork-grid.react-home-songs-grid > .react-artwork-card:nth-child(n + 19) {
+        display: none;
+    }
+
+    .react-artwork-grid.react-home-artist-row {
+        grid-template-columns: none;
+        grid-template-rows: auto;
+        grid-auto-flow: column;
+        grid-auto-columns: clamp(6.25rem, 7.5vw, 8rem);
+        grid-auto-rows: auto;
+        gap: 1rem 0.8rem;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-inline: contain;
+        scrollbar-width: none;
+    }
+
+    .react-artwork-grid.react-home-artist-row::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* Apple Music inspired player composition: editorial home, library overview and calmer desktop chrome. */
+@media (min-width: 721px) {
+    .react-sidebar {
+        width: 16.25rem;
+        flex-basis: 16.25rem;
+        padding: 1rem 0.72rem 1.2rem;
+        background: var(--app-surface-solid);
+        border-color: var(--app-border);
+    }
+
+    .react-sidebar-nav {
+        gap: 0.16rem;
+    }
+    .react-sidebar-label {
+        padding-inline: 0.72rem;
+    }
+    .react-sidebar-nav > .netease-nav-item {
+        min-height: 2.65rem;
+        padding-inline: 0.78rem;
+        border-radius: 0.8rem;
+        font-weight: 560;
+    }
+    .react-sidebar-nav > .netease-nav-item.active-tab {
+        background: var(--app-accent-soft);
+        color: var(--app-accent);
+    }
+    .react-sidebar-playlists-heading {
+        padding-inline: 0.62rem;
+    }
+    .react-sidebar-playlist {
+        min-height: 2.55rem;
+        border-radius: 0.72rem;
+    }
+    .react-player-topbar {
+        min-height: 4.15rem;
+        padding-inline: clamp(1.25rem, 3vw, 2.8rem);
+        background: color-mix(in srgb, var(--app-bg) 88%, transparent);
+        border-color: transparent;
+        backdrop-filter: blur(22px) saturate(150%);
+        -webkit-backdrop-filter: blur(22px) saturate(150%);
+    }
+    #player-main-content.react-player-content {
+        padding: 1.3rem clamp(1.35rem, 4vw, 4rem) 9rem;
+        scroll-padding-top: 1.5rem;
+    }
+    #player-main-content .react-view {
+        max-width: 112rem;
+        margin-inline: auto;
+    }
+    #player-main-content .react-view-header {
+        margin-bottom: 1.45rem;
+    }
+    #player-main-content .react-view-header h1 {
+        font-size: clamp(2rem, 3vw, 2.75rem);
+        letter-spacing: -0.045em;
+    }
+
+    .react-home-page {
+        gap: 2.35rem;
+    }
+    .react-home-welcome .react-eyebrow {
+        color: var(--app-accent);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+    }
+    .react-home-welcome {
+        display: grid;
+        min-height: 17rem;
+        align-content: center;
+        justify-items: start;
+        gap: 0.55rem;
+        padding: clamp(1.4rem, 4vw, 3.2rem);
+        border: 1px solid var(--app-border);
+        border-radius: 1.45rem;
+        background: linear-gradient(120deg, var(--app-surface-solid), var(--app-surface-soft));
+    }
+    .react-home-welcome h2 {
+        margin: 0;
+        font-size: clamp(2rem, 4vw, 3.5rem);
+        letter-spacing: -0.05em;
+    }
+    .react-home-welcome > p:not(.react-eyebrow) {
+        margin: 0 0 0.6rem;
+        color: var(--app-text-muted);
+    }
+    .react-home-section-heading h2 {
+        font-size: 1.45rem;
+        letter-spacing: -0.025em;
+    }
+    .react-home-rail {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-auto-columns: initial;
+        overflow: visible;
+    }
+    .react-home-playlists {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.react-sidebar-nav > .netease-nav-item {
+    transition:
+        background-color var(--app-motion-fast),
+        border-color var(--app-motion-fast),
+        color var(--app-motion-fast),
+        transform var(--app-motion-fast);
+}
+
+@media (max-width: 720px) {
+    .react-home-welcome {
+        display: grid;
+        justify-items: start;
+        gap: 0.45rem;
+        padding: 1.05rem;
+        border: 1px solid var(--app-border);
+        border-radius: 1rem;
+        background: var(--app-surface-solid);
+    }
+    .react-home-welcome h2 {
+        margin: 0;
+        font-size: 1.35rem;
+        letter-spacing: -0.035em;
+    }
+    .react-home-welcome > p:not(.react-eyebrow) {
+        margin: 0 0 0.3rem;
+        color: var(--app-text-muted);
+        font-size: 0.82rem;
+    }
+    .react-home-welcome .react-eyebrow {
+        margin: 0;
+        color: var(--app-accent);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .react-sidebar-nav > .netease-nav-item,
+    .react-player-drawer.react-glass-drawer,
+    .react-player-drawer.react-glass-drawer.is-open,
+    .react-player-drawer.react-glass-drawer:not(.is-open) {
+        transition-duration: 0.01ms !important;
+    }
+    .react-player-drawer.react-glass-drawer.is-open,
+    .react-player-drawer.react-glass-drawer:not(.is-open) {
+        transform: none;
+    }
+}
+
+/* A compact album-led continuation row keeps recent listening in focus. */
+.react-home-page {
+    gap: 1.7rem;
+    padding-block-end: 7rem;
+}
+.react-home-welcome {
+    min-height: 12rem;
+    padding: clamp(1.1rem, 2.5vw, 2rem);
+    border-radius: 1rem;
+}
+
+@media (max-width: 720px) {
+    .react-home-page {
+        gap: 1.25rem;
+        padding-block-end: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .react-player-drawer.react-glass-drawer,
+    .react-player-drawer.react-glass-drawer.is-open,
+    .react-player-drawer.react-glass-drawer:not(.is-open) {
+        transition: none;
+    }
+    .react-player-drawer.react-glass-drawer.is-open,
+    .react-player-drawer.react-glass-drawer:not(.is-open) {
+        transform: none;
+    }
+}
+
+/* History is nested in the single desktop action capsule. */
+.react-player-topbar .react-history-controls {
+    position: static;
+    inset: auto;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.react-player-topbar .react-topbar-actions {
+    inset-inline-start: auto;
+    inset-inline-end: 1.25rem;
+    gap: 0.2rem;
+}
+
+@media (max-width: 720px) {
+    .react-player-topbar .react-topbar-actions {
+        display: none !important;
+    }
+}
+
+.react-view-header-brand {
+    align-items: center;
+}
+.react-view-title-brand {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.82rem;
+}
+.react-view-title-brand > img {
+    display: block;
+    width: clamp(2.65rem, 3.6vw, 3.15rem);
+    height: clamp(2.65rem, 3.6vw, 3.15rem);
+    flex: 0 0 auto;
+    border: 1px solid color-mix(in srgb, var(--app-border-strong) 82%, transparent);
+    border-radius: 0.82rem;
+    object-fit: cover;
+    box-shadow: var(--app-shadow-soft);
+}
+.react-view-title-brand h1 {
+    min-width: 0;
+    font-size: clamp(1.9rem, 3vw, 2.4rem);
+    font-weight: 760;
+    line-height: 1.08;
+    letter-spacing: -0.055em;
+}
+
+@media (max-width: 760px) {
+    .react-view-header-brand {
+        align-items: center;
+    }
+    .react-view-title-brand {
+        gap: 0.68rem;
+    }
+    .react-view-title-brand > img {
+        width: 2.55rem;
+        height: 2.55rem;
+        border-radius: 0.68rem;
+    }
+}
+
+/* Mobile lists: lightweight navigation rows and artwork-first music entries. */
+@media (max-width: 760px) {
+    .react-mobile-library {
+        gap: 1.75rem;
+    }
+
+    .react-mobile-library-links {
+        overflow: visible;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .react-mobile-library-link {
+        position: relative;
+        min-height: 4.45rem;
+        grid-template-columns: 2.55rem minmax(0, 1fr) auto;
+        gap: 0.75rem;
+        padding: 0.5rem 0.1rem;
+        border: 0;
+        background: transparent;
+    }
+
+    .react-mobile-library-link::after {
+        position: absolute;
+        inset-inline-start: 3.3rem;
+        inset-block-end: 0;
+        width: calc(100% - 3.3rem);
+        height: 1px;
+        background: color-mix(in srgb, var(--app-border) 82%, transparent);
+        content: "";
+        pointer-events: none;
+    }
+
+    .react-mobile-library-link:last-child::after {
+        display: none;
+    }
+    .react-mobile-library-link-icon {
+        width: 2.2rem;
+        height: 2.2rem;
+        border-radius: 0;
+        background: transparent;
+        color: var(--app-accent);
+        font-size: 1.35rem;
+    }
+    .react-mobile-library-link-copy {
+        gap: 0.08rem;
+    }
+    .react-mobile-library-link-copy strong {
+        font-size: 1.02rem;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+    }
+    .react-mobile-library-link-copy small {
+        font-size: 0.72rem;
+    }
+    .react-mobile-library-link > i:last-child {
+        padding-inline: 0.25rem;
+        color: var(--app-text-dim);
+        font-size: 0.88rem;
+    }
+
+    .react-mobile-library .react-home-section-heading {
+        margin-bottom: 0.65rem;
+    }
+
+    .react-library-grid,
+    .react-entity-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .react-library-grid .react-artwork-card,
+    .react-entity-grid .react-entity-card {
+        display: grid;
+        min-height: 4.55rem;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        border-bottom: 1px solid color-mix(in srgb, var(--app-border) 82%, transparent);
+    }
+
+    .react-library-grid .react-artwork-card:last-child,
+    .react-entity-grid .react-entity-card:last-child {
+        border-bottom: 0;
+    }
+
+    .react-library-grid .react-artwork-button {
+        display: grid;
+        grid-template-columns: 3.15rem minmax(0, 1fr);
+        grid-template-rows: auto auto;
+        align-items: center;
+        gap: 0.08rem 0.75rem;
+        padding: 0.4rem 0;
+    }
+
+    .react-library-grid .react-artwork-cover {
+        width: 3.15rem;
+        grid-row: 1 / span 2;
+        overflow: hidden;
+        border-radius: 0.58rem;
+        box-shadow: none;
+    }
+
+    .react-library-grid .react-artwork-card.is-artist .react-artwork-cover {
+        border-radius: 50%;
+    }
+    .react-library-grid .react-artwork-button strong {
+        font-size: 0.9rem;
+    }
+    .react-library-grid .react-artwork-button small {
+        font-size: 0.73rem;
+    }
+
+    .react-entity-grid .react-entity-open {
+        display: grid;
+        min-height: 4.45rem;
+        grid-template-columns: 3.15rem minmax(0, 1fr);
+        grid-template-rows: auto auto;
+        align-items: center;
+        gap: 0.08rem 0.75rem;
+        padding: 0.4rem 0;
+        border: 0;
+        border-radius: 0;
+        text-align: start;
+    }
+
+    .react-entity-grid .react-entity-open img {
+        width: 3.15rem;
+        height: 3.15rem;
+        grid-row: 1 / span 2;
+        border-radius: 0.58rem;
+    }
+
+    .react-entity-grid .react-entity-open strong,
+    .react-entity-grid .react-entity-open small {
+        min-width: 0;
+        text-align: start;
+    }
+    .react-entity-grid .react-entity-favorite {
+        opacity: 1;
+    }
+}
+
+/* Keep every song-table variant on the same mobile grid. Parent-qualified
+   desktop rules must not squeeze the title into the former index column. */
+@media (max-width: 760px) {
+    .react-song-table {
+        overflow: visible;
+    }
+    .react-song-list {
+        --react-song-row-height: 4.55rem;
+        gap: 0;
+    }
+
+    .react-song-row,
+    .react-song-table--without-file-metadata .react-song-row,
+    .react-playlist-page .react-song-row.is-selectable,
+    .react-playlist-page .react-song-table--without-file-metadata .react-song-row.is-selectable {
+        min-height: var(--react-song-row-height);
+        grid-template-columns: minmax(0, 1fr) 2.45rem auto;
+        column-gap: 0.25rem;
+        padding: 0.4rem 0.05rem;
+        border-bottom: 1px solid color-mix(in srgb, var(--app-border) 82%, transparent);
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .react-song-row.is-selectable,
+    .react-song-table--without-file-metadata .react-song-row.is-selectable {
+        grid-template-columns: 1.65rem minmax(0, 1fr) 2.45rem auto;
+    }
+    .react-playlist-page .react-song-row.is-selectable,
+    .react-playlist-page .react-song-table--without-file-metadata .react-song-row.is-selectable {
+        grid-template-columns: minmax(0, 1fr) 2.45rem auto;
+    }
+    .react-song-row:last-child {
+        border-bottom: 0;
+    }
+    .react-song-index,
+    .react-song-album,
+    .react-song-duration,
+    .react-song-size,
+    .react-song-quality {
+        display: none !important;
+    }
+
+    .react-song-main {
+        min-height: 3.5rem;
+        gap: 0.7rem;
+        padding: 0;
+    }
+    .react-song-main > img {
+        width: 3.05rem;
+        height: 3.05rem;
+        border-radius: 0.58rem;
+    }
+    .react-song-text {
+        flex: 1;
+        gap: 0.18rem;
+    }
+    .react-song-text strong {
+        font-size: 0.87rem;
+        font-weight: 600;
+    }
+    .react-song-text small {
+        font-size: 0.73rem;
+    }
+    .react-song-favorite {
+        width: 2.35rem;
+        height: 2.7rem;
+        border-radius: 0.7rem;
+    }
+    .react-song-actions {
+        gap: 0;
+        opacity: 1;
+    }
+    .react-song-actions > * {
+        display: grid !important;
+        width: 2.35rem;
+        height: 2.7rem;
+        place-items: center;
+        border-radius: 0.7rem;
+    }
+    .react-song-actions button:first-child {
+        display: grid;
+    }
+
+    .react-local-cache-row {
+        grid-template-columns: minmax(0, 1fr) 2.45rem !important;
+    }
+    .react-local-cache-row .react-song-main {
+        grid-column: 1;
+    }
+    .react-local-cache-row .react-song-actions {
+        grid-column: 2;
+    }
+}
+
+/* One heading contract for mobile navigation pages, including branded home
+   and views with toolbar actions. Content supplies the common left inset. */
+@media (max-width: 720px) {
+    #player-main-content .react-view > .react-view-header {
+        align-items: flex-start;
+        justify-content: space-between;
+        min-height: 2.75rem;
+        margin: 0 0 1rem;
+        padding: 0.2rem 0 0.1rem;
+    }
+    #player-main-content .react-view > .react-view-header h1 {
+        margin: 0;
+        color: var(--app-text);
+        font-family: var(--font-sans);
+        font-size: 1.8rem;
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -0.035em;
+        text-align: start;
+    }
+    #player-main-content .react-view-title-brand > img {
+        display: block;
+        width: 2.15rem;
+        height: 2.15rem;
+        border-radius: 0.6rem;
+    }
+    #player-main-content .react-view-title-brand {
+        gap: 0.6rem;
+    }
+}
+
+/* Playlist catalog: cover-led rows, two-line names and inset separators. */
+.react-playlist-catalog-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.react-playlist-catalog-actions .react-select-menu {
+    min-width: 0;
+}
+.react-playlist-catalog-actions .react-select-menu-trigger {
+    min-height: 2.55rem;
+    border-radius: 2rem;
+    padding-inline: 0.85rem;
+}
+.react-playlist-catalog-search {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 3rem;
+    padding-inline: 1rem;
+    margin-bottom: 0.8rem;
+    border-radius: 2rem;
+    background: var(--app-surface-soft);
+    color: var(--app-text-muted);
+}
+.react-playlist-catalog-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.65rem 0;
+    border: 0;
+    background: transparent;
+    color: var(--app-text);
+    outline: 1px solid transparent;
+    outline-offset: -1px;
+}
+.react-playlist-catalog-search input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+}
+.react-playlist-catalog-search:has(input:focus-visible) {
+    outline: 1px solid var(--app-accent);
+    outline-offset: -1px;
+}
+.react-playlist-catalog-search button {
+    display: grid;
+    place-items: center;
+    flex: 0 0 2rem;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--app-text-muted);
+    cursor: pointer;
+}
+.react-playlist-catalog-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.react-playlist-catalog-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 3.8rem minmax(0, 1fr) 1rem;
+    align-items: center;
+    gap: 0.85rem;
+    width: 100%;
+    min-height: 4.9rem;
+    padding: 0.55rem 0;
+    border: 0;
+    background: transparent;
+    color: var(--app-text);
+    text-align: start;
+    cursor: pointer;
+}
+.react-playlist-catalog-row::after {
+    content: "";
+    position: absolute;
+    inset-inline: 4.65rem 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--app-border);
+}
+.react-playlist-catalog-list > li:last-child .react-playlist-catalog-row::after {
+    display: none;
+}
+.react-playlist-catalog-cover {
+    display: grid;
+    width: 3.8rem;
+    height: 3.8rem;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 0.45rem;
+    background: var(--app-accent-soft);
+    color: var(--app-accent);
+    font-size: 1.5rem;
+}
+.react-playlist-catalog-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.react-playlist-catalog-copy {
+    display: grid;
+    min-width: 0;
+    gap: 0.2rem;
+}
+.react-playlist-catalog-copy strong {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 1.02rem;
+    font-weight: 500;
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+}
+.react-playlist-catalog-copy small {
+    color: var(--app-text-muted);
+    font-size: 0.76rem;
+}
+.react-playlist-catalog-row > i {
+    color: var(--app-text-dim);
+    font-size: 0.8rem;
+}
+.react-playlist-catalog-row:hover {
+    background: color-mix(in srgb, var(--app-accent) 3%, transparent);
+}
+
+.react-home-playlists {
+    display: block;
+    grid-template-columns: none;
+    gap: 0;
+}
+.react-home-playlists > li {
+    min-width: 0;
+}
+@media (min-width: 721px) {
+    .react-home-playlists-section {
+        display: none;
+    }
+    .react-player-topbar {
+        display: none !important;
+    }
+    .react-player-main {
+        grid-template-rows: minmax(0, 1fr);
+    }
+}
+@media (min-width: 721px) and (max-width: 900px) {
+    .react-player-topbar {
+        display: block !important;
+    }
+    .react-player-topbar .react-menu-button {
+        position: absolute;
+        inset-block-start: 0.85rem;
+        inset-inline-start: 1.25rem;
+        z-index: 2;
+        pointer-events: auto;
+    }
+}
+#main-sidebar.react-sidebar .react-sidebar-scroll-region {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+#main-sidebar.react-sidebar .react-sidebar-scroll-region::before,
+#main-sidebar.react-sidebar .react-sidebar-scroll-region::after {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    content: "";
+    pointer-events: none;
+}
+
+#main-sidebar.react-sidebar .react-sidebar-scroll-region::before {
+    top: 0;
+    height: 1.2rem;
+    background: linear-gradient(to bottom, var(--app-sidebar), transparent);
+}
+
+#main-sidebar.react-sidebar .react-sidebar-scroll-region::after {
+    bottom: 0;
+    height: 2.25rem;
+    background: linear-gradient(to bottom, transparent, var(--app-sidebar));
+}
+
+#main-sidebar.react-sidebar .react-sidebar-scroll-region .react-sidebar-nav {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding-block: 1.15rem;
+    scroll-padding-block: 1.15rem;
+}

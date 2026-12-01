@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { DEFAULT_SETTINGS, MUSIC_SOURCE_OPTIONS, normalizeMusicSource } from '../frontend/player/src/react/store/shared'
 import { usePlayerUiStore } from '../frontend/player/src/react/store/ui'
+import { readPlayerStyleSource } from './player_style_source'
 
 const root = path.join(import.meta.dir, '..')
 const playerViewModules = [
@@ -65,7 +66,7 @@ describe('Player leaderboard and default source', () => {
   it('renders a two-column chart browser with accurate pagination and covers', () => {
     const heavyViews = read('frontend/player/src/react/heavy_views.tsx')
     const libraryViews = read('frontend/player/src/react/library_views.tsx')
-    const css = read('frontend/styles/player.css')
+    const css = readPlayerStyleSource()
     const leaderboardView = section(heavyViews, 'export function LeaderboardView()', 'function localCacheItemKey(')
     expect(leaderboardView).toContain('className="react-leaderboard-layout"')
     expect(leaderboardView).toContain('className="react-leaderboard-index-region"')

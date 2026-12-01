@@ -1,0 +1,864 @@
+/* Queue and cache drawers share the footer's translucent surface and stay
+   above the footer inside the available visual viewport. */
+.react-drawer-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+}
+
+.react-player-drawer.react-glass-drawer {
+    top: max(var(--player-shell-gap, 1rem), env(safe-area-inset-top, 0px));
+    bottom: calc(max(var(--player-shell-gap, 1rem), env(safe-area-inset-bottom, 0px)) + max(var(--player-shell-gap, 1rem), env(safe-area-inset-bottom, 0px)) + var(--player-footer-reserved-height, 4.75rem) + 0.75rem);
+    right: max(var(--player-shell-gap, 1rem), env(safe-area-inset-right, 0px));
+    inset-block-start: max(var(--player-shell-gap, 1rem), env(safe-area-inset-top, 0px));
+    inset-block-end: calc(max(var(--player-shell-gap, 1rem), env(safe-area-inset-bottom, 0px)) + max(var(--player-shell-gap, 1rem), env(safe-area-inset-bottom, 0px)) + var(--player-footer-reserved-height, 4.75rem) + 0.75rem);
+    inset-inline-end: max(var(--player-shell-gap, 1rem), env(safe-area-inset-right, 0px));
+    width: min(24rem, calc(100vw - (var(--player-shell-gap, 1rem) * 2) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    height: auto;
+    max-height: calc(100vh - (var(--player-shell-gap, 1rem) * 2) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-block-size: calc(100dvh - (var(--player-shell-gap, 1rem) * 2) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--app-border-strong) 58%, transparent) !important;
+    border-radius: 1.5rem;
+    background: var(--app-surface-glass, var(--app-surface)) !important;
+    color: var(--app-text);
+    -webkit-backdrop-filter: blur(12px) saturate(1.06) !important;
+    backdrop-filter: blur(12px) saturate(1.06) !important;
+    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 14%) !important;
+    transform-origin: top right;
+    transition:
+        opacity var(--app-motion-fast, 140ms) ease,
+        transform var(--app-motion, 220ms) cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear var(--app-motion, 220ms);
+}
+
+.react-player-drawer.react-glass-drawer:not(.is-open) {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(8px, 0, 0) scale(0.99);
+}
+
+.react-player-drawer.react-glass-drawer.is-open {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+        opacity var(--app-motion-fast, 140ms) ease,
+        transform var(--app-motion, 220ms) cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s;
+}
+
+.react-glass-drawer .react-drawer-header {
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: 0.85rem 1rem 0.5rem;
+    border-bottom: 0;
+}
+
+.react-glass-drawer .react-drawer-header h2 {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 0.35rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+}
+
+.react-drawer-count {
+    color: var(--app-text-muted);
+    font-size: 0.68em;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.react-glass-drawer .react-drawer-actions {
+    gap: 0.25rem;
+}
+
+.react-glass-drawer .react-icon-button {
+    position: relative;
+    width: 2.5rem;
+    height: 2.5rem;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    border-radius: 50%;
+    color: var(--app-text-muted);
+    transition:
+        color 140ms ease,
+        background-color 140ms ease;
+}
+
+.react-glass-drawer .react-icon-button:hover,
+.react-glass-drawer .react-icon-button:focus-visible {
+    color: var(--app-text);
+    background: color-mix(in srgb, var(--app-text) 8%, transparent);
+}
+
+.react-glass-drawer .react-icon-button:focus:not(:focus-visible) {
+    outline: 0;
+    box-shadow: none;
+}
+
+.react-glass-drawer .react-icon-button:focus-visible {
+    outline: 0;
+    box-shadow: inset 0 0 0 1px var(--app-accent);
+}
+
+.react-glass-drawer .react-icon-button:disabled {
+    cursor: default;
+    opacity: 0.42;
+}
+
+.react-queue-mode-button.is-single .react-mode-one {
+    position: absolute;
+    inset-block-start: 0.18rem;
+    inset-inline-end: 0.38rem;
+    font-size: 0.55rem;
+    font-weight: 800;
+}
+
+.react-drawer-header-separator {
+    width: 1px;
+    height: 1.4rem;
+    margin-inline: 0.15rem;
+    background: color-mix(in srgb, var(--app-text-muted) 34%, transparent);
+}
+
+.react-glass-drawer .react-drawer-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0.25rem 0.75rem 1rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.react-drawer-state {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 10rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    padding: 1rem;
+    color: var(--app-text-muted);
+    text-align: center;
+}
+
+.react-drawer-state-icon {
+    display: grid;
+    width: 2.8rem;
+    height: 2.8rem;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, var(--app-accent) 24%, var(--app-border));
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--app-accent) 9%, var(--app-surface-soft));
+    color: var(--app-accent);
+    font-size: 1.1rem;
+}
+
+.react-drawer-state.is-loading .react-drawer-state-icon i {
+    animation: react-player-spin 1s linear infinite;
+}
+
+.react-drawer-state > strong {
+    color: var(--app-text);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.react-drawer-state > p {
+    max-width: 22rem;
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+}
+
+.react-drawer-state-action {
+    min-height: 2.5rem;
+    margin-top: 0.25rem;
+}
+
+.react-drawer-state.is-error .react-drawer-state-icon {
+    border-color: color-mix(in srgb, var(--danger, #c0392b) 28%, var(--app-border));
+    background: color-mix(in srgb, var(--danger, #c0392b) 10%, var(--app-surface-soft));
+    color: var(--danger, #c0392b);
+}
+
+.react-download-drawer .react-drawer-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    overflow: hidden;
+}
+
+.react-cache-stats {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+}
+
+.react-cache-stats > div {
+    display: flex;
+    min-width: 0;
+    min-height: 2.2rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    box-sizing: border-box;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--app-border);
+    border-radius: 0.7rem;
+    background: color-mix(in srgb, var(--app-surface-soft) 72%, var(--app-bg-raised) 28%);
+}
+
+.react-cache-stats span {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--app-text-muted);
+    font-size: 0.68rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.react-cache-stats strong {
+    flex: 0 0 auto;
+    color: var(--app-text);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.react-cache-task-list {
+    display: grid;
+    flex: 1 1 auto;
+    align-content: start;
+    gap: 0.15rem;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    list-style: none;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.react-cache-task-list.is-virtualized {
+    display: block;
+    position: relative;
+    --react-cache-task-row-height: 4.5rem;
+}
+
+.react-cache-task-spacer {
+    display: block;
+    width: 100%;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+.react-cache-task-list.is-virtualized > .react-cache-task {
+    position: absolute;
+    right: 0;
+    left: 0;
+    box-sizing: border-box;
+    height: calc(var(--react-cache-task-row-height) - 0.15rem);
+    overflow: hidden;
+}
+
+.react-cache-task-list.is-virtualized .react-cache-error-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.react-cache-task {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) 5.25rem;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.3rem;
+    border-radius: 0.9rem;
+    transition: background-color 140ms ease;
+}
+
+.react-cache-task:hover,
+.react-cache-task:focus-within {
+    background: color-mix(in srgb, var(--app-text) 8%, transparent);
+}
+
+.react-cache-cover {
+    display: block;
+    width: 2.75rem;
+    height: 2.75rem;
+    overflow: hidden;
+    border-radius: 0.55rem;
+    background: var(--app-surface-soft);
+}
+
+.react-cache-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.react-cache-meta {
+    display: grid;
+    min-width: 0;
+    gap: 0.15rem;
+}
+
+.react-cache-meta strong,
+.react-cache-meta small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.react-cache-meta strong {
+    color: var(--app-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.react-cache-meta small {
+    color: var(--app-text-muted);
+    font-size: 0.76rem;
+}
+
+.react-cache-refresh-error {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0.35rem 0.55rem;
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--danger, #c0392b) 9%, transparent);
+    color: var(--app-text-muted);
+    font-size: 0.74rem;
+}
+
+.react-cache-meta .react-cache-error-detail {
+    color: var(--danger, #c0392b) !important;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.react-cache-task .react-task-progress {
+    width: 100%;
+    height: 0.22rem;
+    margin-top: 0.08rem;
+    accent-color: var(--app-accent);
+}
+
+.react-cache-empty {
+    display: grid;
+    flex: 1 1 auto;
+    min-height: 8rem;
+    place-items: center;
+}
+
+.react-cache-empty .react-empty-text {
+    padding: 1.25rem 0;
+    margin: 0;
+}
+
+.react-cache-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.1rem;
+}
+
+.react-cache-task-action,
+.react-cache-remove {
+    display: inline-grid;
+    flex: 0 0 2.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border: 0;
+    border-radius: 0.7rem;
+    background: transparent;
+    color: var(--app-text-muted);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.96);
+    transition:
+        opacity 140ms ease,
+        transform 140ms ease,
+        color 140ms ease,
+        background-color 140ms ease;
+}
+
+.react-cache-task-action {
+    color: var(--app-accent);
+}
+
+.react-cache-task-action:disabled,
+.react-cache-remove:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.react-cache-task:hover .react-cache-task-action,
+.react-cache-task:focus-within .react-cache-task-action,
+.react-cache-task:hover .react-cache-remove,
+.react-cache-task:focus-within .react-cache-remove {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+}
+
+.react-cache-task-action:hover,
+.react-cache-task-action:focus-visible,
+.react-cache-remove:hover,
+.react-cache-remove:focus-visible {
+    color: var(--app-text);
+    background: color-mix(in srgb, var(--app-text) 10%, transparent);
+}
+
+.react-cache-task-action:focus-visible,
+.react-cache-remove:focus-visible {
+    outline: 0;
+    box-shadow: inset 0 0 0 1px var(--app-accent);
+}
+
+.react-queue-list {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.react-queue-drawer .react-queue-list li {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) 5rem;
+    align-items: center;
+    column-gap: 0.2rem;
+    padding: 0.2rem;
+    border: 1px solid transparent;
+    border-radius: 0.9rem;
+    background: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    transition:
+        background-color var(--app-motion-fast, 140ms) ease,
+        border-color var(--app-motion-fast, 140ms) ease,
+        box-shadow var(--app-motion-fast, 140ms) ease;
+    cursor: default;
+}
+
+.react-queue-drawer .react-queue-list li:hover,
+.react-queue-drawer .react-queue-list li:focus-within {
+    background: color-mix(in srgb, var(--app-text) 8%, transparent);
+}
+
+.react-queue-drawer .react-queue-list li.is-current {
+    box-sizing: border-box;
+    border-color: transparent;
+    background: color-mix(in srgb, var(--app-text) 13%, transparent);
+    box-shadow: none;
+}
+
+.react-queue-song {
+    --react-queue-cover-size: 2.75rem;
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    grid-template-columns: var(--react-queue-cover-size) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.3rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.react-queue-song:focus-visible {
+    outline: 0;
+    box-shadow: inset 0 0 0 1px var(--app-accent);
+}
+
+.react-queue-cover {
+    position: relative;
+    display: block;
+    width: var(--react-queue-cover-size);
+    min-width: var(--react-queue-cover-size);
+    max-width: var(--react-queue-cover-size);
+    height: var(--react-queue-cover-size);
+    min-height: var(--react-queue-cover-size);
+    max-height: var(--react-queue-cover-size);
+    flex: 0 0 var(--react-queue-cover-size);
+    justify-self: start;
+    aspect-ratio: 1 / 1;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-radius: 0.55rem;
+    background: var(--app-surface-soft);
+}
+
+.react-queue-current-cover {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--app-bg) 58%, transparent);
+    color: var(--app-text);
+    font-size: 0.85rem;
+}
+
+.react-queue-cover img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    min-width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 100%;
+    max-height: none;
+    aspect-ratio: 1;
+    object-fit: cover;
+}
+
+.react-queue-meta {
+    display: grid;
+    min-width: 0;
+    gap: 0.15rem;
+}
+
+.react-queue-meta strong,
+.react-queue-meta small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.react-queue-meta strong {
+    color: var(--app-text);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.react-queue-meta small {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--app-text-muted);
+    font-size: 0.82rem;
+}
+
+.react-queue-artist {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.react-queue-actions {
+    position: relative;
+    display: grid;
+    width: 5rem;
+    height: 2.5rem;
+    grid-template-columns: repeat(2, 2.5rem);
+    align-items: center;
+    justify-self: end;
+}
+
+.react-queue-actions > .react-queue-duration {
+    grid-area: 1 / 1 / 2 / 3;
+}
+
+.react-queue-duration {
+    width: 5rem;
+    box-sizing: border-box;
+    padding-inline: 0 0.45rem;
+    color: var(--app-text-muted);
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    transition:
+        opacity var(--app-motion-fast, 140ms) ease,
+        transform var(--app-motion-fast, 140ms) ease,
+        visibility 0s;
+}
+
+.react-queue-drawer .react-queue-list li:hover .react-queue-duration,
+.react-queue-drawer .react-queue-list li:focus-within .react-queue-duration {
+    opacity: 0;
+    transform: translateX(0.2rem);
+    visibility: hidden;
+    transition:
+        opacity var(--app-motion-fast, 140ms) ease,
+        transform var(--app-motion-fast, 140ms) ease,
+        visibility 0s linear var(--app-motion-fast, 140ms);
+}
+
+.react-queue-action {
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    border-radius: 0.7rem;
+    background: transparent;
+    color: var(--app-text-muted);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.96);
+    visibility: hidden;
+    transition:
+        opacity var(--app-motion-fast, 140ms) ease,
+        transform var(--app-motion-fast, 140ms) ease,
+        color var(--app-motion-fast, 140ms) ease,
+        background-color var(--app-motion-fast, 140ms) ease,
+        visibility 0s linear var(--app-motion-fast, 140ms);
+}
+
+.react-queue-play-next {
+    grid-area: 1 / 1;
+}
+
+.react-queue-remove {
+    grid-area: 1 / 2;
+}
+
+.react-queue-drawer .react-queue-list li:hover .react-queue-action,
+.react-queue-drawer .react-queue-list li:focus-within .react-queue-action {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+    visibility: visible;
+    transition:
+        opacity var(--app-motion-fast, 140ms) ease,
+        transform var(--app-motion-fast, 140ms) ease,
+        color var(--app-motion-fast, 140ms) ease,
+        background-color var(--app-motion-fast, 140ms) ease,
+        visibility 0s;
+}
+
+.react-queue-action:disabled {
+    cursor: default;
+    opacity: 0.42;
+}
+
+.react-queue-play-next:hover,
+.react-queue-play-next:focus-visible {
+    color: var(--app-accent);
+}
+
+.react-queue-remove:hover,
+.react-queue-remove:focus-visible {
+    color: var(--app-text);
+    background: transparent;
+}
+
+.react-queue-remove:focus:not(:focus-visible) {
+    outline: 0;
+    box-shadow: none;
+}
+
+.react-queue-remove:focus-visible {
+    outline: 0;
+    box-shadow: none;
+    color: var(--app-accent);
+}
+
+.react-queue-drawer .react-empty-text {
+    margin: 0;
+}
+
+@media (max-width: 360px) {
+    .react-player-drawer.react-glass-drawer {
+        top: max(0.5rem, env(safe-area-inset-top, 0px));
+        right: max(0.5rem, env(safe-area-inset-right, 0px));
+        inset-block-start: max(0.5rem, env(safe-area-inset-top, 0px));
+        inset-inline-end: max(0.5rem, env(safe-area-inset-right, 0px));
+        width: calc(100vw - 1rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+        max-height: calc(100vh - 1rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        max-block-size: calc(100dvh - 1rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    }
+
+    .react-glass-drawer .react-drawer-header {
+        padding: 0.7rem 0.65rem 0.4rem;
+    }
+
+    .react-glass-drawer .react-icon-button {
+        width: 2.25rem;
+        min-width: 2.25rem;
+    }
+
+    .react-drawer-header-separator {
+        display: none;
+    }
+
+    .react-glass-drawer .react-drawer-body {
+        padding-inline: 0.45rem;
+    }
+
+    .react-queue-song {
+        --react-queue-cover-size: 2.5rem;
+        grid-template-columns: var(--react-queue-cover-size) minmax(0, 1fr);
+        gap: 0.55rem;
+    }
+
+    .react-queue-actions > .react-queue-duration {
+        width: 5rem;
+        font-size: 0.82rem;
+    }
+
+    .react-queue-drawer .react-queue-list li {
+        grid-template-columns: minmax(0, 1fr) 5rem;
+    }
+
+    .react-queue-actions {
+        width: 5rem;
+        grid-template-columns: repeat(2, 2.5rem);
+    }
+
+    .react-cache-task {
+        grid-template-columns: 2.5rem minmax(0, 1fr) 4.6rem;
+        gap: 0.5rem;
+    }
+
+    .react-cache-cover {
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+
+    .react-cache-task-action,
+    .react-cache-remove {
+        width: 2.25rem;
+        height: 2.25rem;
+        flex-basis: 2.25rem;
+    }
+}
+
+@media (hover: none), (pointer: coarse) {
+    .react-queue-song {
+        cursor: pointer;
+    }
+
+    .react-queue-drawer .react-queue-list li {
+        grid-template-columns: minmax(0, 1fr) 7.25rem;
+    }
+
+    .react-queue-actions {
+        width: 7.25rem;
+        grid-template-columns: 2.25rem repeat(2, 2.5rem);
+    }
+
+    .react-queue-actions > .react-queue-duration {
+        grid-area: 1 / 1;
+        width: 2.25rem;
+        padding-inline: 0 0.1rem;
+        opacity: 1;
+        transform: none;
+        visibility: visible;
+        transition: none;
+    }
+
+    .react-queue-drawer .react-queue-list li:hover .react-queue-duration,
+    .react-queue-drawer .react-queue-list li:focus-within .react-queue-duration {
+        opacity: 1;
+        transform: none;
+        visibility: visible;
+        transition: none;
+    }
+
+    .react-queue-actions > .react-queue-play-next {
+        grid-area: 1 / 2;
+    }
+
+    .react-queue-actions > .react-queue-remove {
+        grid-area: 1 / 3;
+    }
+
+    .react-queue-actions > .react-queue-action {
+        width: 2.5rem;
+        height: 2.5rem;
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+        visibility: visible;
+    }
+
+    .react-cache-task-action,
+    .react-cache-remove {
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+        visibility: visible;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .react-player-drawer.react-glass-drawer,
+    .react-player-drawer.react-glass-drawer.is-open,
+    .react-player-drawer.react-glass-drawer:not(.is-open),
+    .react-queue-drawer .react-queue-list li,
+    .react-queue-duration,
+    .react-queue-action,
+    .react-cache-task,
+    .react-queue-remove,
+    .react-cache-task-action,
+    .react-cache-remove,
+    .react-glass-drawer .react-icon-button {
+        transition: none;
+    }
+
+    .react-drawer-state.is-loading .react-drawer-state-icon i {
+        animation: none;
+    }
+
+    .react-player-drawer.react-glass-drawer.is-open,
+    .react-player-drawer.react-glass-drawer:not(.is-open) {
+        transform: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .react-queue-song:focus-visible,
+    .react-queue-action:focus-visible,
+    .react-queue-remove:focus-visible,
+    .react-cache-task-action:focus-visible,
+    .react-cache-remove:focus-visible,
+    .react-glass-drawer .react-icon-button:focus-visible {
+        outline: 1px solid Highlight;
+        outline-offset: -1px;
+        box-shadow: none;
+    }
+}
