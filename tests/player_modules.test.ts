@@ -70,6 +70,8 @@ describe('React player module boundaries', () => {
       expect(module.endsWith('_views') ? view : shell).toContain(`import('./${module}')`)
       expect(views).toContain(`from './${module}'`)
     }
+    expect(shell).toContain("import { SleepTimerDialog } from './sleep_timer_dialog'")
+    expect(shell).toContain("dialog === 'sleep' && <SleepTimerDialog")
   })
 
   it('does not expose UI actions through window and preserves runtime-only access', () => {
@@ -82,6 +84,7 @@ describe('React player module boundaries', () => {
       'frontend/player/src/react/player_view.tsx',
       'frontend/player/src/react/queue_drawer.tsx',
       'frontend/player/src/react/cache_drawer.tsx',
+      'frontend/player/src/react/sleep_timer_dialog.tsx',
       'frontend/player/src/react/firefox_content_scrollbar.tsx',
       'frontend/player/src/react/views.tsx',
       'frontend/player/src/react/store.ts',

@@ -16,6 +16,7 @@ import { FirefoxContentScrollbar } from './firefox_content_scrollbar'
 import { FloatingNavigation, MobileNavigation, Sidebar } from './player_navigation'
 import { PlayerView } from './player_view'
 import { QueueDrawer } from './queue_drawer'
+import { SleepTimerDialog } from './sleep_timer_dialog'
 import {
   connectPlaybackServiceStore,
   useLibraryStore,
@@ -38,7 +39,6 @@ const ImmersiveLyricsView = lazy(() =>
 )
 const LoginDialog = lazy(() => import('./player_dialogs').then(module => ({ default: module.LoginDialog })))
 const UserLoginDialog = lazy(() => import('./player_dialogs').then(module => ({ default: module.UserLoginDialog })))
-const SleepTimerDialog = lazy(() => import('./player_dialogs').then(module => ({ default: module.SleepTimerDialog })))
 
 class PlayerErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state: { error: Error | null } = { error: null }
