@@ -46,6 +46,14 @@ const startHttp = async (port = 9527, bindIp = '127.0.0.1'): Promise<void> => {
   })
 
   startupLog.info(`Listening on ${bindIp} port ${bunServerInstance.port}`)
+
+  const browserUrl = new URL(bunServerInstance.url)
+  if (exposed || bindIp === '127.0.0.1') browserUrl.hostname = 'localhost'
+  const config = global.lx?.config
+  browserUrl.pathname = config?.['player.path'] ?? '/music'
+  console.log(`播放器 ${browserUrl.href}`)
+  browserUrl.pathname = config?.['admin.path'] || '/'
+  console.log(`管理后台 ${browserUrl.href}`)
 }
 
 export const startServer = async (port: number, ip: string): Promise<void> => {
