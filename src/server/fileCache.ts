@@ -539,18 +539,8 @@ export const setIndexEmbedLyric = (
 
 export const getSubDirectories = (username: string | undefined, folder: 'cache' | 'music') => {
   const normalizedUsername = normalizeCacheUsername(username)
-  const root = getCacheDir(normalizedUsername, folder === 'music')
-  if (!fs.existsSync(root)) return []
-
   const dirs = new Set<string>()
 
-  // 1. Get from index
-  const items = indexManager.getAll(normalizedUsername, folder)
-  items.forEach(item => {
-    if (item.subPath) dirs.add(item.subPath)
-  })
-
-  // 2. Scan physical tree (to include empty folders)
   const scanDirs = (dirPath: string, base: string) => {
     if (!fs.existsSync(dirPath)) return
     const entries = fs.readdirSync(dirPath, { withFileTypes: true })
@@ -562,7 +552,18 @@ export const getSubDirectories = (username: string | undefined, folder: 'cache' 
       }
     }
   }
-  scanDirs(root, root)
+
+  for (const location of getCacheLocations()) {
+    // 1. Get from index
+    const items = indexManager.getAll(normalizedUsername, folder, location)
+    items.forEach(item => {
+      if (item.subPath) dirs.add(item.subPath)
+    })
+
+    // 2. Scan physical tree (to include empty folders)
+    const root = getCacheDir(normalizedUsername, folder === 'music', location, false)
+    scanDirs(root, root)
+  }
 
   return Array.from(dirs).sort()
 }
@@ -587,7 +588,6 @@ export const createSubDirectory = (username: string | undefined, folder: 'cache'
 export const categorizeFiles = async (filenames: string[], targetSubPath: string, username: string | undefined) => {
   const normalizedUsername = normalizeCacheUsername(username)
   const folder = 'music' // Categorization is primarily for music folder
-  const root = getCacheDir(normalizedUsername, true)
   if (
     !Array.isArray(filenames) ||
     filenames.length > 500 ||
@@ -596,22 +596,43 @@ export const categorizeFiles = async (filenames: string[], targetSubPath: string
   ) {
     throw new Error('Invalid categorize request')
   }
-  const targetDir = resolveInside(root, targetSubPath)
 
-  if (targetSubPath && !fs.existsSync(targetDir)) {
-    fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 })
-  }
+  const locations = getCacheLocations()
+  // Validate targetSubPath once against the primary root before touching any file
+  resolveInside(getCacheDir(normalizedUsername, true, locations[0], false), targetSubPath)
 
-  const allItems = indexManager.getAll(normalizedUsername, folder)
   let successCount = 0
   let failCount = 0
 
   for (const filename of filenames) {
-    const item = allItems.find(i => i.filename === filename)
-    if (!item) {
+    let matchedLocation: string | null = null
+    let matchedItem: CacheItem | undefined
+    for (const location of locations) {
+      const candidateItem = indexManager.getAll(normalizedUsername, folder, location).find(i => i.filename === filename)
+      if (!candidateItem) continue
+      const candidateRoot = getCacheDir(normalizedUsername, true, location, false)
+      const candidatePath = resolveInside(candidateRoot, filename)
+      if (fs.existsSync(candidatePath)) {
+        matchedLocation = location
+        matchedItem = candidateItem
+        break
+      }
+      if (!matchedItem) {
+        matchedLocation = location
+        matchedItem = candidateItem
+      }
+    }
+
+    if (!matchedItem || !matchedLocation) {
       console.warn(`[FileCache] Categorize: item not found for ${filename}`)
       failCount++
       continue
+    }
+
+    const root = getCacheDir(normalizedUsername, true, matchedLocation, false)
+    const targetDir = resolveInside(root, targetSubPath)
+    if (targetSubPath && !fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 })
     }
 
     const oldPath = resolveInside(root, filename)
@@ -659,11 +680,11 @@ export const categorizeFiles = async (filenames: string[], targetSubPath: string
         }
 
         // Update index
-        item.filename = newFilename
-        item.subPath = targetSubPath
-        item.lyricFilename = newLyricFilename
-        item.hasLyric = !!newLyricFilename
-        indexManager.update(normalizedUsername, item, folder)
+        matchedItem.filename = newFilename
+        matchedItem.subPath = targetSubPath
+        matchedItem.lyricFilename = newLyricFilename
+        matchedItem.hasLyric = !!newLyricFilename
+        indexManager.update(normalizedUsername, matchedItem, folder, matchedLocation)
       } else {
         failCount++
         continue

@@ -712,6 +712,16 @@ export function ImmersiveLyricsView({ open, footerHost, onFooterHostChange, onCl
     if (!open) return
     let cancelled = false
     setStatusColor('#3b3b3b')
+    if (!artwork) return
+    let canSample = artwork.startsWith('data:') || artwork.startsWith('blob:')
+    if (!canSample) {
+      try {
+        canSample = new URL(artwork, window.location.origin).origin === window.location.origin
+      } catch {
+        canSample = false
+      }
+    }
+    if (!canSample) return
     const image = new Image()
     image.crossOrigin = 'anonymous'
     image.onload = () => {

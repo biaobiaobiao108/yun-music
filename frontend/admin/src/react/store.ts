@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ApiRequestError } from '../../../shared/src/http'
+import { ApiRequestError, SESSION_EXPIRED_MESSAGE, setHttpUnauthorizedHandler } from '../../../shared/src/http'
 import {
   adminApi,
   login,
@@ -167,8 +167,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         set({ users, pendingUserCleanups })
       } else if (view === 'storage') {
         const user = get().selectedUser || 'all'
-        const usersPromise = get().users.length ? Promise.resolve(get().users) : adminApi.users(signal)
-        const [users, result] = await Promise.all([usersPromise, adminApi.cacheList(user, get().storageQuery, signal)])
+        const [users, result] = await Promise.all([
+          adminApi.users(signal),
+          adminApi.cacheList(user, get().storageQuery, signal),
+        ])
         if (sequence !== loadSequence) return
         set(state => ({ users, storage: result, storageQuery: { ...state.storageQuery, page: result.page } }))
       } else if (view === 'config') {
@@ -181,8 +183,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         set({ logs: result.logs ?? result.lines ?? [] })
       } else if (view === 'sources') {
         const owner = get().sourceOwner
-        const usersPromise = get().users.length ? Promise.resolve(get().users) : adminApi.users(signal)
-        const [users, sources] = await Promise.all([usersPromise, adminApi.customSources(owner, signal)])
+        const [users, sources] = await Promise.all([adminApi.users(signal), adminApi.customSources(owner, signal)])
         if (sequence !== loadSequence) return
         set({ users, sources })
       }
@@ -202,3 +203,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   notify: toast => set({ toast }),
   clearToast: () => set({ toast: '' }),
 }))
+
+setHttpUnauthorizedHandler(() => {
+  activeLoadController?.abort()
+  activeLoadController = null
+  useAdminStore.setState({ authenticated: false, checking: false, busy: false, error: SESSION_EXPIRED_MESSAGE })
+})

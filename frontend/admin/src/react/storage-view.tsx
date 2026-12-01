@@ -4,6 +4,7 @@ import { Button, ConfirmDialog, Empty, ErrorPanel, Icon, Loading, Panel, SelectM
 import { useAdminStore } from './store'
 import { ViewFrame } from './view_frame'
 import { formatBytes, formatDate, safeImageUrl } from '../../../shared/src/runtime'
+import { isAbortError } from '../../../shared/src/http'
 
 const STORAGE_COVER_FALLBACK = '/assets/yun-yin.png'
 
@@ -251,7 +252,8 @@ export function StorageView() {
     void audio
       .play()
       .then(() => setPlayingKey(key))
-      .catch(() => {
+      .catch(error => {
+        if (isAbortError(error)) return
         setPlayingKey('')
         notify('试听播放失败')
       })

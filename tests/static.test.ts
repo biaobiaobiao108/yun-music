@@ -235,4 +235,24 @@ describe('Static Routing & Frontend Serving (routes/static.ts)', () => {
       ;(global as any).lx.staticPath = previousStaticPath
     }
   })
+
+  test('custom admin.path blocks case-variant and percent-encoded /index.html fallback', async () => {
+    const previousAdminPath = (global as any).lx.config['admin.path']
+    ;(global as any).lx.config['admin.path'] = '/secret-admin'
+    try {
+      const router = new Router()
+      router.mount('/', createStaticRouter())
+
+      for (const probe of ['/index.html', '/INDEX.HTML', '/%69ndex.html']) {
+        const res = await router.handle(new Request(`http://localhost:9527${probe}`))
+        expect(res.status).toBe(404)
+      }
+
+      const customRes = await router.handle(new Request('http://localhost:9527/secret-admin/'))
+      expect(customRes.status).toBe(200)
+      expect(customRes.headers.get('Content-Type')).toContain('text/html')
+    } finally {
+      ;(global as any).lx.config['admin.path'] = previousAdminPath
+    }
+  })
 })

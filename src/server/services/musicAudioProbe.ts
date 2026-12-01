@@ -25,12 +25,18 @@ const parseContentLength = (headers: Headers): number | null => {
 const AUDIO_SIZE_REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 const MAX_AUDIO_SIZE_REDIRECTS = 5
 
-const fetchAudioSizeProbe = async (initialUrl: SafeRemoteHttpUrl, method: 'HEAD' | 'GET'): Promise<Response> => {
+const fetchAudioSizeProbe = async (
+  initialUrl: SafeRemoteHttpUrl,
+  method: 'HEAD' | 'GET',
+  signal?: AbortSignal,
+): Promise<Response> => {
   let currentUrl = initialUrl
   for (let redirectCount = 0; redirectCount <= MAX_AUDIO_SIZE_REDIRECTS; redirectCount += 1) {
+    signal?.throwIfAborted()
     const response = await fetchSafeRemote(currentUrl, {
       method,
       timeoutMs: 8000,
+      signal,
       // The probe only needs response headers; close the upstream body as soon
       // as the status and headers arrive, including for redirect responses.
       maxBytes: 1024,
@@ -59,8 +65,9 @@ const fetchAudioSizeProbe = async (initialUrl: SafeRemoteHttpUrl, method: 'HEAD'
   throw new Error('Audio size probe exceeded the redirect limit')
 }
 
-export const getAudioRemoteSize = async (audioUrl: string): Promise<number | null> => {
+export const getAudioRemoteSize = async (audioUrl: string, signal?: AbortSignal): Promise<number | null> => {
   if (!/^https?:\/\//i.test(audioUrl)) return null
+  signal?.throwIfAborted()
 
   let safeUrl: SafeRemoteHttpUrl
   try {
@@ -69,20 +76,22 @@ export const getAudioRemoteSize = async (audioUrl: string): Promise<number | nul
     return null
   }
   try {
-    const resp = await fetchAudioSizeProbe(safeUrl, 'HEAD')
+    const resp = await fetchAudioSizeProbe(safeUrl, 'HEAD', signal)
     const size = parseContentLength(resp.headers)
     if (size) return size
     await resp.body?.cancel()
   } catch (e: any) {
+    if (signal?.aborted || e?.name === 'AbortError') throw e
     console.warn(`[QualitySize] HEAD failed: ${e.message}`)
   }
 
   try {
-    const resp = await fetchAudioSizeProbe(safeUrl, 'GET')
+    const resp = await fetchAudioSizeProbe(safeUrl, 'GET', signal)
     const size = parseContentLength(resp.headers)
     await resp.body?.cancel()
     return size
   } catch (e: any) {
+    if (signal?.aborted || e?.name === 'AbortError') throw e
     console.warn(`[QualitySize] Range probe failed: ${e.message}`)
   }
 

@@ -231,6 +231,7 @@ export const createAuthRouter = (): Router => {
       const { username, password } = payload
       if (
         typeof username !== 'string' ||
+        username.length === 0 ||
         username.length > 128 ||
         typeof password !== 'string' ||
         password.length === 0 ||

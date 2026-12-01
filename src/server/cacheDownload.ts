@@ -284,6 +284,8 @@ export const downloadAndCache = async (
 
     const fail = (err: Error) => {
       if (settled) return
+      activeResponse?.destroy()
+      fileStream?.destroy()
       const message = err.message || 'Download failed'
       setCacheProgress(progressKey, { progress: 0, status: 'error', errorMsg: message })
       settle(() => reject(err))
@@ -330,7 +332,13 @@ export const downloadAndCache = async (
         return targetUrl.origin
       }
       const currentProtocol = currentUrl.protocol === 'https:' ? https : http
-      const proxyAgent = createSafeRemoteProxyAgent(currentUrl)
+      let proxyAgent: ReturnType<typeof createSafeRemoteProxyAgent>
+      try {
+        proxyAgent = createSafeRemoteProxyAgent(currentUrl)
+      } catch (err: any) {
+        fail(err instanceof Error ? err : new Error(String(err)))
+        return
+      }
       const options: https.RequestOptions = {
         ...(proxyAgent ? { agent: proxyAgent } : { lookup: currentUrl.lookup, agent: false }),
         headers: {

@@ -45,21 +45,26 @@ export const useSearchStore = create<SearchState>((set, get) => ({
   },
   setSource: source => {
     searchController?.abort()
+    searchController = null
     searchRequestId += 1
-    set({ source, page: 1, results: [], error: '', loadedAt: 0 })
+    set({ source, page: 1, results: [], loading: false, refreshing: false, error: '', loadedAt: 0 })
     const query = get().query.trim()
     if (query) void get().search(query, 1, { force: true })
   },
   setType: type => {
     searchController?.abort()
+    searchController = null
     searchRequestId += 1
-    set({ type, page: 1, results: [], error: '', loadedAt: 0 })
+    set({ type, page: 1, results: [], loading: false, refreshing: false, error: '', loadedAt: 0 })
     const query = get().query.trim()
     if (query) void get().search(query, 1, { force: true })
   },
   search: async (query = get().query, page = 1, options = {}) => {
     const normalizedQuery = query.trim()
     if (!normalizedQuery) {
+      searchController?.abort()
+      searchController = null
+      searchRequestId += 1
       set({ results: [], error: '请输入搜索内容', loading: false, refreshing: false })
       return
     }

@@ -183,6 +183,24 @@ export const isPrivateProxyTarget = (hostname: string): boolean => {
   )
 }
 
+/** Validate a proxy URL against private/loopback targets, including DNS resolution for hostnames. */
+export const assertSafeProxyAddress = async (proxyUrl: string): Promise<void> => {
+  if (process.env.ALLOW_PRIVATE_PROXY === '1') return
+  const parsed = new URL(proxyUrl)
+  const hostname = parsed.hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '')
+  if (isPrivateProxyTarget(hostname)) {
+    throw new Error('不允许使用本地或内网代理地址')
+  }
+  if (isIP(hostname) !== 0) return
+  const records = await dns.lookup(hostname, { all: true, verbatim: true })
+  if (records.length === 0 || records.some(entry => isPrivateAddress(entry.address))) {
+    throw new Error('不允许使用解析到内网或本地地址的代理域名')
+  }
+}
+
 /** Return the configured global proxy, if enabled. */
 export const getConfiguredOutboundProxy = (): string | null => {
   const config = global.lx?.config as unknown as Record<string, unknown> | undefined

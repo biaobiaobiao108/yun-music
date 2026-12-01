@@ -52,17 +52,6 @@ export function useRequestResource<T>(
     [initialData],
   )
 
-  const previousDepsRef = useRef<readonly unknown[]>(dependencies)
-  const depsVersionRef = useRef(0)
-  if (
-    previousDepsRef.current.length !== dependencies.length ||
-    dependencies.some((dep, index) => !Object.is(dep, previousDepsRef.current[index]))
-  ) {
-    previousDepsRef.current = dependencies
-    depsVersionRef.current += 1
-  }
-  const depsVersion = depsVersionRef.current
-
   useEffect(() => {
     if (!enabled) {
       setState(current =>
@@ -72,7 +61,8 @@ export function useRequestResource<T>(
     }
     void run(false)
     return () => controllerRef.current?.abort()
-  }, [depsVersion, enabled, run])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, run, ...dependencies])
 
   const reload = useCallback(() => run(true), [run])
   const cancel = useCallback(() => controllerRef.current?.abort(), [])

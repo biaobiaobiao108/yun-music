@@ -1,6 +1,12 @@
 export const GENERIC_ERROR_MESSAGE = '请求失败，请稍后重试'
 export const SESSION_EXPIRED_MESSAGE = '登录状态已过期，请重新登录'
 
+let unauthorizedHandler: ((input: RequestInfo | URL) => void) | null = null
+
+export function setHttpUnauthorizedHandler(handler: ((input: RequestInfo | URL) => void) | null): void {
+  unauthorizedHandler = handler
+}
+
 export class ApiRequestError extends Error {
   readonly status: number
 
@@ -55,6 +61,7 @@ export async function requestJson<T>(input: RequestInfo | URL, init: RequestInit
     headers,
   })
   if (!response.ok) {
+    if (response.status === 401) unauthorizedHandler?.(input)
     throw new ApiRequestError(resolveApiError(response.status, await response.text().catch(() => '')), response.status)
   }
   if (response.status === 204) return undefined as T
@@ -69,7 +76,9 @@ export async function requestJson<T>(input: RequestInfo | URL, init: RequestInit
 
 export async function requestBlob(input: RequestInfo | URL, init: RequestInit = {}): Promise<Blob> {
   const response = await fetch(input, { ...init, credentials: init.credentials ?? 'same-origin' })
-  if (!response.ok)
+  if (!response.ok) {
+    if (response.status === 401) unauthorizedHandler?.(input)
     throw new ApiRequestError(resolveApiError(response.status, await response.text().catch(() => '')), response.status)
+  }
   return response.blob()
 }

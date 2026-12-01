@@ -59,21 +59,15 @@ const getCoverCachePaths = (filename: string, username: string, stats?: Stats) =
   }
 }
 
-const getLegacyCoverCachePaths = (filename: string, username: string, stats?: Stats) => {
-  const hash = getCoverCacheHash(filename, stats)
-  const coverCacheDir = getCoverCacheUserDirs(username, false)[1] || getCoverCacheDir(username, false)
-  return {
-    binPath: path.join(coverCacheDir, `${hash}.bin`),
-    mimePath: path.join(coverCacheDir, `${hash}.mime`),
-  }
-}
-
 export const readCoverCache = (filename: string, username: string, stats?: Stats) => {
-  const candidates = [
-    getCoverCachePaths(filename, username, stats),
-    getLegacyCoverCachePaths(filename, username, stats),
-  ]
-  for (const candidate of candidates) {
+  const hash = getCoverCacheHash(filename, stats)
+  const primaryDir = getCoverCacheDir(username, false)
+  const candidateDirs = [primaryDir, ...getCoverCacheUserDirs(username, false).filter(dir => dir !== primaryDir)]
+  for (const dir of candidateDirs) {
+    const candidate = {
+      binPath: path.join(dir, `${hash}.bin`),
+      mimePath: path.join(dir, `${hash}.mime`),
+    }
     try {
       if (!fs.existsSync(candidate.binPath) || !fs.existsSync(candidate.mimePath)) continue
       const data = fs.readFileSync(candidate.binPath)

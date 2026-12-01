@@ -71,6 +71,7 @@ function syncMediaSessionMetadata(song: Song | null): void {
       current.artwork[0]?.src === artworkUrl
     )
       return
+    if (typeof MediaMetadata === 'undefined') return
     navigator.mediaSession.metadata = new MediaMetadata({
       title,
       artist,
@@ -82,11 +83,17 @@ function syncMediaSessionMetadata(song: Song | null): void {
       ],
     })
   } catch {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title,
-      artist,
-      album,
-    })
+    try {
+      if (typeof MediaMetadata !== 'undefined') {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title,
+          artist,
+          album,
+        })
+      }
+    } catch {
+      // Ignore MediaMetadata failures in constrained or unsupported environments.
+    }
   }
 }
 
@@ -1169,8 +1176,9 @@ export function AudioRuntime() {
         syncAudioVolume()
         if (!session.isResolvedFor(selectedSongKey, quality)) {
           audio.pause()
-        }
-        if (!selectedSongKey || !state.isPlaying) {
+          audio.removeAttribute('src')
+          audio.load()
+        } else if (!selectedSongKey || !state.isPlaying) {
           audio.removeAttribute('src')
           audio.load()
         }

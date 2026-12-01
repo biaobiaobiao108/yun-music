@@ -23,10 +23,16 @@ const isSensitiveStaticPath = (staticRoot: string, filePath: string): boolean =>
 
 /** 基于 Bun.file 原生零拷贝分发静态文件 */
 export const serveStaticFile = async (ctx: HttpContext, filePath: string): Promise<Response | null> => {
+  let decodedFilePath: string
+  try {
+    decodedFilePath = decodeURIComponent(filePath)
+  } catch {
+    return null
+  }
   const staticRoot = global.lx?.staticPath ?? path.join(process.cwd(), 'public')
   let safeFilePath: string
   try {
-    safeFilePath = await resolveInsideAsync(staticRoot, filePath)
+    safeFilePath = await resolveInsideAsync(staticRoot, decodedFilePath)
   } catch {
     return ctx.fail(403, '没有权限执行该操作')
   }
@@ -233,8 +239,15 @@ export const createStaticRouter = (): Router => {
     }
 
     // A custom admin path must not leave the admin entry available through
-    // the generic root-file fallback.
-    if (effectiveAdminPath !== '/' && ctx.pathname === '/index.html') {
+    // the generic root-file fallback (including case variants on APFS/NTFS
+    // or URL-encoded forms such as /%69ndex.html).
+    let normalizedPathname: string
+    try {
+      normalizedPathname = decodeURIComponent(ctx.pathname)
+    } catch {
+      return ctx.fail(404, '资源不存在')
+    }
+    if (effectiveAdminPath !== '/' && normalizedPathname.toLowerCase() === '/index.html') {
       return ctx.fail(404, '资源不存在')
     }
 

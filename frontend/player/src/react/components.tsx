@@ -471,6 +471,16 @@ function resolveVirtualRowHeight(element: HTMLElement): number {
   return numeric
 }
 
+function buildSongRowKeys(songs: Song[]): string[] {
+  const seen = new Map<string, number>()
+  return songs.map(song => {
+    const base = songKey(song)
+    const count = seen.get(base) ?? 0
+    seen.set(base, count + 1)
+    return count === 0 ? base : `${base}#${count}`
+  })
+}
+
 function VirtualSongRows({
   songs,
   compact,
@@ -562,6 +572,7 @@ function VirtualSongRows({
   const end = Math.min(songs.length, start + Math.max(1, count))
   const visibleSongs = songs.slice(start, end)
 
+  const rowKeys = buildSongRowKeys(songs)
   return (
     <ul
       ref={listRef}
@@ -573,7 +584,7 @@ function VirtualSongRows({
         const index = start + offset
         return (
           <SongRow
-            key={`${songKey(song)}-${index}`}
+            key={rowKeys[index]}
             song={song}
             index={index}
             list={songs}
@@ -615,6 +626,7 @@ export function SongList({
         <p>{empty}</p>
       </div>
     )
+  const rowKeys = songs.length > VIRTUAL_LIST_THRESHOLD ? [] : buildSongRowKeys(songs)
   return (
     <div className={`react-song-table ${showFileMetadata ? '' : 'react-song-table--without-file-metadata'}`}>
       {songs.length > VIRTUAL_LIST_THRESHOLD ? (
@@ -630,7 +642,7 @@ export function SongList({
         <ul className="react-song-list" aria-label="歌曲列表">
           {songs.map((song, index) => (
             <SongRow
-              key={`${songKey(song)}-${index}`}
+              key={rowKeys[index]}
               song={song}
               index={index}
               list={songs}

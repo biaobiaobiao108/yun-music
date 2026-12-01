@@ -706,6 +706,11 @@ describe('Deleted account credentials', () => {
       },
     )
     saveMediaLibraryItems(getDb(), username, 'artist', [{ id: 'rename-artist' }] as LX.Music.MusicInfo[])
+    getDb().run(
+      `INSERT INTO cache_index (location, user_name, folder, song_id, quality, data, updated_at)
+       VALUES ('root', ?, 'cache', 'rename-cache-song', '320k', ?, 1000)`,
+      [username, JSON.stringify({ songId: 'rename-cache-song', quality: '320k', filename: 'rename-cache.mp3' })],
+    )
     try {
       const response = await createUserRouter().handle(
         new Request('http://localhost/api/users', {
@@ -721,6 +726,10 @@ describe('Deleted account credentials', () => {
         userList: [{ id: 'rename-list', list: [{ id: 'rename-track' }] }],
       })
       expect(getDb().query('SELECT track_id FROM music_library_items WHERE user_name = ?').get(renamed)).toBeTruthy()
+      expect(getDb().query('SELECT song_id FROM cache_index WHERE user_name = ?').get(renamed)).toEqual({
+        song_id: 'rename-cache-song',
+      })
+      expect(getDb().query('SELECT song_id FROM cache_index WHERE user_name = ?').get(username)).toBeNull()
     } finally {
       releaseUserSpace(renamed, true)
     }

@@ -186,6 +186,10 @@ export async function requestJson<T>(input: RequestInfo | URL, init: PlayerReque
   })()
 
   if (requestCacheKey) {
+    const previousPending = inFlight.get(requestCacheKey)
+    if (previousPending && !previousPending.controller.signal.aborted) {
+      previousPending.controller.abort()
+    }
     const pending: PendingRequest = {
       promise: request,
       controller: requestController as AbortController,

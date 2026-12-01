@@ -45,7 +45,7 @@ export const useLyricStore = create<LyricState>(set => ({
       set({ lines: cached, loading: false, error: '', activeIndex: -1 })
       return
     }
-    if (currentLoadedSongKey === key && useLyricStore.getState().lines.length > 0) {
+    if (currentLoadedSongKey === key && !useLyricStore.getState().error) {
       return
     }
     if (inFlightSongKey === key && inFlightPromise) {
@@ -61,12 +61,10 @@ export const useLyricStore = create<LyricState>(set => ({
         const payload = await playerApi.lyric(song, controller.signal)
         if (!controller.signal.aborted) {
           const lines = parseLyric(payload)
-          if (lines.length > 0) {
-            lyricCache.set(key, lines)
-            while (lyricCache.size > MAX_CACHED_LYRICS) {
-              const oldest = lyricCache.keys().next().value
-              if (oldest !== undefined) lyricCache.delete(oldest)
-            }
+          lyricCache.set(key, lines)
+          while (lyricCache.size > MAX_CACHED_LYRICS) {
+            const oldest = lyricCache.keys().next().value
+            if (oldest !== undefined) lyricCache.delete(oldest)
           }
           currentLoadedSongKey = key
           set({ lines, activeIndex: -1, error: '' })

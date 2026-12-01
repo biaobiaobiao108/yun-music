@@ -290,10 +290,21 @@ export const migrateUserData = (oldName: string, newName: string): string => {
     throw new Error('目标用户数据目录已存在，无法安全迁移')
   }
 
+  const db = getDb()
+  const existingTargetBeforeMove = db
+    .query<{ name: string }, [string]>('SELECT name FROM users WHERE name = ?')
+    .get(newName)
+  if (existingTargetBeforeMove) {
+    throw new Error('目标用户已存在，无法重命名')
+  }
+
   let moved = false
   let movedCache = false
   let movedSource = false
   try {
+    // 先清理已删除账号可能遗留的无主 cache_index，再由 moveUserCacheData 迁移 oldName 的索引到 newName
+    db.run('DELETE FROM cache_index WHERE user_name = ?', [newName])
+
     if (shouldMoveDirectory) {
       fs.renameSync(oldDirPath, newDirPath)
       moved = true
@@ -301,7 +312,6 @@ export const migrateUserData = (oldName: string, newName: string): string => {
     movedCache = moveUserCacheData(oldName, newName).movedDirectories > 0
     movedSource = moveUserSourceData(oldName, newName)
 
-    const db = getDb()
     const now = Date.now()
     db.transaction(() => {
       const existingTarget = db.query<{ name: string }, [string]>('SELECT name FROM users WHERE name = ?').get(newName)
@@ -311,7 +321,6 @@ export const migrateUserData = (oldName: string, newName: string): string => {
       // 清理已删除账号可能遗留的无主记录，避免触发主键/唯一约束冲突
       db.run('DELETE FROM user_settings WHERE user_name = ?', [newName])
       db.run('DELETE FROM play_history_events WHERE user_name = ?', [newName])
-      db.run('DELETE FROM cache_index WHERE user_name = ?', [newName])
       // user_sessions references users without ON UPDATE CASCADE. Sessions
       // for a renamed account are intentionally revoked and must be removed
       // before changing the primary key.

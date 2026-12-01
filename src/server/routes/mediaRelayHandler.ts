@@ -151,14 +151,17 @@ export const handleDownloadProxy = (ctx: HttpContext): Response | Promise<Respon
                 // Only the redirect headers are needed. Draining an unbounded
                 // body would keep an unmetered socket alive after this hop.
                 proxyRes.destroy()
-                try {
-                  const nextUrl = new URL(location, parsedUrl).href
-                  cacheRelayRedirect(urlStr, nextUrl)
-                  void doFetch(nextUrl, attempt + 1)
-                } catch {
-                  removeRelayRedirect(urlStr)
-                  settleResponse(ctx.fail(502, '远程地址跳转目标不合法'))
-                }
+                void (async () => {
+                  try {
+                    const nextUrl = new URL(location, parsedUrl).href
+                    await assertSafeRemoteHttpUrl(nextUrl)
+                    cacheRelayRedirect(urlStr, nextUrl)
+                    void doFetch(nextUrl, attempt + 1)
+                  } catch {
+                    removeRelayRedirect(urlStr)
+                    settleResponse(ctx.fail(502, '远程地址跳转目标不合法'))
+                  }
+                })()
                 return
               }
             }

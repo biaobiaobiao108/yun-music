@@ -23,6 +23,7 @@ import { getProcessMemorySnapshot } from '../memoryMaintenance'
 import { getResourceBudgetStats } from '../resourceBudget'
 import { getSourceMatchCacheStats } from '../services/musicResolver'
 import { getSingerCacheStats } from '../utils/singer'
+import { assertSafeProxyAddress } from '../networkSecurity'
 import { getGeneralCacheStats } from '@/utils/cache'
 import { initUserApis } from '../userApi'
 import { reconcileRestoredQueue } from '../serverDownloadQueue'
@@ -252,6 +253,7 @@ export const createSystemRouter = (): Router => {
       if (!address) throw new Error('Missing address')
       const normalizedAddress = normalizeProxyAddress(address)
       if (!normalizedAddress) throw new Error('代理地址不能为空')
+      await assertSafeProxyAddress(normalizedAddress)
 
       const startTime = Date.now()
       const resp = await fetch('https://www.baidu.com', {

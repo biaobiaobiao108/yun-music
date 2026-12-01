@@ -164,7 +164,7 @@ export const createMusicPlaybackRouter = (): Router => {
       }
 
       const result = await resolveServerSong(songInfo, quality, verifiedUsername, false, ctx.request.signal)
-      const bytes = await getAudioRemoteSize(result.url)
+      const bytes = await getAudioRemoteSize(result.url, ctx.request.signal)
       if (!bytes) throw new Error('无法读取真实文件大小')
 
       return ctx.json({
