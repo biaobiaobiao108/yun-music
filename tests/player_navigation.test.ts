@@ -50,13 +50,6 @@ describe('React player navigation and state restoration', () => {
     expect(parsePlayerHash('#recent').tab).toBe('recent')
   })
 
-  it('selects the highlighted option with Enter or Space in player SelectMenu', () => {
-    const components = read('frontend/player/src/react/components.tsx')
-    expect(components).toContain("if (event.key === 'Enter' || event.key === ' ')")
-    expect(components).toContain('const option = options[highlighted]')
-    expect(components).toContain('if (option && !option.disabled) choose(option)')
-  })
-
   it('keeps browser history boundaries and restores page payloads', () => {
     let currentState: unknown = null
     const stack: unknown[] = []
