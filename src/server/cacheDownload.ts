@@ -25,7 +25,8 @@ import { getCacheDir, normalizeCacheUsername } from './cachePaths'
 import { beginCachePostProcess, withCachePostProcess } from './cachePostProcess'
 import { bindCacheProgress, cacheProgress, setCacheProgress } from './cacheProgress'
 import { promoteCachedSongToMusic, removeDuplicateCacheForSong } from './cacheTransfer'
-import { assertSafeRemoteHttpUrl, createSafeRemoteProxyAgent, type SafeRemoteHttpUrl } from './networkSecurity'
+import { assertSafeRemoteHttpUrl, type SafeRemoteHttpUrl } from './networkSecurity'
+import { getPinnedDownloadAgent } from './services/pinnedDownloadAgent'
 import { getMusicTagNative } from './musicTagNative'
 import { invalidateGlobalCacheStats } from './cacheStats'
 
@@ -332,15 +333,9 @@ export const downloadAndCache = async (
         return targetUrl.origin
       }
       const currentProtocol = currentUrl.protocol === 'https:' ? https : http
-      let proxyAgent: ReturnType<typeof createSafeRemoteProxyAgent>
-      try {
-        proxyAgent = createSafeRemoteProxyAgent(currentUrl)
-      } catch (err: any) {
-        fail(err instanceof Error ? err : new Error(String(err)))
-        return
-      }
       const options: https.RequestOptions = {
-        ...(proxyAgent ? { agent: proxyAgent } : { lookup: currentUrl.lookup, agent: false }),
+        lookup: currentUrl.lookup,
+        agent: getPinnedDownloadAgent(currentUrl),
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -349,7 +344,6 @@ export const downloadAndCache = async (
       }
       req = currentProtocol.get(currentUrl, options, async res => {
         activeResponse = res
-        if (proxyAgent) res.once('close', () => proxyAgent.destroy())
         if (res.statusCode && [301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
           res.resume()
           try {
@@ -693,7 +687,6 @@ export const downloadAndCache = async (
         })
       })
       req.on('error', err => {
-        if (proxyAgent) proxyAgent.destroy()
         fs.unlink(tempPath, () => {})
         fail(err)
       })

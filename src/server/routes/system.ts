@@ -23,7 +23,6 @@ import { getProcessMemorySnapshot } from '../memoryMaintenance'
 import { getResourceBudgetStats } from '../resourceBudget'
 import { getSourceMatchCacheStats } from '../services/musicResolver'
 import { getSingerCacheStats } from '../utils/singer'
-import { assertSafeProxyAddress } from '../networkSecurity'
 import { getGeneralCacheStats } from '@/utils/cache'
 import { initUserApis } from '../userApi'
 import { reconcileRestoredQueue } from '../serverDownloadQueue'
@@ -35,8 +34,6 @@ import {
 import { readLogTail } from '../utils/logTail'
 import {
   applyValidatedConfig,
-  normalizeProxyAddress,
-  redactUrlCredentials,
   reloadServerData,
   SystemConfigValidationError,
   updateServerConfig,
@@ -218,8 +215,6 @@ export const createSystemRouter = (): Router => {
       'player.enableAuth': c['player.enableAuth'] || false,
       'player.passwordConfigured': Boolean(c['player.passwordHash'] || c['player.password']),
       'player.passwordManaged': Boolean(global.lx.managedCredentials?.playerPassword),
-      'proxy.all.enabled': c['proxy.all.enabled'] || false,
-      'proxy.all.address': redactUrlCredentials(c['proxy.all.address']),
       'admin.path': c['admin.path'] ?? '',
       'player.path': c['player.path'] ?? '/music',
       'singer.sourcePriority': (c['singer.sourcePriority'] || ['tx', 'wy']).join(','),
@@ -242,33 +237,6 @@ export const createSystemRouter = (): Router => {
         return ctx.json({ success: false, error: error.message }, 422)
       }
       return ctx.fail(500, toUserMessage(error, '操作失败，请稍后重试'))
-    }
-  })
-
-  // 3.1 测试代理
-  router.post('/api/config/test-proxy', async ctx => {
-    if (!verifyAdminAuth(ctx.request)) return ctx.fail(401, '登录状态已失效，请重新登录')
-    try {
-      const { address } = await ctx.bodyJson<{ address?: string }>()
-      if (!address) throw new Error('Missing address')
-      const normalizedAddress = normalizeProxyAddress(address)
-      if (!normalizedAddress) throw new Error('代理地址不能为空')
-      await assertSafeProxyAddress(normalizedAddress)
-
-      const startTime = Date.now()
-      const resp = await fetch('https://www.baidu.com', {
-        proxy: normalizedAddress,
-        signal: AbortSignal.timeout(10000),
-        headers: {
-          'user-agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36',
-        },
-      })
-      await resp.body?.cancel()
-      const duration = Date.now() - startTime
-      return ctx.json({ success: true, message: `连接成功 (状态码: ${resp.status}, 耗时: ${duration}ms)` })
-    } catch (err: any) {
-      return ctx.fail(500, toUserMessage(err, '操作失败，请稍后重试'))
     }
   })
 

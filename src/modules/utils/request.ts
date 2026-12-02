@@ -1,11 +1,8 @@
-import httpModule from 'node:http'
-import httpsModule from 'node:https'
 import { debugRequest } from './env'
 import { requestMsg } from './message'
 import { bHh } from './musicSdk/options'
 import { acquireBufferedRequestBudget, type BufferedRequestLease } from '@/server/resourceBudget'
 
-const httpsRxp = /^https:/
 const defaultHeaders: Record<string, string> = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -65,29 +62,6 @@ const toFormBody = (value: Record<string, unknown>): URLSearchParams => {
     }
   }
   return params
-}
-
-const parseProxy = (proxyAddress: string | undefined): URL | undefined => {
-  if (!proxyAddress) return undefined
-  try {
-    return new URL(proxyAddress)
-  } catch {
-    return undefined
-  }
-}
-
-const getConfiguredProxy = (url: string): string | undefined => {
-  const config = global.lx?.config || {}
-  if (config['proxy.all.enabled'] && config['proxy.all.address']) {
-    return String(config['proxy.all.address'])
-  }
-
-  // Bun's fetch handles HTTP(S)_PROXY and NO_PROXY itself. We only inspect an
-  // environment proxy here when it is SOCKS, because that needs the retained
-  // compatibility agent below.
-  const envKey = httpsRxp.test(url) ? 'HTTPS_PROXY' : 'HTTP_PROXY'
-  const envProxy = process.env[envKey]
-  return parseProxy(envProxy)?.protocol.startsWith('socks') ? envProxy : undefined
 }
 
 const collectHeaders = (headers: Headers): Record<string, string> => {
@@ -164,160 +138,8 @@ const readResponseBody = async (response: Response, maxBytes: number): Promise<B
   return Buffer.concat(chunks)
 }
 
-const socksAgentCache = new Map<string, any>()
-const MAX_SOCKS_AGENT_CACHE = 8
-
-const getCachedSocksAgent = async (proxyAddress: string) => {
-  const cached = socksAgentCache.get(proxyAddress)
-  if (cached) return cached
-  const { SocksProxyAgent } = await import('socks-proxy-agent')
-  const agent = new SocksProxyAgent(proxyAddress)
-  if (socksAgentCache.size >= MAX_SOCKS_AGENT_CACHE) {
-    const oldestKey = socksAgentCache.keys().next().value
-    if (oldestKey !== undefined) {
-      const oldest = socksAgentCache.get(oldestKey)
-      socksAgentCache.delete(oldestKey)
-      oldest?.destroy?.()
-    }
-  }
-  socksAgentCache.set(proxyAddress, agent)
-  return agent
-}
-
-const requestThroughSocks = async (
-  url: string,
-  options: RequestInit,
-  proxyAddress: string,
-  controller: AbortController,
-  maxBytes: number,
-): Promise<FetchResponse> => {
-  const target = new URL(url)
-  const agent = await getCachedSocksAgent(proxyAddress)
-  const requestModule = target.protocol === 'https:' ? httpsModule : httpModule
-  const headers: Record<string, string> = {}
-  new Headers(options.headers).forEach((value, key) => {
-    headers[key] = value
-  })
-
-  return await new Promise<FetchResponse>((resolve, reject) => {
-    let settled = false
-    const finish = (callback: () => void) => {
-      if (settled) return
-      settled = true
-      controller.signal.removeEventListener('abort', abort)
-      callback()
-    }
-    const fail = (error: unknown) => finish(() => reject(error))
-    const request = requestModule.request(
-      {
-        protocol: target.protocol,
-        hostname: target.hostname.replace(/^\[|\]$/g, ''),
-        port: target.port || undefined,
-        path: `${target.pathname}${target.search}`,
-        method: options.method,
-        headers,
-        agent,
-      },
-      response => {
-        if (String(options.method).toUpperCase() === 'HEAD' || [204, 205, 304].includes(response.statusCode || 0)) {
-          response.on('error', fail)
-          response.resume()
-          finish(() =>
-            resolve(
-              createResponse(
-                response.statusCode || 0,
-                response.statusMessage || '',
-                Object.fromEntries(
-                  Object.entries(response.headers).map(([key, value]) => [
-                    key,
-                    Array.isArray(value) ? value.join(', ') : String(value ?? ''),
-                  ]),
-                ),
-                Buffer.alloc(0),
-              ),
-            ),
-          )
-          return
-        }
-        const declaredLength = Number(response.headers['content-length'] || 0)
-        if (declaredLength > maxBytes) {
-          response.resume()
-          request.destroy()
-          fail(new Error('Remote response is too large'))
-          return
-        }
-        const chunks: Buffer[] = []
-        let received = 0
-        response.on('data', chunk => {
-          const buffer = Buffer.from(chunk)
-          received += buffer.byteLength
-          if (received > maxBytes) {
-            response.destroy()
-            request.destroy()
-            fail(new Error('Remote response is too large'))
-            return
-          }
-          chunks.push(buffer)
-        })
-        response.on('end', () =>
-          finish(() =>
-            resolve(
-              createResponse(
-                response.statusCode || 0,
-                response.statusMessage || '',
-                Object.fromEntries(
-                  Object.entries(response.headers).map(([key, value]) => [
-                    key,
-                    Array.isArray(value) ? value.join(', ') : String(value ?? ''),
-                  ]),
-                ),
-                Buffer.concat(chunks),
-              ),
-            ),
-          ),
-        )
-        response.on('aborted', () => fail(new Error('Remote response aborted')))
-        response.on('error', fail)
-      },
-    )
-
-    const abort = () => {
-      request.destroy(new Error(requestMsg.cancelRequest))
-      fail(new Error(requestMsg.cancelRequest))
-    }
-    if (controller.signal.aborted) abort()
-    else controller.signal.addEventListener('abort', abort, { once: true })
-    request.on('error', fail)
-
-    if (options.body != null) {
-      const body =
-        options.body instanceof URLSearchParams
-          ? options.body.toString()
-          : options.body instanceof Uint8Array
-            ? Buffer.from(options.body)
-            : options.body
-      request.write(body)
-    }
-    request.end()
-  })
-}
-
-const fetchResponse = async (
-  url: string,
-  options: RequestInit,
-  controller: AbortController,
-  maxBytes: number,
-): Promise<FetchResponse> => {
-  const proxy = parseProxy(getConfiguredProxy(url))
-  if (proxy && proxy.protocol.startsWith('socks')) {
-    return requestThroughSocks(url, options, proxy.href, controller, maxBytes)
-  }
-
-  const fetchOptions: RequestInit & { proxy?: string } = { ...options }
-  if (proxy && (proxy.protocol === 'http:' || proxy.protocol === 'https:')) {
-    fetchOptions.proxy = proxy.href
-  }
-  const response = await fetch(url, fetchOptions)
+const fetchResponse = async (url: string, options: RequestInit, maxBytes: number): Promise<FetchResponse> => {
+  const response = await fetch(url, options)
   const noBody = String(options.method).toUpperCase() === 'HEAD' || [204, 205, 304].includes(response.status)
   return createResponse(
     response.status,
@@ -395,7 +217,6 @@ const fetchData = async (
         signal: controller.signal,
         redirect: 'follow',
       },
-      controller,
       Math.min(responseLimit, budgetLease.maxBytes),
     )
     callbackStarted = true

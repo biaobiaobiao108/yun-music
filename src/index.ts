@@ -119,7 +119,8 @@ const saveConfigToFile = async () => {
     delete configForFile['frontend.passwordHash']
   if (Object.prototype.hasOwnProperty.call(process.env, 'WEBPLAYER_PASSWORD'))
     delete configForFile['player.passwordHash']
-  if (Object.prototype.hasOwnProperty.call(process.env, 'PROXY_ALL_ADDRESS')) delete configForFile['proxy.all.address']
+  delete configForFile['proxy.all.address']
+  delete configForFile['proxy.all.enabled']
   const content = `module.exports = ${JSON.stringify(configForFile, null, 2)}\n`
   try {
     const file = Bun.file(configPath)
@@ -307,12 +308,6 @@ const applyEnvironmentConfig = () => {
   }
   if (envParams.CACHE_SIZE_LIMIT) {
     global.lx.config['user.cacheSizeLimit'] = parseCacheSizeLimitMb(envParams.CACHE_SIZE_LIMIT, 2000)
-  }
-  if (envParams.PROXY_ALL_ENABLED) {
-    global.lx.config['proxy.all.enabled'] = envParams.PROXY_ALL_ENABLED === 'true'
-  }
-  if (envParams.PROXY_ALL_ADDRESS) {
-    global.lx.config['proxy.all.address'] = envParams.PROXY_ALL_ADDRESS
   }
   if (envParams.ADMIN_PATH !== undefined) {
     global.lx.config['admin.path'] = envParams.ADMIN_PATH

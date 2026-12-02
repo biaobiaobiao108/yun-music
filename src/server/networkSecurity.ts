@@ -1,9 +1,6 @@
 import dns from 'node:dns/promises'
 import http from 'node:http'
 import https from 'node:https'
-import { HttpsProxyAgent } from 'https-proxy-agent'
-import { HttpProxyAgent } from 'http-proxy-agent'
-import { SocksProxyAgent } from 'socks-proxy-agent'
 import { Transform, Writable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib'
@@ -157,61 +154,6 @@ export const isPrivateAddress = (value: string): boolean => {
   return isPrivateIpv6(value)
 }
 
-/**
- * Outbound proxy addresses may be hostnames. They cannot be resolved during
- * synchronous config validation, so reject obvious local names here and let
- * the proxy resolve dotted public hostnames. IP literals keep the full private
- * range check. ALLOW_PRIVATE_PROXY=1 is handled by the caller.
- */
-export const isPrivateProxyTarget = (hostname: string): boolean => {
-  const normalized = hostname
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .replace(/\.$/, '')
-  if (isIP(normalized) !== 0) return isPrivateAddress(normalized)
-  return (
-    normalized === 'localhost' ||
-    normalized === 'local' ||
-    normalized.endsWith('.localhost') ||
-    normalized.endsWith('.local') ||
-    normalized.endsWith('.lan') ||
-    normalized.endsWith('.internal') ||
-    normalized.endsWith('.intranet') ||
-    normalized.endsWith('.home') ||
-    normalized.endsWith('.corp') ||
-    !normalized.includes('.')
-  )
-}
-
-/** Validate a proxy URL against private/loopback targets, including DNS resolution for hostnames. */
-export const assertSafeProxyAddress = async (proxyUrl: string): Promise<void> => {
-  if (process.env.ALLOW_PRIVATE_PROXY === '1') return
-  const parsed = new URL(proxyUrl)
-  const hostname = parsed.hostname
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .replace(/\.$/, '')
-  if (isPrivateProxyTarget(hostname)) {
-    throw new Error('不允许使用本地或内网代理地址')
-  }
-  if (isIP(hostname) !== 0) return
-  const records = await dns.lookup(hostname, { all: true, verbatim: true })
-  if (records.length === 0 || records.some(entry => isPrivateAddress(entry.address))) {
-    throw new Error('不允许使用解析到内网或本地地址的代理域名')
-  }
-}
-
-/** Return the configured global proxy, if enabled. */
-export const getConfiguredOutboundProxy = (): string | null => {
-  const config = global.lx?.config as unknown as Record<string, unknown> | undefined
-  if (!config?.['proxy.all.enabled']) return null
-  const address = String(config['proxy.all.address'] || '').trim()
-  return address || null
-}
-
-/** True when a global outbound proxy is configured, i.e. fake-ip DNS is in play. */
-const isOutboundProxyConfigured = (): boolean => Boolean(getConfiguredOutboundProxy())
-
 const isBlockedHostname = (hostname: string): boolean => {
   const normalized = hostname
     .toLowerCase()
@@ -222,49 +164,18 @@ const isBlockedHostname = (hostname: string): boolean => {
 
 export type SafeRemoteHttpUrl = URL & {
   lookup: LookupFunction
-  /** Proxy may resolve the target only for literal IPs or synthetic fake-IP DNS. */
-  proxyTargetResolutionSafe?: boolean
+  validatedAddresses: string
 }
 
 export interface SafeRemoteFetchOptions extends Omit<RequestInit, 'redirect'> {
   /** Caller may hold this through parsing/callback dispatch to avoid nested reservations. */
   budgetLease?: BufferedRequestLease
-  /** Proxy override; otherwise the configured global proxy is used. */
-  proxy?: string
   /** 限制响应体大小，避免远端响应造成内存放大。 */
   maxBytes?: number
   /** 只需要状态与响应头时关闭连接并丢弃响应体。 */
   discardResponseBody?: boolean
   /** 仅在调用方没有提供 signal 时生效。 */
   timeoutMs?: number
-}
-
-/**
- * Create an agent for streaming Node HTTP requests. Proxy resolution is only
- * safe for IP literals and fake-IP DNS answers, matching fetchSafeRemote.
- */
-export const createSafeRemoteProxyAgent = (
-  safeUrl: SafeRemoteHttpUrl,
-  proxyOverride?: string | null,
-): http.Agent | null => {
-  const proxyAddress = proxyOverride === undefined ? getConfiguredOutboundProxy() : proxyOverride?.trim() || null
-  if (!proxyAddress) return null
-  if (safeUrl.proxyTargetResolutionSafe !== true) {
-    throw new Error('全局代理无法安全地重新解析该域名；请使用 fake-IP DNS 或关闭全局代理')
-  }
-
-  const proxyUrl = new URL(proxyAddress)
-  if (proxyUrl.protocol.startsWith('socks')) {
-    if (proxyUrl.protocol === 'socks4:' && isIP(safeUrl.hostname) === 0) {
-      throw new Error('SOCKS4 代理无法安全地解析 fake-IP 域名；请使用 SOCKS5 或关闭全局代理')
-    }
-    // SOCKS5's default URL scheme performs a local DNS lookup. Use its remote
-    // DNS mode so the proxy resolves the validated original hostname.
-    if (proxyUrl.protocol === 'socks5:' && isIP(safeUrl.hostname) === 0) proxyUrl.protocol = 'socks:'
-    return new SocksProxyAgent(proxyUrl)
-  }
-
-  return safeUrl.protocol === 'https:' ? new HttpsProxyAgent(proxyUrl) : new HttpProxyAgent(proxyUrl)
 }
 
 const DEFAULT_REMOTE_RESPONSE_BYTES = 10 * 1024 * 1024
@@ -396,17 +307,11 @@ const responseDecoders = (encoding: string | undefined): Transform[] => {
   })
 }
 
-/** Use a pinned local DNS result directly, or let a configured proxy resolve an approved target. */
+/** Use a pinned local DNS result directly. */
 const fetchSafeRemoteTransport = async (
   safeUrl: SafeRemoteHttpUrl,
   options: SafeRemoteFetchOptions = {},
 ): Promise<Response> => {
-  if (options.proxy) {
-    const proxyAgent = createSafeRemoteProxyAgent(safeUrl, options.proxy)
-    if (!proxyAgent) throw new Error('Outbound proxy is not configured')
-    return fetchPinnedRemote(safeUrl, options, safeUrl.lookup, () => {}, proxyAgent)
-  }
-
   const hostname = safeUrl.hostname.replace(/^\[|\]$/g, '')
   const method = String(options.method || 'GET').toUpperCase()
   let lookups = [safeUrl.lookup]
@@ -454,7 +359,6 @@ const fetchPinnedRemote = async (
   options: SafeRemoteFetchOptions,
   lookup: LookupFunction,
   onHeaders: () => void,
-  proxyAgent?: http.Agent,
 ): Promise<Response> => {
   const { method = 'GET', headers: inputHeaders, body: inputBody, signal, discardResponseBody } = options
   const maxBytes = normalizeRemoteResponseLimit(options.maxBytes)
@@ -511,7 +415,8 @@ const fetchPinnedRemote = async (
         path: `${safeUrl.pathname}${safeUrl.search}`,
         method: normalizedMethod,
         headers: Object.fromEntries(requestHeaders.entries()),
-        ...(proxyAgent ? { agent: proxyAgent } : { lookup, agent: false }),
+        lookup,
+        agent: false,
       },
       incomingResponse => {
         response = incomingResponse
@@ -589,7 +494,6 @@ const fetchPinnedRemote = async (
     )
 
     request.on('error', error => {
-      proxyAgent?.destroy()
       fail(error)
     })
     request.setTimeout(Math.max(1, timeoutMs), () => {
@@ -612,7 +516,6 @@ export const fetchSafeRemote = async (
     ? AbortSignal.any([options.signal, AbortSignal.timeout(normalizeRemoteTimeout(options.timeoutMs))])
     : AbortSignal.timeout(normalizeRemoteTimeout(options.timeoutMs))
   const { budgetLease: supplied, ...transportOptions } = options
-  const proxy = options.proxy ?? getConfiguredOutboundProxy() ?? undefined
   const noBody = options.discardResponseBody || String(options.method || 'GET').toUpperCase() === 'HEAD'
   const lease =
     supplied ||
@@ -621,7 +524,6 @@ export const fetchSafeRemote = async (
     signal.throwIfAborted()
     return await fetchSafeRemoteTransport(safeUrl, {
       ...transportOptions,
-      ...(proxy ? { proxy } : {}),
       signal,
       maxBytes: Math.min(normalizeRemoteResponseLimit(options.maxBytes), lease.maxBytes),
     })
@@ -647,32 +549,19 @@ export const assertSafeRemoteHttpUrl = async (rawUrl: string): Promise<SafeRemot
   if (isBlockedHostname(url.hostname)) throw new Error('Private network URL is not allowed')
 
   const hostname = url.hostname.replace(/^\[|\]$/g, '')
-  const hostnameIsIpLiteral = isIP(hostname) !== 0
   const addresses = await lookupRemoteAddresses(hostname)
   const hasPrivateAddress = addresses.some(
     address => isPrivateAddress(address.address) || isSyntheticDnsAddress(address.address),
   )
-  // Fake-ip answers (198.18/15 & friends) only make sense when the connection
-  // is handed to a configured proxy, which then resolves the real host. In
-  // direct mode nothing routes those prefixes, so accepting them was pure
-  // filter bypass.
-  const onlySyntheticAddresses =
-    isOutboundProxyConfigured() &&
-    !hostnameIsIpLiteral &&
-    addresses.length > 0 &&
-    addresses.every(address => isSyntheticDnsAddress(address.address))
-  if (addresses.length === 0 || (hasPrivateAddress && !onlySyntheticAddresses)) {
+  if (addresses.length === 0 || hasPrivateAddress) {
     throw new Error('Private network URL is not allowed')
   }
-  const validatedAddresses = onlySyntheticAddresses
-    ? [...addresses].sort((left, right) => Number(right.family === 4) - Number(left.family === 4))
-    : addresses
+  const validatedAddresses = addresses
   return Object.assign(url, {
     lookup: pinnedLookup(hostname, validatedAddresses),
-    // With a real hostname, Bun's proxy transport would resolve it independently
-    // and could reach a private address even though local DNS returned a public
-    // one. Keep fake-IP compatibility: the configured proxy must resolve the
-    // original hostname because the synthetic address is not the target.
-    proxyTargetResolutionSafe: hostnameIsIpLiteral || onlySyntheticAddresses,
+    validatedAddresses: validatedAddresses
+      .map(address => `${address.family}:${address.address}`)
+      .sort()
+      .join(','),
   })
 }

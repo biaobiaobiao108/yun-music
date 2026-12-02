@@ -391,21 +391,8 @@ const createBackupConfig = (): string => {
   delete config['frontend.passwordHash']
   delete config['player.password']
   delete config['player.passwordHash']
-  const proxyAddress = config['proxy.all.address']
-  if (typeof proxyAddress === 'string' && proxyAddress) {
-    try {
-      const url = new URL(proxyAddress)
-      url.username = ''
-      url.password = ''
-      // Proxy credentials are also commonly placed in query parameters or
-      // fragments; neither should leave the host in a portable backup.
-      url.search = ''
-      url.hash = ''
-      config['proxy.all.address'] = url.toString()
-    } catch {
-      delete config['proxy.all.address']
-    }
-  }
+  delete config['proxy.all.address']
+  delete config['proxy.all.enabled']
   return `module.exports = ${JSON.stringify(config, null, 2)}\n`
 }
 

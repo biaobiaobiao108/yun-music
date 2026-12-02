@@ -163,19 +163,6 @@ export function ConfigView() {
                 placeholder="127.0.0.1, ::1"
               />
             </ConfigField>
-            <ConfigToggle
-              label="启用全局代理"
-              description="将所有外部请求转发到指定地址"
-              checked={boolValue(draft, 'proxy.all.enabled')}
-              onChange={checked => update('proxy.all.enabled', checked)}
-            />
-            <ConfigField label="全局代理地址">
-              <input
-                value={String(draft['proxy.all.address'] ?? '')}
-                onChange={event => update('proxy.all.address', event.target.value)}
-                placeholder="http://proxy.example.com:8080"
-              />
-            </ConfigField>
           </div>
         </Panel>
         <Panel title="用户访问与缓存">

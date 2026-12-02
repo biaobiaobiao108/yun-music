@@ -5,7 +5,6 @@ import { revokeAllAdminSessions, revokeAllPlayerSessions, revokeSessionsForConfi
 import { startupLog } from '@/utils/log4js'
 import { parseConfigFile } from '@/utils/configLoader'
 import { hashPassword, isPasswordHash } from '@/utils/passwordHash'
-import { isPrivateProxyTarget } from '../networkSecurity'
 
 export const parseBoolean = (value: unknown, fallback: boolean): boolean => {
   if (typeof value === 'boolean') return value
@@ -32,20 +31,6 @@ export const normalizeConfiguredPath = (value: unknown, fallback: string, allowE
   const normalized = `/${parts.join('/')}`
   if (normalized === '/api' || normalized.startsWith('/api/')) throw new Error('路径不能以 /api 开头')
   return normalized === '/' && allowEmpty ? '' : normalized
-}
-
-export const redactUrlCredentials = (value: unknown): string => {
-  if (typeof value !== 'string' || !value.trim()) return ''
-  try {
-    const url = new URL(value.trim())
-    url.username = ''
-    url.password = ''
-    url.search = ''
-    url.hash = ''
-    return url.toString().replace(/\/$/, '')
-  } catch {
-    return '[configured]'
-  }
 }
 
 export const pathsOverlap = (left: string, right: string): boolean => {
@@ -100,36 +85,6 @@ export const getConfiguredPasswordHash = async (
   return ''
 }
 
-export const normalizeProxyAddress = (value: unknown): string => {
-  if (typeof value !== 'string') throw new Error('代理地址格式无效')
-  const address = value.trim()
-  if (!address) return ''
-  // eslint-disable-next-line no-control-regex -- 校验代理地址中的控制字符
-  if (address.length > 2048 || /[\u0000-\u001f\u007f]/.test(address)) {
-    throw new Error('代理地址格式无效')
-  }
-  let url: URL
-  try {
-    url = new URL(address)
-  } catch {
-    throw new Error('代理地址格式无效')
-  }
-  if (!['http:', 'https:', 'socks:', 'socks4:', 'socks5:'].includes(url.protocol)) {
-    throw new Error('代理地址协议不受支持')
-  }
-  if (!url.hostname || url.pathname !== '/' || url.search || url.hash) {
-    throw new Error('代理地址格式无效')
-  }
-  // A proxy address is an outbound connection target. Loopback/link-local
-  // literals are how an admin session gets turned into an internal port scanner
-  // (`test-proxy` reports the status code and latency back).
-  const host = url.hostname.replace(/^\[|\]$/g, '')
-  if (isPrivateProxyTarget(host) && process.env.ALLOW_PRIVATE_PROXY !== '1') {
-    throw new Error('代理地址不能是本机、内网或回环地址（如需本机代理请设置 ALLOW_PRIVATE_PROXY=1）')
-  }
-  return address
-}
-
 /** 只应用当前版本已知且经过基本校验的运行时配置。 */
 export const applyValidatedConfig = async (
   restored: Record<string, unknown>,
@@ -147,7 +102,6 @@ export const applyValidatedConfig = async (
     'user.enableLoginCacheRestriction',
     'user.enableCacheSizeLimit',
     'disableTelemetry',
-    'proxy.all.enabled',
     'player.enableAuth',
   ]
   for (const key of scalarKeys) {
@@ -191,13 +145,6 @@ export const applyValidatedConfig = async (
   } catch (error) {
     console.warn('[SystemConfig] 忽略无效的 proxy.trustedAddresses 配置:', error)
   }
-  try {
-    if (restored['proxy.all.address'] !== undefined && !process.env.PROXY_ALL_ADDRESS) {
-      config['proxy.all.address'] = normalizeProxyAddress(restored['proxy.all.address'])
-    }
-  } catch (error) {
-    console.warn('[SystemConfig] 忽略无效的 proxy.all.address 配置:', error)
-  }
   if (typeof restored['admin.path'] === 'string' || typeof restored['player.path'] === 'string') {
     const normalizedAdmin =
       typeof restored['admin.path'] === 'string'
@@ -240,9 +187,6 @@ export const applyValidatedConfig = async (
     }
   }
 
-  if (config['proxy.all.enabled'] && !String(config['proxy.all.address'] || '').trim()) {
-    throw new Error('启用全局代理时必须配置代理地址')
-  }
   if (
     config['player.enableAuth'] &&
     !isPasswordHash(config['player.passwordHash']) &&
@@ -410,18 +354,6 @@ export const updateServerConfig = async (newConfig: Record<string, any>): Promis
     if (nextPlayerPasswordHash) c['player.passwordHash'] = nextPlayerPasswordHash
     else delete c['player.passwordHash']
     delete c['player.password']
-
-    if (newConfig['proxy.all.enabled'] !== undefined)
-      c['proxy.all.enabled'] = parseBoolean(newConfig['proxy.all.enabled'], false)
-    if (newConfig['proxy.all.address'] !== undefined) {
-      const normalizedAddress = normalizeProxyAddress(newConfig['proxy.all.address'])
-      const currentAddress = redactUrlCredentials(c['proxy.all.address'])
-      c['proxy.all.address'] =
-        normalizedAddress && normalizedAddress === currentAddress ? c['proxy.all.address'] : normalizedAddress
-    }
-    if (c['proxy.all.enabled'] && !String(c['proxy.all.address'] || '').trim()) {
-      reject('启用全局代理时必须配置代理地址')
-    }
 
     if (newConfig['admin.path'] !== undefined || newConfig['player.path'] !== undefined) {
       const normalizedAdmin = normalizeConfiguredPath(

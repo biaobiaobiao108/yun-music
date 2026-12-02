@@ -5,7 +5,7 @@ import { type HttpContext } from '../core'
 import { verifyAdminAuth } from '../auth'
 import { verifyUserAuth } from './auth'
 import * as fileCache from '../fileCache'
-import { assertSafeRemoteHttpUrl, createSafeRemoteProxyAgent } from '../networkSecurity'
+import { assertSafeRemoteHttpUrl } from '../networkSecurity'
 import { verifyDownloadToken } from '../downloadToken'
 import {
   buildRelayResponseHeaders,
@@ -17,12 +17,12 @@ import {
   cacheRelayRedirect,
   consumeDownloadProxyBytes,
   getCachedRelayRedirect,
-  getUpstreamAgent,
   isExpectedDownloadAbort,
   isOpaqueBrowserProgressId,
   removeRelayRedirect,
   tryAcquireDownloadProxySlot,
 } from '../services/mediaRelaySupport'
+import { getPinnedDownloadAgent } from '../services/pinnedDownloadAgent'
 import { pipeTaggedDownload } from './mediaRelayTagging'
 
 export const handleDownloadProxy = (ctx: HttpContext): Response | Promise<Response> => {
@@ -116,12 +116,10 @@ export const handleDownloadProxy = (ctx: HttpContext): Response | Promise<Respon
 
         try {
           const parsedUrl = await assertSafeRemoteHttpUrl(targetUrl)
-          const proxyAgent = createSafeRemoteProxyAgent(parsedUrl)
           const options: any = {
             method: 'GET',
-            ...(proxyAgent
-              ? { agent: proxyAgent }
-              : { lookup: parsedUrl.lookup, agent: getUpstreamAgent(parsedUrl.protocol) }),
+            lookup: parsedUrl.lookup,
+            agent: getPinnedDownloadAgent(parsedUrl),
             signal: ctx.request.signal,
             headers: {
               'User-Agent':
@@ -141,7 +139,6 @@ export const handleDownloadProxy = (ctx: HttpContext): Response | Promise<Respon
             // a socket idle timer that survives the response, so clear it now
             // and keep it only for non-streaming downloads/tagging.
             if (isInline && !isTaggingMode) proxyReq.setTimeout?.(0)
-            if (proxyAgent) proxyRes.once('close', () => proxyAgent.destroy())
             if (!isInline || isTaggingMode) {
               proxyRes.setTimeout?.(30_000, () => proxyRes.destroy(new Error('Remote response timed out')))
             }
@@ -271,7 +268,6 @@ export const handleDownloadProxy = (ctx: HttpContext): Response | Promise<Respon
           })
 
           activeProxyRequest = proxyReq
-          if (proxyAgent) proxyReq.once('error', () => proxyAgent.destroy())
           proxyReq.setTimeout?.(30_000, () => proxyReq.destroy(new Error('Remote request timed out')))
 
           proxyReq.on('error', (error: any) => {

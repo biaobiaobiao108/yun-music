@@ -1,29 +1,4 @@
-import http from 'node:http'
-import https from 'node:https'
 import { tryAcquireMediaStream } from '../resourceBudget'
-
-// Reuse a small, bounded set of upstream sockets for the media relay. The
-// relay still validates every target URL and keeps the per-client concurrency
-// limits below; keep-alive only removes avoidable TCP/TLS handshakes between
-// adjacent tracks from the same host.
-const upstreamHttpAgent = new http.Agent({
-  keepAlive: true,
-  keepAliveMsecs: 1_000,
-  maxSockets: 8,
-  maxFreeSockets: 4,
-  timeout: 30_000,
-})
-const upstreamHttpsAgent = new https.Agent({
-  keepAlive: true,
-  keepAliveMsecs: 1_000,
-  maxSockets: 8,
-  maxFreeSockets: 4,
-  maxCachedSessions: 100,
-  timeout: 30_000,
-})
-
-export const getUpstreamAgent = (protocol: string): http.Agent | https.Agent =>
-  protocol === 'https:' ? upstreamHttpsAgent : upstreamHttpAgent
 
 export const INFERRED_AUDIO_TYPES: Record<string, string> = {
   '.mp3': 'audio/mpeg',
