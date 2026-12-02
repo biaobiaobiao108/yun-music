@@ -16,13 +16,14 @@ const appendBytes = (left: Uint8Array, right: Uint8Array): Uint8Array => {
   return result
 }
 
-/** Extract the first `backup` file part without buffering the multipart body. */
+/** Stream the archive to disk and keep the optional password field in memory. */
 export const writeMultipartBackupToFile = async (
   stream: ReadableStream<Uint8Array>,
   boundary: string,
   destination: string,
   maxBytes: number,
-): Promise<number> => {
+  maxBodyBytes: number,
+): Promise<{ backupBytes: number; playerPassword: string }> => {
   const marker = new TextEncoder().encode(`--${boundary}`)
   const separator = new TextEncoder().encode(`\r\n--${boundary}`)
   const headerTerminator = new Uint8Array([13, 10, 13, 10])
@@ -31,17 +32,25 @@ export const writeMultipartBackupToFile = async (
   const reader = stream.getReader()
   let buffer: Uint8Array<ArrayBufferLike> = new Uint8Array(0)
   let state: 'start' | 'suffix' | 'headers' | 'body' | 'done' = 'start'
-  let inBackupFile = false
+  let part: 'backup' | 'playerPassword' | undefined
   let backupFieldSeen = false
+  let passwordFieldSeen = false
+  let passwordBytes: Uint8Array = new Uint8Array(0)
   let backupBytes = 0
+  let bodyBytes = 0
   let fileHandle: fs.promises.FileHandle | undefined
   let failed = false
 
   const writePart = async (bytes: Uint8Array) => {
-    if (!inBackupFile || !bytes.length) return
+    if (part === 'playerPassword') {
+      if (passwordBytes.length + bytes.length > 4096) throw new Error('播放器密码过长')
+      passwordBytes = appendBytes(passwordBytes, bytes)
+      return
+    }
+    if (part !== 'backup' || !bytes.length) return
     backupBytes += bytes.length
     if (backupBytes > maxBytes) throw new MultipartUploadTooLargeError('备份文件大小不能超过 100 MB')
-    if (!fileHandle) fileHandle = await fs.promises.open(destination, 'w')
+    if (!fileHandle) fileHandle = await fs.promises.open(destination, 'wx', 0o600)
     let offset = 0
     while (offset < bytes.length) {
       const result = await fileHandle.write(bytes, offset, bytes.length - offset)
@@ -86,8 +95,13 @@ export const writeMultipartBackupToFile = async (
         const disposition = headers.split('\r\n').find(line => /^content-disposition\s*:/i.test(line)) || ''
         const name = disposition.match(/(?:^|;)\s*name="([^"]*)"/i)?.[1]
         const hasFilename = /(?:^|;)\s*filename\s*=/i.test(disposition)
-        inBackupFile = name === 'backup' && hasFilename && !backupFieldSeen
+        if (name === 'backup' && hasFilename && !backupFieldSeen) part = 'backup'
         if (name === 'backup') backupFieldSeen = true
+        if (name === 'playerPassword' && !hasFilename) {
+          if (passwordFieldSeen) throw new Error('备份表单包含重复的播放器密码')
+          passwordFieldSeen = true
+          part = 'playerPassword'
+        }
         state = 'body'
         progressed = true
       } else if (state === 'body') {
@@ -103,7 +117,7 @@ export const writeMultipartBackupToFile = async (
           ) {
             await writePart(buffer.slice(0, index))
             buffer = buffer.slice(suffixOffset)
-            inBackupFile = false
+            part = undefined
             state = 'suffix'
             progressed = true
           } else {
@@ -126,12 +140,15 @@ export const writeMultipartBackupToFile = async (
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
+      bodyBytes += value.byteLength
+      if (bodyBytes > maxBodyBytes) throw new MultipartUploadTooLargeError('备份文件大小不能超过 100 MB')
+      if ((state as string) === 'done') continue
       buffer = appendBytes(buffer, value)
       await processBuffer()
     }
     await processBuffer()
     if ((state as string) !== 'done') throw new Error('multipart 备份内容不完整')
-    return backupBytes
+    return { backupBytes, playerPassword: new TextDecoder('utf-8', { fatal: true }).decode(passwordBytes) }
   } catch (error) {
     failed = true
     try {

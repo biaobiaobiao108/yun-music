@@ -197,6 +197,7 @@ const margeConfig = (p: string, preserveUsers = false) => {
   }
   const newConfig = { ...getConfig() }
   for (const key of Object.keys(defaultConfig) as Array<keyof LX.Config>) {
+    if (key === 'serverCacheLocation' && config[key] !== 'root' && config[key] !== 'data') continue
     // @ts-expect-error 配置键来自默认配置，运行时按 key 动态读取
     if (config[key] !== undefined && !(preserveUsers && key === 'users')) newConfig[key] = config[key]
   }

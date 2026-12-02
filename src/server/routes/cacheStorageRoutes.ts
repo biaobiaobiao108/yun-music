@@ -11,6 +11,7 @@ import { getCacheRequestUsername, noStoreFail, resolveCacheTarget } from './cach
 
 export const createCacheStorageRouter = (): Router => {
   const router = new Router()
+  let cacheConfigWrite = Promise.resolve()
 
   // 1. 缓存基础配置与索引同步
   router.post('/api/music/cache/config', async ctx => {
@@ -20,22 +21,10 @@ export const createCacheStorageRouter = (): Router => {
 
     try {
       const { location, namingPattern } = await ctx.bodyJson<{ location?: string; namingPattern?: string }>()
-      let updated = false
-      const config = getConfig()
-      const previousLocation = fileCache.getCacheLocation()
-      const previousNamingPattern = fileCache.getNamingPattern()
-      const previousConfiguredLocation = config?.serverCacheLocation
-
       if (location !== undefined) {
         if (location !== fileCache.CACHE_ROOTS.DATA && location !== fileCache.CACHE_ROOTS.ROOT) {
           return ctx.fail(422, '缓存位置必须是 data 或 root')
         }
-      }
-
-      if (location && (location !== previousLocation || config?.serverCacheLocation !== location)) {
-        fileCache.setCacheLocation(location)
-        if (config) config.serverCacheLocation = location
-        updated = true
       }
 
       if (namingPattern !== undefined) {
@@ -45,30 +34,43 @@ export const createCacheStorageRouter = (): Router => {
         ) {
           return ctx.fail(422, '缓存命名规则无效')
         }
-        const normalizedNamingPattern = fileCache.setNamingPattern(namingPattern)
-        if (config && config['cache.namingPattern'] !== normalizedNamingPattern) {
-          config['cache.namingPattern'] = normalizedNamingPattern
-          updated = true
-        }
       }
 
-      if (updated) {
-        try {
-          await saveAppConfig()
-        } catch (error) {
-          fileCache.setCacheLocation(previousLocation)
-          fileCache.setNamingPattern(previousNamingPattern)
-          if (config) {
-            if (previousConfiguredLocation === undefined) delete config.serverCacheLocation
-            else config.serverCacheLocation = previousConfiguredLocation
-            if (previousNamingPattern === undefined) delete config['cache.namingPattern']
-            else config['cache.namingPattern'] = previousNamingPattern
+      const write = cacheConfigWrite.then(async () => {
+        const config = getConfig()
+        const previousLocation = config.serverCacheLocation
+        const previousNamingPattern = config['cache.namingPattern']
+        const locationChanged = location !== undefined && location !== previousLocation
+        const namingChanged = namingPattern !== undefined && namingPattern !== previousNamingPattern
+        const runtimeLocationChanged = location !== undefined && location !== fileCache.getCacheLocation()
+        const runtimeNamingChanged = namingPattern !== undefined && namingPattern !== fileCache.getNamingPattern()
+
+        if (locationChanged || namingChanged) {
+          if (locationChanged) config.serverCacheLocation = location
+          if (namingChanged) config['cache.namingPattern'] = namingPattern
+          try {
+            await saveAppConfig()
+          } catch (error) {
+            if (locationChanged) {
+              if (previousLocation === undefined) delete config.serverCacheLocation
+              else config.serverCacheLocation = previousLocation
+            }
+            if (namingChanged) {
+              if (previousNamingPattern === undefined) delete config['cache.namingPattern']
+              else config['cache.namingPattern'] = previousNamingPattern
+            }
+            throw error
           }
-          throw error
         }
-        return ctx.json({ success: true })
-      }
-      return ctx.json({ success: true, message: '配置未发生变化' })
+        if (runtimeLocationChanged) fileCache.setCacheLocation(location)
+        if (runtimeNamingChanged) fileCache.setNamingPattern(namingPattern)
+        return locationChanged || namingChanged || runtimeLocationChanged || runtimeNamingChanged
+      })
+      cacheConfigWrite = write.then(
+        () => {},
+        () => {},
+      )
+      return (await write) ? ctx.json({ success: true }) : ctx.json({ success: true, message: '配置未发生变化' })
     } catch (err) {
       return ctx.fail(500, toUserMessage(err, '保存缓存配置失败，请稍后重试'))
     }
@@ -288,6 +290,9 @@ export const createCacheStorageRouter = (): Router => {
     }
 
     try {
+      // Read access can join the same throttled reconciliation that a normal
+      // list request schedules. The explicit POST remains a forced scan.
+      if (ctx.query.get('waitForSync') === '1') await fileCache.scheduleCacheIndexSync(username)
       const list = await fileCache.getCacheList(username)
       return ctx.json({ success: true, data: list }, 200, {
         'Cache-Control': 'no-cache, no-store, must-revalidate',

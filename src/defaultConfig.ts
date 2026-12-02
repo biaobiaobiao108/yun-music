@@ -41,6 +41,7 @@ const config: LX.Config = {
   'player.path': '/music', // 播放器路径
   'singer.sourcePriority': ['tx', 'wy'], // 歌手信息源优先级
   'artist.maxFetchPages': 20, // 歌手歌曲最大抓取页数
+  serverCacheLocation: 'root',
   'cache.namingPattern': 'simple', // 缓存命名规则
 }
 

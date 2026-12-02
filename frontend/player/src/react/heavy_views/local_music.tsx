@@ -30,6 +30,13 @@ function sameCacheItems(current: CacheItem[], next: CacheItem[]): boolean {
     'location',
     'folder',
     'filename',
+    'id',
+    'name',
+    'singer',
+    'albumName',
+    'img',
+    'interval',
+    'audioContainer',
     'mtime',
     'size',
     'quality',
@@ -57,11 +64,8 @@ export function LocalMusicView() {
   const playSong = usePlaybackStore(state => state.playSong)
   const notify = usePlayerUiStore(state => state.notify)
   const loadCache = useCallback(
-    async (options: { sync?: boolean; silent?: boolean; restart?: boolean } = {}) => {
-      const sync = options.sync !== false
-      const silent = options.silent === true
-      const restart = options.restart === true
-      if (silent && cacheController.current && !restart) return
+    async ({ sync = true, silent = false }: { sync?: boolean; silent?: boolean } = {}) => {
+      if (silent && cacheController.current) return
       cacheController.current?.abort()
       const controller = new AbortController()
       cacheController.current = controller
@@ -69,12 +73,9 @@ export function LocalMusicView() {
         setCacheLoading(true)
         setCacheError('')
       }
-      const syncPromise = sync
-        ? playerApi.cacheSync(userName || undefined, controller.signal).catch(() => undefined)
-        : undefined
-      let syncRefreshScheduled = false
-      try {
-        const result = await playerApi.cacheList(userName || undefined, controller.signal)
+
+      const loadList = async (waitForSync = false) => {
+        const result = await playerApi.cacheList(userName || undefined, controller.signal, waitForSync)
         if (controller.signal.aborted) return
         const nextItems = result.data ?? []
         setCacheItems(current => (sameCacheItems(current, nextItems) ? current : nextItems))
@@ -82,34 +83,18 @@ export function LocalMusicView() {
         setCacheError('')
         setCacheErrorScope(null)
         setSelected(current => {
+          if (!current.size) return current
           const available = new Set(nextItems.map(item => localCacheItemKey(item, userName)))
           const next = new Set([...current].filter(key => available.has(key)))
-          if (next.size === current.size && [...current].every(key => next.has(key))) return current
-          return next
+          return next.size === current.size ? current : next
         })
-        if (syncPromise) {
-          syncRefreshScheduled = true
-          void syncPromise
-            .then(async () => {
-              if (controller.signal.aborted) return
-              const refreshed = await playerApi.cacheList(userName || undefined, controller.signal)
-              if (controller.signal.aborted) return
-              const refreshedItems = refreshed.data ?? []
-              setCacheItems(current => (sameCacheItems(current, refreshedItems) ? current : refreshedItems))
-              setCacheDataScope(userName || '')
-              setCacheError('')
-              setCacheErrorScope(null)
-              setSelected(current => {
-                const available = new Set(refreshedItems.map(item => localCacheItemKey(item, userName)))
-                const next = new Set([...current].filter(key => available.has(key)))
-                if (next.size === current.size && [...current].every(key => next.has(key))) return current
-                return next
-              })
-            })
-            .catch(() => undefined)
-            .finally(() => {
-              if (cacheController.current === controller) cacheController.current = null
-            })
+      }
+
+      try {
+        await loadList()
+        if (sync && !controller.signal.aborted) {
+          if (userName) await playerApi.cacheSync(userName, controller.signal)
+          await loadList(!userName)
         }
       } catch (error) {
         if (!controller.signal.aborted && !silent) {
@@ -118,15 +103,9 @@ export function LocalMusicView() {
         }
       } finally {
         if (cacheController.current === controller) {
-          if (syncPromise && !syncRefreshScheduled) {
-            void syncPromise.finally(() => {
-              if (cacheController.current === controller) cacheController.current = null
-            })
-          } else if (!syncPromise) {
-            cacheController.current = null
-          }
+          cacheController.current = null
+          if (!silent) setCacheLoading(false)
         }
-        if (!silent) setCacheLoading(false)
       }
     },
     [userName],
@@ -150,7 +129,7 @@ export function LocalMusicView() {
     enabled: true,
     user: userName || undefined,
     onCache: () => {
-      void loadCache({ sync: false, silent: true, restart: true })
+      void loadCache({ sync: false, silent: true })
     },
   })
   useRealtimePoll({
@@ -387,7 +366,9 @@ export function LocalMusicView() {
                     <span className="react-song-duration">{cacheDuration(item, song)}</span>
                     <span className="react-song-size">{sizeBytes === undefined ? '—' : formatBytes(sizeBytes)}</span>
                     <span className="react-song-quality">
-                      {String(item.quality || songFormatValue(song) || '未知').toUpperCase()}
+                      {String(
+                        item.audioContainer === 'aac' ? 'aac' : item.ext || songFormatValue(song) || '未知',
+                      ).toUpperCase()}
                     </span>
                     <span className="react-song-actions">
                       <a

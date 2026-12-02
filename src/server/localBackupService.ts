@@ -554,7 +554,7 @@ export const createLocalBackup = async (maxArchiveBytes = MAX_LOCAL_BACKUP_BYTES
  * 备份范围内，因此恢复后清空 cache_index，避免索引指向不存在的旧文件。
  */
 export interface LocalBackupRestoreOptions {
-  beforeRestore?: () => void
+  beforeRestore?: (config: Record<string, unknown>) => void | Promise<void>
   afterRollback?: () => Promise<void>
   /** Run while the restored database/files are installed; a thrown error rolls everything back. */
   onRestored?: (config: Record<string, unknown>) => void | Promise<void>
@@ -628,7 +628,7 @@ export const restoreLocalBackup = async (
     const restoredConfig = parseBackupConfig(path.join(extractDir, 'config.js'))
 
     resumeRequests = await pauseDataRequests()
-    options.beforeRestore?.()
+    await options.beforeRestore?.(restoredConfig)
     createDatabaseBackupCopy(previousDbPath)
     if (fs.existsSync(getUserPath())) {
       fs.renameSync(getUserPath(), previousUsersPath)

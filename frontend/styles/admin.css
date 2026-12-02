@@ -6448,9 +6448,13 @@ textarea:focus-visible {
 .admin-backup-upload {
     min-width: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.4rem;
+}
+
+.admin-backup-upload input[type="password"] {
+    min-width: 0;
 }
 
 .admin-database-toolbar {
@@ -6522,6 +6526,14 @@ textarea:focus-visible {
 @media (max-width: 680px) {
     .admin-backup-toolbar {
         grid-template-columns: 1fr;
+    }
+
+    .admin-backup-upload {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .admin-backup-upload .admin-react-file-picker {
+        grid-column: 1 / -1;
     }
 }
 .admin-react-shell .admin-storage-table .admin-data-song-cell {

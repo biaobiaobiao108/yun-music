@@ -186,6 +186,30 @@ describe('cache list user scope', () => {
     }
   })
 
+  test('lets public readers wait for the throttled scan only when public reading is enabled', async () => {
+    const { promise, resolve } = Promise.withResolvers<void>()
+    const scan = spyOn(fileCache, 'scheduleCacheIndexSync').mockReturnValue(promise)
+    const list = spyOn(fileCache, 'getCacheList').mockResolvedValue([])
+    try {
+      const router = createCacheRouter()
+      const url = 'http://localhost/api/music/cache/list?waitForSync=1'
+      expect((await router.handle(new Request(url))).status).toBe(403)
+      expect(scan).not.toHaveBeenCalled()
+      global.lx.config['user.enablePublicNonAdminLocalMusic'] = true
+      const pending = router.handle(new Request(url))
+      await Promise.resolve()
+      expect(scan).toHaveBeenCalledWith('_open')
+      expect(list).not.toHaveBeenCalled()
+      resolve()
+      expect((await pending).status).toBe(200)
+      expect(list).toHaveBeenCalledWith('_open')
+    } finally {
+      resolve()
+      scan.mockRestore()
+      list.mockRestore()
+    }
+  })
+
   test('queues an existing private cache without validating an unused remote URL', async () => {
     const checkCache = spyOn(fileCache, 'checkCache').mockReturnValue({
       exists: true,
@@ -269,6 +293,28 @@ describe('cache list user scope', () => {
       setNamingPattern.mockRestore()
       setCacheLocation.mockRestore()
       global.lx.saveConfig = previousSaveConfig
+    }
+  })
+
+  test('rejects an invalid naming pattern without applying the submitted cache location', async () => {
+    const location = fileCache.getCacheLocation()
+    const nextLocation = location === 'root' ? 'data' : 'root'
+    const previousConfigLocation = global.lx.config.serverCacheLocation
+    const save = spyOn(global.lx, 'saveConfig')
+    try {
+      const response = await createCacheRouter().handle(
+        new Request('http://localhost/api/music/cache/config', {
+          method: 'POST',
+          headers: { cookie: `${ADMIN_SESSION_COOKIE_NAME}=${createAdminSession()}` },
+          body: JSON.stringify({ location: nextLocation, namingPattern: 'invalid' }),
+        }),
+      )
+      expect(response.status).toBe(422)
+      expect(fileCache.getCacheLocation()).toBe(location)
+      expect(global.lx.config.serverCacheLocation).toBe(previousConfigLocation)
+      expect(save).not.toHaveBeenCalled()
+    } finally {
+      save.mockRestore()
     }
   })
 
@@ -738,6 +784,19 @@ test('cache file routes honor the requested folder and keep personal media priva
     )
     expect(rangedWithValidator.status).toBe(206)
     expect(await rangedWithValidator.text()).toBe('musi')
+
+    fs.writeFileSync(
+      path.join(musicDir, 'legacy.mp3'),
+      Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, 0xff, 0xf1, 0x50, 0x40, 0x19, 0x7f, 0xfc]),
+    )
+    const legacyAac = await createCacheRouter().handle(
+      new Request(`http://localhost/api/music/cache/file/${username}/legacy.mp3?folder=music`, {
+        headers: { cookie: `lx_user_session=${sessionId}`, range: 'bytes=10-11' },
+      }),
+    )
+    expect(legacyAac.status).toBe(206)
+    expect(legacyAac.headers.get('content-type')).toBe('audio/aac')
+    expect(new Uint8Array(await legacyAac.arrayBuffer())).toEqual(Uint8Array.of(0xff, 0xf1))
 
     const unsatisfiableRange = await createCacheRouter().handle(
       new Request(`http://localhost/api/music/cache/file/${username}/song.mp3?folder=music`, {

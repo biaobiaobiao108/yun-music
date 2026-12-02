@@ -20,6 +20,7 @@ import { enqueue, removeUser } from '@/server/serverDownloadQueue'
 import * as downloadQueue from '@/server/serverDownloadQueue'
 import { beginDataRequest, endDataRequest } from '@/server/dataOperationLock'
 import { createRootRouter } from '@/server/routes'
+import { verifyPasswordHash } from '@/utils/passwordHash'
 
 const createZip = async (
   entries: Array<{ name: string; content?: string; sourcePath?: string }>,
@@ -136,6 +137,32 @@ describe('Local backup restore', () => {
     closeDb()
     global.lx = previousLx
     fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  test('restores protected backups into a fresh instance with a password supplied at upload time', async () => {
+    global.lx.config['player.enableAuth'] = true
+    global.lx.config['player.password'] = 'source-password'
+    const archive = await createLocalBackup()
+    const file = Bun.file(path.join(tempDir, archive))
+    global.lx.config['player.enableAuth'] = false
+    delete global.lx.config['player.password']
+    const router = createSystemRouter()
+    const cookie = `${ADMIN_SESSION_COOKIE_NAME}=${createAdminSession()}`
+    const restore = (body: BodyInit) =>
+      router.handle(new Request('http://localhost/api/backup/upload', { method: 'POST', headers: { cookie }, body }))
+
+    const missingPassword = await restore(file)
+    expect(missingPassword.status).toBe(400)
+    expect((await missingPassword.json()).message).toContain('请填写播放器密码')
+    expect(global.lx.config['player.enableAuth']).toBe(false)
+
+    const upload = new FormData()
+    upload.append('backup', file, 'backup.zip')
+    upload.append('playerPassword', '新播放器密码')
+    expect((await restore(upload)).status).toBe(200)
+    expect(global.lx.config['player.enableAuth']).toBe(true)
+    expect(global.lx.config['player.password']).toBeUndefined()
+    expect(await verifyPasswordHash(global.lx.config['player.passwordHash'], '新播放器密码')).toBe(true)
   })
 
   test('restores database and user files while dropping media cache index', async () => {

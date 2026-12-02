@@ -362,7 +362,9 @@ export const batchUpdateMetadata = async (
       })
 
       const stats = fs.statSync(filePath)
-      const hasEmbeddedCover = await readEmbeddedCoverState(filePath)
+      const hasEmbeddedCover = await withCachePostProcess(undefined, 'read updated cover', () =>
+        readEmbeddedCoverState(filePath),
+      )
       let hasCover = hasEmbeddedCover || hasCachedCover(item.filename, normalizedUsername, stats)
       if (!hasCover && imageBuffer?.length) {
         hasCover = writeCoverCache(item.filename, normalizedUsername, imageBuffer, imageMime, stats)

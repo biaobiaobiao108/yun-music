@@ -18,6 +18,7 @@ import { revokeAllAdminSessions, revokeAllPlayerSessions, verifyAdminAuth } from
 import { revokeAllUserSessions } from './auth'
 import { serverStatus } from '../state'
 import { resolveInside } from '@/utils/pathSecurity'
+import { hashPassword, isPasswordHash } from '@/utils/passwordHash'
 import {
   createLocalBackup,
   LocalBackupTooLargeError,
@@ -307,8 +308,11 @@ export const createSystemRouter = (): Router => {
     }
 
     let previousConfig = { ...getConfig() }
+    let playerPassword = ''
+    let playerPasswordHash = ''
     const onRestored = async (restoredConfig: Record<string, unknown>) => {
       try {
+        if (playerPasswordHash) getConfig()['player.passwordHash'] = playerPasswordHash
         await applyValidatedConfig(restoredConfig)
         resetUserSpaces()
         refreshUsersFromDatabase()
@@ -352,32 +356,21 @@ export const createSystemRouter = (): Router => {
     }
 
     let tempUploadPath = ''
-    let tempMultipartPath = ''
     try {
       let source: { filePath: string }
       if (isMultipart) {
+        if (!ctx.request.body) return ctx.fail(400, '请选择 ZIP 备份文件')
         const suffix = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
-        tempMultipartPath = path.join(getDataPath(), `.lx-backup-multipart-${suffix}.tmp`)
         tempUploadPath = path.join(getDataPath(), `.lx-backup-upload-${suffix}.zip`)
-        try {
-          await ctx.writeBodyToFile(tempMultipartPath, maxUploadBytes)
-        } catch (writeError) {
-          if (writeError instanceof Error && writeError.message === 'Request body is too large') {
-            fs.rmSync(tempMultipartPath, { force: true })
-            tempMultipartPath = ''
-            return ctx.fail(413, '备份文件大小不能超过 100 MB')
-          }
-          throw writeError
-        }
-        const uploadSize = await writeMultipartBackupToFile(
-          Bun.file(tempMultipartPath).stream(),
+        const upload = await writeMultipartBackupToFile(
+          ctx.request.body,
           boundary!,
           tempUploadPath,
           MAX_LOCAL_BACKUP_BYTES,
+          maxUploadBytes,
         )
-        fs.rmSync(tempMultipartPath, { force: true })
-        tempMultipartPath = ''
-        if (uploadSize === 0) {
+        playerPassword = upload.playerPassword
+        if (upload.backupBytes === 0) {
           fs.rmSync(tempUploadPath, { force: true })
           return ctx.fail(400, '请选择 ZIP 备份文件')
         }
@@ -406,8 +399,16 @@ export const createSystemRouter = (): Router => {
       try {
         if (!verifyAdminAuth(ctx.request)) return ctx.fail(401, '登录状态已失效，请重新登录')
         await restoreLocalBackup(source, {
-          beforeRestore: () => {
+          beforeRestore: async restoredConfig => {
             previousConfig = { ...getConfig() }
+            const enableAuth = restoredConfig['player.enableAuth']
+            if (!(typeof enableAuth === 'boolean' ? enableAuth : previousConfig['player.enableAuth'])) return
+            if (isPasswordHash(previousConfig['player.passwordHash']) || previousConfig['player.password']?.trim())
+              return
+            if (!playerPassword.trim()) throw new Error('备份启用了播放器认证，请填写播放器密码后重试')
+            if (playerPassword.length > 1024 || playerPassword === '123456') throw new Error('播放器密码无效')
+            playerPasswordHash = await hashPassword(playerPassword)
+            playerPassword = ''
           },
           onRestored,
           afterRollback: async () => {
@@ -417,7 +418,6 @@ export const createSystemRouter = (): Router => {
         })
       } finally {
         if (tempUploadPath) fs.rmSync(tempUploadPath, { force: true })
-        if (tempMultipartPath) fs.rmSync(tempMultipartPath, { force: true })
       }
 
       // 缓存媒体不在备份内，重新扫描宿主机现有目录，避免恢复后索引长期为空。
@@ -426,7 +426,6 @@ export const createSystemRouter = (): Router => {
       return ctx.json({ success: true, message: '备份还原成功，会话已重置', users: getConfig().users.length })
     } catch (err) {
       if (tempUploadPath) fs.rmSync(tempUploadPath, { force: true })
-      if (tempMultipartPath) fs.rmSync(tempMultipartPath, { force: true })
       if (err instanceof MultipartUploadTooLargeError) return ctx.fail(413, err.message)
       if (err instanceof LocalBackupTooLargeError) return ctx.fail(413, err.message)
       return ctx.fail(400, toUserMessage(err, '备份文件无效或无法还原'))

@@ -10,7 +10,10 @@ test('external config reload preserves SQLite users and subsequent account write
   const password = crypto.randomUUID()
   fs.writeFileSync(
     configPath,
-    `module.exports = ${JSON.stringify({ users: [{ name: 'original', password: crypto.randomUUID() }] })}`,
+    `module.exports = ${JSON.stringify({
+      serverCacheLocation: 'data',
+      users: [{ name: 'original', password: crypto.randomUUID() }],
+    })}`,
   )
   const listener = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() })
   const port = listener.port!
@@ -68,6 +71,7 @@ test('external config reload preserves SQLite users and subsequent account write
     const saved = fs.readFileSync(configPath, 'utf8')
     expect(saved).toContain('"users": []')
     expect(saved).toContain('"serverName": "from-env"')
+    expect(saved).toContain('"serverCacheLocation": "data"')
     fs.writeFileSync(configPath, saved.replace('"serverName": "from-env"', '"serverName": "file-edited"'))
     await Bun.sleep(900)
     expect((await users()).map(user => user.name)).toEqual(['original'])

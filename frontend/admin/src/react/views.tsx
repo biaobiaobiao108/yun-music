@@ -430,6 +430,7 @@ export function LogsView() {
 export function BackupView() {
   const notify = useAdminStore(state => state.notify)
   const [backupFile, setBackupFile] = useState<File | null>(null)
+  const [playerPassword, setPlayerPassword] = useState('')
   const [databaseStats, setDatabaseStats] = useState<DatabaseStorageStats | null>(null)
   const [busyAction, setBusyAction] = useState('')
   const [confirmation, setConfirmation] = useState<ConfirmRequest | null>(null)
@@ -457,7 +458,8 @@ export function BackupView() {
     if (!backupFile) return
     setBusyAction('restore-backup')
     try {
-      await adminApi.restoreBackup(backupFile)
+      await adminApi.restoreBackup(backupFile, playerPassword)
+      setPlayerPassword('')
       notify('全量备份已恢复，页面即将刷新')
       window.setTimeout(() => window.location.reload(), 1200)
     } catch (error) {
@@ -543,6 +545,16 @@ export function BackupView() {
                 aria-label="选择全量备份文件"
               />
             </label>
+            <input
+              type="password"
+              aria-label="迁移时使用的播放器密码（可选）"
+              placeholder="播放器密码（可选）"
+              title="备份启用了播放器认证且本实例尚未设置播放器密码时填写"
+              autoComplete="new-password"
+              maxLength={1024}
+              value={playerPassword}
+              onChange={event => setPlayerPassword(event.target.value)}
+            />
             <Button variant="danger" type="submit" disabled={!backupFile || Boolean(busyAction)}>
               恢复
             </Button>

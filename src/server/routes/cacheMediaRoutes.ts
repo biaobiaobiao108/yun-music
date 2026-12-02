@@ -4,9 +4,10 @@ import { Router } from '../core'
 import { verifyAdminAuth } from '../auth'
 import { verifyUserAuth } from './auth'
 import * as fileCache from '../fileCache'
-import { resolveInsideAsync, assertSafePathSegment } from '@/utils/pathSecurity'
+import { resolveInsideAsync, assertSafePathSegment, isMissingPathError } from '@/utils/pathSecurity'
 import { canReadPublicLocalMusic, isPublicLocalMusicAnonymous } from '../localMusicAccess'
 import { noStoreFail } from './cacheRouteShared'
+import { getId3AudioOffset, hasAdtsHeader } from '../cacheMetadata'
 
 export const createCacheMediaRouter = (): Router => {
   const router = new Router()
@@ -162,6 +163,20 @@ export const createCacheMediaRouter = (): Router => {
     }
 
     const ext = path.extname(filePath).toLowerCase()
+    // Older downloads may contain ADTS frames even though they were stored as .mp3.
+    let legacyAac = false
+    if (ext === '.mp3') {
+      try {
+        const head = new Uint8Array(await bunFile.slice(0, 10).arrayBuffer())
+        const audioOffset = getId3AudioOffset(head)
+        legacyAac = hasAdtsHeader(
+          audioOffset ? new Uint8Array(await bunFile.slice(audioOffset, audioOffset + 7).arrayBuffer()) : head,
+        )
+      } catch (error) {
+        if (isMissingPathError(error)) return ctx.fail(404, '文件不存在')
+        throw error
+      }
+    }
     const inferredType =
       ext === '.flac'
         ? 'audio/flac'
@@ -169,7 +184,7 @@ export const createCacheMediaRouter = (): Router => {
           ? 'audio/mp4'
           : ext === '.wav'
             ? 'audio/wav'
-            : ext === '.aac'
+            : ext === '.aac' || legacyAac
               ? 'audio/aac'
               : ext === '.mp3'
                 ? 'audio/mpeg'

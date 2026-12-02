@@ -400,6 +400,7 @@ export const downloadAndCache = async (
         else if (contentType.includes('audio/ogg')) headerExt = '.ogg'
         else if (contentType.includes('audio/x-m4a') || contentType.includes('audio/mp4')) headerExt = '.m4a'
         else if (contentType.includes('audio/wav')) headerExt = '.wav'
+        else if (contentType.includes('audio/aac') || contentType.includes('audio/x-aac')) headerExt = '.aac'
 
         const currentFileStream = fs.createWriteStream(tempPath, { flags: 'wx', mode: 0o600 })
         fileStream = currentFileStream
@@ -473,9 +474,8 @@ export const downloadAndCache = async (
               updatedAt: Date.now(),
             })
 
-            let ext = headerExt
             const inspection = await inspectAudioFile(tempPath, quality)
-            ext = inspection.extension || ext
+            const ext = inspection.audioContainer === 'unknown' ? headerExt : inspection.extension || headerExt
             const actualQuality = inspection.quality || quality || 'unknown'
             if (actualQuality !== quality)
               unbindActualProgress = bindCacheProgress(username, normalizeSongId(songInfo), actualQuality, progressKey)

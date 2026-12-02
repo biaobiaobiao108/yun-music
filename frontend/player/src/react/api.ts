@@ -268,11 +268,15 @@ export const playerApi = {
   cacheStats: (signal?: AbortSignal, policy?: RequestPolicy) =>
     requestJson<{ success?: boolean; data?: CacheStats }>('/api/music/cache/stats', { signal, ...policy }),
   cacheEventsUrl: (user?: string) => `/api/music/cache/events${user ? `?user=${encodeURIComponent(user)}` : ''}`,
-  cacheList: (user?: string, signal?: AbortSignal) =>
-    requestJson<{ success?: boolean; data?: CacheItem[] }>(
-      `/api/music/cache/list${user ? `?user=${encodeURIComponent(user)}` : ''}`,
-      { signal },
-    ),
+  cacheList: (user?: string, signal?: AbortSignal, waitForSync = false) => {
+    const params = new URLSearchParams()
+    if (user) params.set('user', user)
+    if (waitForSync) params.set('waitForSync', '1')
+    const query = params.toString()
+    return requestJson<{ success?: boolean; data?: CacheItem[] }>(`/api/music/cache/list${query ? `?${query}` : ''}`, {
+      signal,
+    })
+  },
   cacheSync: (user?: string, signal?: AbortSignal) =>
     requestJson(`/api/music/cache/sync${user ? `?user=${encodeURIComponent(user)}` : ''}`, { method: 'POST', signal }),
   cacheRemove: (items: Array<{ filename: string; folder?: string; location?: string; user?: string }>, user?: string) =>

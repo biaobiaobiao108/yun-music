@@ -14,13 +14,17 @@ const cacheChangeListeners = new Set<CacheChangeListener>()
 
 export const invalidateCacheListSync = (username?: string) => {
   const normalizedUsername = normalizeCacheUsername(username)
-  lyricMissCache.clear()
   for (const location of [CACHE_ROOTS.ROOT, CACHE_ROOTS.DATA]) {
     cacheListSyncState.delete(`${location}:${normalizedUsername}`)
   }
+  notifyCacheChanges(normalizedUsername)
+}
+
+export const notifyCacheChanges = (username: string) => {
+  lyricMissCache.clear()
   for (const listener of cacheChangeListeners) {
     try {
-      listener(normalizedUsername)
+      listener(username)
     } catch {
       /* a disconnected event stream must not affect cache writes */
     }

@@ -51,13 +51,36 @@ export const isPlaceholderCoverUrl = (url: any) =>
 export const hasUsableRemoteCover = (url: any) =>
   typeof url === 'string' && /^https?:\/\//i.test(url) && !isPlaceholderCoverUrl(url)
 
+export const hasAdtsHeader = (head: Uint8Array): boolean =>
+  head.length >= 7 &&
+  head[0] === 0xff &&
+  (head[1] & 0xf6) === 0xf0 &&
+  ((head[2] >> 2) & 0x0f) < 13 &&
+  (((head[3] & 0x03) << 11) | (head[4] << 3) | (head[5] >> 5)) >= ((head[1] & 1) === 1 ? 7 : 9)
+
+export const getId3AudioOffset = (head: Uint8Array): number => {
+  if (head.length < 10 || head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return 0
+  const tagSize = ((head[6] & 0x7f) << 21) | ((head[7] & 0x7f) << 14) | ((head[8] & 0x7f) << 7) | (head[9] & 0x7f)
+  return 10 + tagSize + (head[3] === 4 && (head[5] & 0x10) !== 0 ? 10 : 0)
+}
+
 export const detectAudioContainer = (filePath: string) => {
   try {
     const fd = fs.openSync(filePath, 'r')
     const buffer = Buffer.alloc(16)
-    const bytesRead = fs.readSync(fd, buffer, 0, buffer.length, 0)
-    fs.closeSync(fd)
-    const head = buffer.subarray(0, bytesRead)
+    let head: Buffer
+    try {
+      head = buffer.subarray(0, fs.readSync(fd, buffer, 0, buffer.length, 0))
+      const audioOffset = getId3AudioOffset(head)
+      if (audioOffset) {
+        const audioHeader = Buffer.alloc(7)
+        const bytesRead = fs.readSync(fd, audioHeader, 0, audioHeader.length, audioOffset)
+        return hasAdtsHeader(audioHeader.subarray(0, bytesRead)) ? 'aac' : 'mp3'
+      }
+    } finally {
+      fs.closeSync(fd)
+    }
+    if (hasAdtsHeader(head)) return 'aac'
     if (
       head.subarray(0, 3).toString('ascii') === 'ID3' ||
       (head.length >= 2 && head[0] === 0xff && (head[1] & 0xe0) === 0xe0)
@@ -182,7 +205,7 @@ const losslessQualitySet = new Set(['flac', 'flac24bit', 'hires', 'atmos', 'atmo
 
 const isClearlyLossyAudio = (container: string, tagger?: { quality?: string | null }) => {
   const nativeQuality = String(tagger?.quality || '').toLowerCase()
-  return nativeQuality === 'hq' || container === 'mp3' || container === 'ogg'
+  return nativeQuality === 'hq' || container === 'mp3' || container === 'ogg' || container === 'aac'
 }
 
 export const resolveInspectedQuality = (
@@ -199,7 +222,7 @@ export const resolveInspectedQuality = (
 }
 
 export const needsQualityCorrection = (quality: string | undefined, container: string) =>
-  !!quality && losslessQualitySet.has(quality) && (container === 'mp3' || container === 'ogg')
+  !!quality && losslessQualitySet.has(quality) && isClearlyLossyAudio(container)
 
 export const inspectAudioFile = async (filePath: string, requestedQuality?: string) => {
   const audioContainer = detectAudioContainer(filePath)

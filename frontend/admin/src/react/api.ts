@@ -194,8 +194,19 @@ export const adminApi = {
   backup: () => requestBlob('/api/backup/download'),
   // Raw body upload: the server streams it straight to a temp file, so a
   // 100 MB backup never has to be copied through memory three times.
-  restoreBackup: (file: File) =>
-    adminRequest('/api/backup/upload', { method: 'POST', body: file, headers: { 'Content-Type': 'application/zip' } }),
+  restoreBackup: (file: File, playerPassword: string) => {
+    if (!playerPassword) {
+      return adminRequest('/api/backup/upload', {
+        method: 'POST',
+        body: file,
+        headers: { 'Content-Type': 'application/zip' },
+      })
+    }
+    const body = new FormData()
+    body.append('backup', file)
+    body.append('playerPassword', playerPassword)
+    return adminRequest('/api/backup/upload', { method: 'POST', body })
+  },
   customSources: async (owner: CustomSourceOwner = 'open', signal?: AbortSignal) =>
     normalizeAdminCustomSources(
       await adminRequest<unknown>(`/api/custom-source/list?username=${encodeURIComponent(owner)}`, { signal }),

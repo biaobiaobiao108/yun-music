@@ -153,6 +153,65 @@ describe('File Cache Path Traversal Defense', () => {
     }
   })
 
+  it('indexes same-name local files independently and rereads replaced audio while preserving existing IDs', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-local-audio-index-'))
+    const previousLx = global.lx
+    const previousLocation = fileCache.getCacheLocation()
+    const makeWav = (sampleRate: number, seconds: number) => {
+      const bytes = sampleRate * seconds * 2
+      const wav = Buffer.alloc(44 + bytes)
+      wav.write('RIFF', 0)
+      wav.writeUInt32LE(36 + bytes, 4)
+      wav.write('WAVEfmt ', 8)
+      wav.writeUInt32LE(16, 16)
+      wav.writeUInt16LE(1, 20)
+      wav.writeUInt16LE(1, 22)
+      wav.writeUInt32LE(sampleRate, 24)
+      wav.writeUInt32LE(sampleRate * 2, 28)
+      wav.writeUInt16LE(2, 32)
+      wav.writeUInt16LE(16, 34)
+      wav.write('data', 36)
+      wav.writeUInt32LE(bytes, 40)
+      return wav
+    }
+
+    try {
+      closeDb()
+      global.lx = { dataPath: root, config: {} } as typeof global.lx
+      initDatabase(path.join(root, 'yun-yin.db'))
+      fileCache.setCacheLocation('data')
+      const username = 'local-audio-index'
+      const dir = fileCache.getCacheDir(username, true)
+      const first = path.join(dir, 'one', 'song.wav')
+      const second = path.join(dir, 'two', 'song.wav')
+      fs.mkdirSync(path.dirname(first))
+      fs.mkdirSync(path.dirname(second))
+      fs.writeFileSync(first, makeWav(44100, 1))
+      await fileCache.syncCacheIndex(username, ['music'])
+      const [initial] = fileCache.indexManager.getAll(username, 'music')
+      expect(initial).toMatchObject({ interval: '00:01', sampleRate: 44100 })
+      fileCache.indexManager.remove(username, initial.id, 'music', initial.quality)
+      fileCache.indexManager.update(username, { ...initial, id: 'song', songmid: 'song' }, 'music')
+
+      fs.writeFileSync(first, makeWav(48000, 2))
+      fs.writeFileSync(second, makeWav(48000, 2))
+      await fileCache.syncCacheIndex(username, ['music'])
+      const entries = fileCache.indexManager
+        .getAll(username, 'music')
+        .toSorted((a, b) => a.filename.localeCompare(b.filename))
+      expect(entries).toMatchObject([
+        { id: 'song', filename: 'one/song.wav', interval: '00:02', sampleRate: 48000 },
+        { id: 'local:two/song.wav', filename: 'two/song.wav', interval: '00:02', sampleRate: 48000 },
+      ])
+      expect(entries).toHaveLength(2)
+    } finally {
+      closeDb()
+      global.lx = previousLx
+      fileCache.setCacheLocation(previousLocation)
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('should persist disk-discovered lyric state to the SQLite cache index', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-cache-index-'))
     const previousLx = (global as any).lx

@@ -50,6 +50,8 @@ export interface CacheItem {
   audioContainer?: string
   metadataWritable?: boolean
   metadataError?: string
+  metadataCheckedMtime?: number
+  metadataCheckedSize?: number
   embedLyricError?: string
   coverCheckedVersion?: number
   coverCheckedMtime?: number

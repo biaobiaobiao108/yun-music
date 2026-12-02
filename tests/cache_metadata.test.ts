@@ -9,6 +9,7 @@ import {
   detectQualityFromBitrate,
   getAudioMetadataUnsupportedStatus,
   hasUsableRemoteCover,
+  inspectAudioFile,
 } from '@/server/cacheMetadata'
 
 const removeFixture = (directory: string) => {
@@ -70,6 +71,26 @@ describe('cache metadata helpers', () => {
     expect(detectDownloadSource('https://stream.qqmusic.qq.com/song.flac')).toBe('tx')
     expect(detectDownloadSource('https://cdn.example.test/song.flac', 'custom')).toBe('custom')
     expect(detectDownloadSource('https://cdn.example.test/song.flac')).toBeUndefined()
+  })
+
+  test('distinguishes ADTS AAC from MPEG audio even when the filename ends in mp3', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yun-adts-'))
+    try {
+      const adts = Buffer.from([0xff, 0xf1, 0x50, 0x40, 0x19, 0x7f, 0xfc])
+      const aacPath = path.join(root, 'legacy.mp3')
+      fs.writeFileSync(aacPath, adts)
+      expect(await inspectAudioFile(aacPath, 'flac')).toMatchObject({
+        audioContainer: 'aac',
+        extension: '.aac',
+        quality: '128k',
+      })
+      fs.writeFileSync(aacPath, Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]), adts]))
+      expect(detectAudioContainer(aacPath)).toBe('aac')
+      fs.writeFileSync(aacPath, Buffer.from([0xff, 0xfb, 0x50, 0x40, 0x19, 0x7f, 0xfc]))
+      expect(detectAudioContainer(aacPath)).toBe('mp3')
+    } finally {
+      removeFixture(root)
+    }
   })
 
   test('derives quality from lossless metadata and lossy bitrate', () => {

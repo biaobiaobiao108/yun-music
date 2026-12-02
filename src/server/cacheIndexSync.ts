@@ -10,14 +10,12 @@ import {
   getMetadataUnsupportedMessage,
   hasUsableRemoteCover,
   hasValidEmbeddedCover,
-  needsQualityCorrection,
-  readEmbeddedCoverState,
   resolveInspectedQuality,
 } from './cacheMetadata'
 import { COVER_CHECK_VERSION, hasCachedCover } from './cacheCover'
 import { normalizeSongIdValue } from './cacheNaming'
 import { getCacheDir, normalizeCacheUsername, resolveCacheRelativePath } from './cachePaths'
-import { CACHE_LIST_SYNC_TTL, cacheListSyncState } from './cacheEvents'
+import { CACHE_LIST_SYNC_TTL, cacheListSyncState, notifyCacheChanges } from './cacheEvents'
 import { withCachePostProcess } from './cachePostProcess'
 import { currentCacheLocation, getCacheLocations, indexManager } from './cacheIndex'
 import type { CacheItem } from './cacheIndex'
@@ -28,6 +26,7 @@ const pendingCacheIndexSyncs = new Map<string, Promise<void>>()
 
 const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'music'> = ['cache', 'music']) => {
   const normalizedUsername = normalizeCacheUsername(username)
+  let changed = false
   for (const location of getCacheLocations()) {
     for (const folder of roots) {
       const index = indexManager.load(normalizedUsername, folder, location)
@@ -106,6 +105,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         const fileNameOnly = path.basename(file)
         const nameWithoutExt = path.basename(fileNameOnly, fileExtension)
 
+        const segmentsShort = nameWithoutExt.split(' - ')
         if (!existing) {
           // Not found by filename, parse the persisted naming patterns.
           const segments = nameWithoutExt.split('_-_')
@@ -116,9 +116,8 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
             songId = segments[3]
             quality = segments[4]
           } else {
-            const segmentsShort = nameWithoutExt.split(' - ')
-            // New local formats use the relative filename so same-stem files stay distinct.
-            songId = ext === '.aac' || ext === '.opus' ? file : nameWithoutExt
+            // Keep existing IDs for saved songs; newly discovered files have their own path-based ID.
+            songId = `local:${file}`
             if (segmentsShort.length >= 2) {
               songName = segmentsShort[0]
               singer = segmentsShort[1]
@@ -132,7 +131,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         }
 
         if (!songId) continue
-        const normalizedId = normalizeSongIdValue(songId, source || 'unknown')
+        let normalizedId = songId.startsWith('local:') ? songId : normalizeSongIdValue(songId, source || 'unknown')
 
         // Read each audio directory once per sync. This keeps legacy extension
         // casing support without synchronously rescanning it for every song.
@@ -164,10 +163,12 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
           existing.coverCheckedSize !== stats.size ||
           existing.hasCover === undefined ||
           (existing.coverType === 'cached' && !hasCachedCover(file, normalizedUsername, stats))
-        const metadataFileChanged = !!existing && (existing.size !== stats.size || existing.mtime !== stats.mtimeMs)
-        const currentAudioContainer =
-          existing?.audioContainer && !metadataFileChanged ? existing.audioContainer : detectAudioContainer(filePath)
-        const qualityCorrectionNeeded = !!existing && needsQualityCorrection(existing.quality, currentAudioContainer)
+        const metadataNeedsInspection =
+          !!existing && (existing.metadataCheckedSize !== stats.size || existing.metadataCheckedMtime !== stats.mtimeMs)
+        const audioContainer =
+          existing?.audioContainer && !metadataNeedsInspection
+            ? existing.audioContainer
+            : detectAudioContainer(filePath)
 
         if (
           !existing ||
@@ -177,10 +178,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
           existing.lyricSize !== lyricSize ||
           existing.subPath !== subPath ||
           needsCoverCheck ||
-          !existing.interval ||
-          existing.quality === 'unknown' ||
-          !existing.bitrate ||
-          qualityCorrectionNeeded
+          metadataNeedsInspection
         ) {
           itemChanged = true
           if (existing) {
@@ -193,72 +191,70 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
 
             if (existing.subPath !== subPath) existing.subPath = subPath
 
+            let hasEmbeddedCover = false
+            if (needsCoverCheck || metadataNeedsInspection) {
+              const item = existing
+              await withCachePostProcess(undefined, 'index metadata scan', async () => {
+                let tagger: MusicTagger | null = null
+                try {
+                  tagger = new (getMusicTagNative().MusicTagger)()
+                  await tagger.loadPath(filePath)
+                  if (needsCoverCheck) hasEmbeddedCover = hasValidEmbeddedCover(tagger.pictures)
+                  if (metadataNeedsInspection) {
+                    const duration = tagger.duration
+                    item.interval = duration ? formatPlayTime(duration / 1000) : ''
+                    item.bitrate = tagger.bitRate ?? undefined
+                    item.sampleRate = tagger.sampleRate ?? undefined
+                    item.bitDepth = tagger.bitDepth ?? undefined
+                    if (item.source === 'unknown') {
+                      item.name = tagger.title || segmentsShort[0] || nameWithoutExt
+                      item.singer = tagger.artist || segmentsShort[1] || 'Unknown'
+                      item.albumName = tagger.album || segmentsShort.slice(3).join(' - ')
+                    }
+                    const detectedQuality = detectQualityFromBitrate(item.bitrate, ext, tagger)
+                    item.quality = resolveInspectedQuality(
+                      item.source === 'unknown' ? undefined : item.quality,
+                      detectedQuality,
+                      audioContainer,
+                      tagger,
+                    )
+                    item.hasEmbedLyric = !!(tagger.lyrics && tagger.lyrics.trim().length > 10)
+                    item.metadataWritable = true
+                    item.metadataError = undefined
+                  }
+                } catch {
+                  if (metadataNeedsInspection) {
+                    item.interval = ''
+                    item.bitrate = undefined
+                    item.sampleRate = undefined
+                    item.bitDepth = undefined
+                    item.hasEmbedLyric = false
+                    item.metadataWritable = false
+                    item.metadataError = getMetadataUnsupportedMessage(audioContainer, tagger?.tagType)
+                  }
+                } finally {
+                  tagger?.dispose()
+                }
+              })
+              if (metadataNeedsInspection) {
+                existing.audioContainer = audioContainer
+                existing.metadataCheckedMtime = stats.mtimeMs
+                existing.metadataCheckedSize = stats.size
+              }
+            }
             if (needsCoverCheck) {
-              const hasEmbeddedCover = await readEmbeddedCoverState(filePath)
               const hasExternalCover = !hasEmbeddedCover && hasCachedCover(file, normalizedUsername, stats)
-              const coverType: CacheItem['coverType'] = hasEmbeddedCover
+              existing.coverType = hasEmbeddedCover
                 ? 'embedded'
                 : hasExternalCover
                   ? 'cached'
                   : hasUsableRemoteCover(existing.img)
                     ? 'remote'
                     : 'none'
-              existing.hasCover = coverType !== 'none'
-              existing.coverType = coverType
+              existing.hasCover = existing.coverType !== 'none'
               existing.coverCheckedVersion = COVER_CHECK_VERSION
               existing.coverCheckedMtime = stats.mtimeMs
               existing.coverCheckedSize = stats.size
-            }
-
-            const metadataNeedsInspection =
-              !existing.interval ||
-              existing.quality === 'unknown' ||
-              !existing.bitrate ||
-              existing.hasEmbedLyric === undefined ||
-              existing.metadataWritable === undefined ||
-              qualityCorrectionNeeded
-            if (metadataNeedsInspection && (existing.metadataWritable !== false || metadataFileChanged)) {
-              const metadataItem = existing
-              await withCachePostProcess(undefined, 'index metadata scan', async () => {
-                let tagger: MusicTagger | null = null
-                try {
-                  tagger = new (getMusicTagNative().MusicTagger)()
-                  await tagger.loadPath(filePath)
-                  const dur = tagger.duration
-                  if (dur && !metadataItem.interval) metadataItem.interval = formatPlayTime(dur / 1000)
-                  metadataItem.bitrate = tagger.bitRate ?? undefined
-                  metadataItem.sampleRate = tagger.sampleRate ?? undefined
-                  metadataItem.bitDepth = tagger.bitDepth ?? undefined
-                  if (!metadataItem.quality || metadataItem.quality === 'unknown' || qualityCorrectionNeeded) {
-                    const detectedQuality = detectQualityFromBitrate(tagger.bitRate ?? undefined, ext, tagger)
-                    metadataItem.quality = resolveInspectedQuality(
-                      metadataItem.quality,
-                      detectedQuality,
-                      currentAudioContainer,
-                      tagger,
-                    )
-                  }
-                  if (metadataItem.hasEmbedLyric === undefined) {
-                    const lyricsInTag = tagger.lyrics
-                    metadataItem.hasEmbedLyric = !!(lyricsInTag && lyricsInTag.trim().length > 10)
-                  }
-                  metadataItem.audioContainer = currentAudioContainer
-                  metadataItem.metadataWritable = true
-                  metadataItem.metadataError = undefined
-                } catch {
-                  metadataItem.audioContainer = currentAudioContainer
-                  metadataItem.metadataWritable = false
-                  metadataItem.metadataError = getMetadataUnsupportedMessage(
-                    metadataItem.audioContainer,
-                    tagger?.tagType,
-                  )
-                  metadataItem.hasEmbedLyric = false
-                } finally {
-                  try {
-                    tagger?.dispose()
-                  } catch {}
-                }
-              })
             }
             finalQuality = existing.quality
           } else {
@@ -269,8 +265,6 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
             let hasEmbedLyric = false
             let metadataWritable = false
             let metadataError: string | undefined
-            const audioContainer = detectAudioContainer(filePath)
-
             await withCachePostProcess(undefined, 'index metadata scan', async () => {
               let tagger: MusicTagger | null = null
               try {
@@ -330,6 +324,8 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
               audioContainer,
               metadataWritable,
               metadataError,
+              metadataCheckedMtime: stats.mtimeMs,
+              metadataCheckedSize: stats.size,
               coverCheckedVersion: COVER_CHECK_VERSION,
               coverCheckedMtime: stats.mtimeMs,
               coverCheckedSize: stats.size,
@@ -340,7 +336,16 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
           }
         }
 
-        const compositeKey = `${normalizedId}_${finalQuality || 'unknown'}`
+        let compositeKey = `${normalizedId}_${finalQuality || 'unknown'}`
+        const owner = index.get(compositeKey)
+        if (existing && owner && owner.filename !== file) {
+          // Preserve the original row even when two files share a provider ID and quality.
+          normalizedId = `local:${file}`
+          compositeKey = `${normalizedId}_${finalQuality || 'unknown'}`
+          existing.id = normalizedId
+          if (existing.source === 'unknown') existing.songmid = normalizedId
+          itemChanged = true
+        }
         if (oldKey) existingKeysInIndex.delete(oldKey)
 
         if (oldKey && oldKey !== compositeKey) {
@@ -354,10 +359,11 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         // `load()`. Write each changed item explicitly so disk discovery
         // repairs lyric/cover flags in the actual database.
         if (itemChanged && existing && fs.existsSync(filePath)) {
+          indexManager.update(normalizedUsername, existing, folder, location, true)
           if (oldKey && oldKey !== compositeKey && originalItemId && originalItemQuality) {
             indexManager.remove(normalizedUsername, originalItemId, folder, originalItemQuality, location)
           }
-          indexManager.update(normalizedUsername, existing, folder, location)
+          changed = true
         }
 
         await new Promise(resolve => setImmediate(resolve))
@@ -392,7 +398,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
             index.set(key, latestItem)
             continue
           }
-          indexManager.remove(normalizedUsername, staleItem.id, folder, staleItem.quality, location)
+          if (indexManager.remove(normalizedUsername, staleItem.id, folder, staleItem.quality, location)) changed = true
         }
         index.delete(key)
       }
@@ -403,11 +409,12 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
     syncState.lastSync = Date.now()
     cacheListSyncState.set(syncKey, syncState)
   }
+  if (changed) notifyCacheChanges(normalizedUsername)
 }
 
 export const syncCacheIndex = async (username?: string, roots: Array<'cache' | 'music'> = ['cache', 'music']) => {
   const normalizedUsername = normalizeCacheUsername(username)
-  const syncKey = `${currentCacheLocation}:${normalizedUsername}:${roots.join(',')}`
+  const syncKey = `${normalizedUsername}:${roots.toSorted().join(',')}`
   const pending = pendingCacheIndexSyncs.get(syncKey)
   if (pending) return pending
   if (!beginDataRequest()) return
@@ -422,25 +429,24 @@ export const syncCacheIndex = async (username?: string, roots: Array<'cache' | '
   }
 }
 
-export const scheduleCacheIndexSync = (username?: string): void => {
+export const scheduleCacheIndexSync = (username?: string): Promise<void> | undefined => {
   const normalizedUsername = normalizeCacheUsername(username)
   const syncKey = `${currentCacheLocation}:${normalizedUsername}`
   const syncState = cacheListSyncState.get(syncKey) || { lastSync: 0 }
-  if (syncState.pending || Date.now() - syncState.lastSync <= CACHE_LIST_SYNC_TTL) {
-    cacheListSyncState.set(syncKey, syncState)
-    return
-  }
+  if (syncState.pending) return syncState.pending
+  if (Date.now() - syncState.lastSync <= CACHE_LIST_SYNC_TTL) return
 
-  syncState.pending = syncCacheIndex(normalizedUsername)
+  const pending = syncCacheIndex(normalizedUsername)
+  syncState.pending = pending
+  cacheListSyncState.set(syncKey, syncState)
+  void pending
     .catch(error => {
       console.error(`[fileCache] background index sync failed for ${normalizedUsername}:`, error)
     })
     .finally(() => {
-      const current = cacheListSyncState.get(syncKey)
-      if (current === syncState) {
-        syncState.pending = undefined
-        cacheListSyncState.set(syncKey, syncState)
-      }
+      if (cacheListSyncState.get(syncKey) !== syncState) return
+      syncState.pending = undefined
+      cacheListSyncState.set(syncKey, syncState)
     })
-  cacheListSyncState.set(syncKey, syncState)
+  return pending
 }
