@@ -53,6 +53,14 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/server/routes/customSourceHandlers/**/*.ts', 'src/runtime/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      'no-console': 'error',
+      'no-empty': ['error', { allowEmptyCatch: false }],
+    },
+  },
+  {
     files: ['**/*.{js,cjs,mjs}'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',

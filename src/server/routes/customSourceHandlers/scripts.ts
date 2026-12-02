@@ -1,7 +1,9 @@
 import * as fs from 'fs'
 import * as path from 'path'
-import { extractMetadata, initUserApis, loadUserApi } from '../../userApi'
+import { extractMetadata, initUserApis, loadUserApi, type UserApiInfo } from '../../userApi'
 import { sanitizeSourceError } from '../../services/customSources/catalog'
+import { appLog } from '@/utils/log4js'
+import type { CustomSourceEntry } from '../../services/customSources/types'
 import type { HttpContext } from '../../core'
 import { toUserMessage } from '../../core/context'
 import { assertSafePathSegment } from '@/utils/pathSecurity'
@@ -14,6 +16,20 @@ import {
   writeTextFileAtomic,
 } from '../../services/customSourceStore'
 import { getRequestedOwner, readBody, requireAdmin } from './shared'
+
+const temporaryApiInfo = (id: string, script: string, metadata: Partial<UserApiInfo>): UserApiInfo => ({
+  id,
+  script,
+  enabled: false,
+  name: metadata.name ?? '',
+  description: metadata.description ?? '',
+  version: metadata.version ?? '',
+  author: metadata.author ?? '',
+  homepage: metadata.homepage ?? '',
+  sources: {},
+  owner: 'temp',
+  persist: false,
+})
 
 export async function handleValidate(ctx: HttpContext): Promise<Response> {
   try {
@@ -28,14 +44,7 @@ export async function handleValidate(ctx: HttpContext): Promise<Response> {
     const metadata = extractMetadata(script)
 
     // 尝试加载验证
-    const result = await loadUserApi({
-      id: 'temp_validation',
-      script,
-      enabled: false,
-      ...metadata,
-      owner: 'temp', // 临时验证 owner
-      persist: false,
-    } as any)
+    const result = await loadUserApi(temporaryApiInfo('temp_validation', script, metadata))
 
     try {
       if (result.success) {
@@ -64,8 +73,8 @@ export async function handleValidate(ctx: HttpContext): Promise<Response> {
     } finally {
       if (result.success) await result.apiInstance?.dispose?.()
     }
-  } catch (err: any) {
-    return ctx.json({ valid: false, error: err.message }, 400)
+  } catch (err) {
+    return ctx.json({ valid: false, error: err instanceof Error ? err.message : String(err) }, 400)
   }
 }
 
@@ -76,14 +85,7 @@ async function getScriptInfo(scriptContent: string) {
   // 试运行脚本以获取支持的源
   let supportedSources: string[] = []
   try {
-    const result = await loadUserApi({
-      id: 'temp_analysis_' + Date.now(),
-      script: scriptContent,
-      enabled: false,
-      ...metadata,
-      owner: 'temp',
-      persist: false,
-    } as any)
+    const result = await loadUserApi(temporaryApiInfo(`temp_analysis_${Date.now()}`, scriptContent, metadata))
 
     try {
       if (result.success && result.apiInstance?.info?.sources) {
@@ -92,8 +94,8 @@ async function getScriptInfo(scriptContent: string) {
     } finally {
       if (result.success) await result.apiInstance?.dispose?.()
     }
-  } catch (e: any) {
-    console.warn('[CustomSource] 分析脚本支持源失败:', e.message)
+  } catch (error) {
+    appLog.warn('[CustomSource] 分析脚本支持源失败:', error instanceof Error ? error.message : error)
   }
 
   return { metadata, supportedSources }
@@ -127,7 +129,7 @@ export async function handleUpload(ctx: HttpContext): Promise<Response> {
       assertSafePathSegment(id, 'source filename')
       const scriptPath = path.join(sourcesDir, id)
 
-      let sources: any[] = []
+      let sources: CustomSourceEntry[] = []
       if (fs.existsSync(metaPath)) sources = JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
       if (sources.find(s => s.id === id)) {
         throw new Error(`源 "${metadata.name || filename}" 已存在于 [${targetOwner}]`)
@@ -138,7 +140,7 @@ export async function handleUpload(ctx: HttpContext): Promise<Response> {
         sources.push({
           id,
           name: metadata.name || filename,
-          version: metadata.version || '1.0.0',
+          version: String(metadata.version || '1.0.0'),
           author: metadata.author || '未知',
           description: metadata.description || '',
           homepage: metadata.homepage || '',
@@ -151,7 +153,9 @@ export async function handleUpload(ctx: HttpContext): Promise<Response> {
       } catch (error) {
         try {
           fs.unlinkSync(scriptPath)
-        } catch {}
+        } catch (cleanupError) {
+          appLog.warn('[CustomSource] 清理上传失败的脚本文件失败:', cleanupError)
+        }
         throw error
       }
 
@@ -159,8 +163,8 @@ export async function handleUpload(ctx: HttpContext): Promise<Response> {
     })
 
     return ctx.json({ success: true, id, metadata, supportedSources, owner: targetOwner })
-  } catch (err: any) {
-    console.error('[CustomSource] Upload error:', err)
+  } catch (err) {
+    appLog.error('[CustomSource] Upload error:', err)
     return ctx.json({ success: false, error: toUserMessage(err, '上传音源失败，请稍后重试') }, 500)
   }
 }
@@ -238,7 +242,7 @@ export async function handleImport(ctx: HttpContext): Promise<Response> {
       assertSafePathSegment(id, 'source filename')
       const scriptPath = path.join(sourcesDir, id)
 
-      let sources: any[] = []
+      let sources: CustomSourceEntry[] = []
       if (fs.existsSync(metaPath)) sources = JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
       if (sources.find(s => s.id === id)) {
         throw new Error(`源 "${displayName}" 已存在于 [${targetOwner}]`)
@@ -249,7 +253,7 @@ export async function handleImport(ctx: HttpContext): Promise<Response> {
         sources.push({
           id,
           name: metadata.name || filename,
-          version: metadata.version || '1.0.0',
+          version: String(metadata.version || '1.0.0'),
           author: metadata.author || '未知',
           description: metadata.description || '',
           homepage: metadata.homepage || '',
@@ -263,7 +267,9 @@ export async function handleImport(ctx: HttpContext): Promise<Response> {
       } catch (error) {
         try {
           fs.unlinkSync(scriptPath)
-        } catch {}
+        } catch (cleanupError) {
+          appLog.warn('[CustomSource] 清理导入失败的脚本文件失败:', cleanupError)
+        }
         throw error
       }
 
@@ -271,9 +277,9 @@ export async function handleImport(ctx: HttpContext): Promise<Response> {
     })
 
     return ctx.json({ success: true, filename: displayName, id, metadata, supportedSources, owner: targetOwner })
-  } catch (err: any) {
-    const message = sanitizeSourceError(err?.message) || '远程音源导入失败'
-    console.error('[CustomSource] Import error:', message)
+  } catch (err) {
+    const message = sanitizeSourceError(err instanceof Error ? err.message : err) || '远程音源导入失败'
+    appLog.error('[CustomSource] Import error:', message)
     return ctx.json({ success: false, error: message }, 500)
   }
 }
@@ -297,7 +303,7 @@ export async function handleUpdate(ctx: HttpContext): Promise<Response> {
       const metaPath = path.join(sourcesDir, 'sources.json')
       if (!fs.existsSync(metaPath)) throw new Error('源不存在')
       const sources = JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
-      const source = sources.find((entry: any) => entry.id === targetId)
+      const source = sources.find((entry: CustomSourceEntry) => entry.id === targetId)
       if (!source) throw new Error('源不存在')
       const storedUrl = typeof source.sourceUrl === 'string' ? source.sourceUrl.trim() : ''
       const sourceUrl = overrideUrl || storedUrl
@@ -317,7 +323,7 @@ export async function handleUpdate(ctx: HttpContext): Promise<Response> {
       const metaPath = path.join(sourcesDir, 'sources.json')
       if (!fs.existsSync(metaPath)) throw new Error('源不存在')
       const sources = JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
-      const sourceIndex = sources.findIndex((entry: any) => entry.id === targetId)
+      const sourceIndex = sources.findIndex((entry: CustomSourceEntry) => entry.id === targetId)
       if (sourceIndex < 0) throw new Error('源不存在')
       const source = sources[sourceIndex]
       const currentStoredUrl = typeof source.sourceUrl === 'string' ? source.sourceUrl.trim() : ''
@@ -356,9 +362,9 @@ export async function handleUpdate(ctx: HttpContext): Promise<Response> {
 
       return ctx.json({ success: true, id: targetId, name: updatedSource.name, owner: targetOwner })
     })
-  } catch (err: any) {
-    const message = sanitizeSourceError(err?.message) || '远程音源更新失败'
-    console.error('[CustomSource] Update error:', message)
+  } catch (err) {
+    const message = sanitizeSourceError(err instanceof Error ? err.message : err) || '远程音源更新失败'
+    appLog.error('[CustomSource] Update error:', message)
     return ctx.json({ success: false, error: message }, 500)
   }
 }

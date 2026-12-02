@@ -2,6 +2,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { getApiStatus, initUserApis } from '../../userApi'
 import { sanitizeSourceError } from '../../services/customSources/catalog'
+import { appLog } from '@/utils/log4js'
+import type { CustomSourceEntry } from '../../services/customSources/types'
 import type { HttpContext } from '../../core'
 import { toUserMessage } from '../../core/context'
 import { verifyAdminAuth } from '../../auth'
@@ -18,8 +20,8 @@ import {
 import { getRequestedOwner, readBody, requireAdmin, sanitizeSourceForClient } from './shared'
 
 export async function handleList(ctx: HttpContext, username: string): Promise<Response> {
-  const openSources: any[] = []
-  const userSources: any[] = []
+  const openSources: CustomSourceEntry[] = []
+  const userSources: CustomSourceEntry[] = []
 
   // 1. 读取 Open 源
   const openSourcesDir = getSourceDir('open') // -> .../_open
@@ -28,12 +30,14 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
   if (fs.existsSync(openMetaPath)) {
     try {
       const parsedOpenSources = JSON.parse(fs.readFileSync(openMetaPath, 'utf-8'))
-      parsedOpenSources.forEach((s: any) => {
+      parsedOpenSources.forEach((s: CustomSourceEntry) => {
         s.owner = 'open'
         s.isPublic = true
         openSources.push(s)
       })
-    } catch (e) {}
+    } catch (error) {
+      appLog.warn('[CustomSource] 读取公开源元数据失败:', error)
+    }
   }
 
   // 2. 读取 User 源 (如果有)
@@ -44,20 +48,22 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
     if (fs.existsSync(userMetaPath)) {
       try {
         const parsedUserSources = JSON.parse(fs.readFileSync(userMetaPath, 'utf-8'))
-        parsedUserSources.forEach((s: any) => {
+        parsedUserSources.forEach((s: CustomSourceEntry) => {
           s.owner = username
           s.isPublic = false
           userSources.push(s)
         })
-      } catch (e) {}
+      } catch (error) {
+        appLog.warn(`[CustomSource] 读取用户 ${username} 的源元数据失败:`, error)
+      }
     }
   }
 
   // 合并列表：如果公开源和用户源存在相同ID，则排除公开源
-  const allSources: any[] = []
+  const allSources: CustomSourceEntry[] = []
   const userSourceIds = new Set(userSources.map(s => s.id))
 
-  openSources.forEach((s: any) => {
+  openSources.forEach((s: CustomSourceEntry) => {
     if (!userSourceIds.has(s.id)) {
       allSources.push(s)
     }
@@ -67,7 +73,7 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
 
   // 补充运行时状态
   const allowRemoteUpdate = verifyAdminAuth(ctx.request)
-  const enrichedSources = allSources.map((source: any) => {
+  const enrichedSources = allSources.map((source: CustomSourceEntry) => {
     const safeSource = sanitizeSourceForClient(source, allowRemoteUpdate)
     // 合并运行时状态
     const status = getApiStatus(String(safeSource.owner || ''), String(safeSource.id || ''))
@@ -98,7 +104,9 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
   if (fs.existsSync(orderPath)) {
     try {
       order = JSON.parse(fs.readFileSync(orderPath, 'utf-8'))
-    } catch (e) {}
+    } catch (error) {
+      appLog.warn('[CustomSource] 读取源排序失败:', error)
+    }
   }
 
   if (order.length > 0) {
@@ -159,8 +167,8 @@ export async function handleToggle(ctx: HttpContext): Promise<Response> {
       const sourcesDir = getSourceDir(targetOwner)
       const metaPath = path.join(sourcesDir, 'sources.json')
 
-      let target: any = null
-      let sources: any[] = []
+      let target: CustomSourceEntry | null = null
+      let sources: CustomSourceEntry[] = []
 
       if (!fs.existsSync(sourcesDir)) {
         fs.mkdirSync(sourcesDir, { recursive: true })
@@ -168,7 +176,7 @@ export async function handleToggle(ctx: HttpContext): Promise<Response> {
 
       if (fs.existsSync(metaPath)) {
         sources = JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
-        target = sources.find((s: any) => s.id === targetId)
+        target = sources.find((s: CustomSourceEntry) => s.id === targetId) ?? null
       }
 
       if (!target) {
@@ -190,8 +198,8 @@ export async function handleToggle(ctx: HttpContext): Promise<Response> {
       await initUserApis(targetOwner)
       return ctx.json({ success: true, enabled: target.enabled })
     })
-  } catch (err: any) {
-    console.error('[CustomSource] Toggle error:', err)
+  } catch (err) {
+    appLog.error('[CustomSource] Toggle error:', err)
     return ctx.fail(500, toUserMessage(err, '切换音源状态失败，请稍后重试'))
   }
 }
@@ -235,12 +243,15 @@ export async function handleReorder(ctx: HttpContext): Promise<Response> {
 
       if (fs.existsSync(metaPath)) {
         const sources = JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
-        const currentSourcesMap = new Map(sources.map((s: any) => [s.id, s]))
-        const newSources: any[] = []
+        const currentSourcesMap = new Map<string, CustomSourceEntry>(
+          sources.map((s: CustomSourceEntry) => [s.id, s] as const),
+        )
+        const newSources: CustomSourceEntry[] = []
 
         for (const id of sourceIds) {
           if (currentSourcesMap.has(id)) {
-            newSources.push(currentSourcesMap.get(id))
+            const source = currentSourcesMap.get(id)
+            if (source) newSources.push(source)
             currentSourcesMap.delete(id)
           }
         }
@@ -255,8 +266,8 @@ export async function handleReorder(ctx: HttpContext): Promise<Response> {
 
       return ctx.json({ success: true })
     })
-  } catch (err: any) {
-    console.error('[CustomSource] Reorder error:', err)
+  } catch (err) {
+    appLog.error('[CustomSource] Reorder error:', err)
     return ctx.fail(500, toUserMessage(err, '音源排序保存失败，请稍后重试'))
   }
 }
@@ -295,7 +306,7 @@ export async function handleDelete(ctx: HttpContext): Promise<Response> {
 
       if (fs.existsSync(metaPath)) {
         sources = JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
-        if (sources.find((s: any) => s.id === targetId)) {
+        if (sources.find((s: CustomSourceEntry) => s.id === targetId)) {
           found = true
         }
       }
@@ -306,7 +317,7 @@ export async function handleDelete(ctx: HttpContext): Promise<Response> {
 
         if (fs.existsSync(openMetaPath)) {
           const openSources = JSON.parse(fs.readFileSync(openMetaPath, 'utf-8'))
-          if (openSources.find((s: any) => s.id === targetId)) {
+          if (openSources.find((s: CustomSourceEntry) => s.id === targetId)) {
             targetOwner = 'open'
             sourcesDir = openSourcesDir
             metaPath = openMetaPath
@@ -328,7 +339,7 @@ export async function handleDelete(ctx: HttpContext): Promise<Response> {
       }
 
       const scriptPath = path.join(sourcesDir, targetId)
-      sources = sources.filter((s: any) => s.id !== targetId)
+      sources = sources.filter((s: CustomSourceEntry) => s.id !== targetId)
 
       // 先原子提交元数据，再删除脚本；元数据写失败时保留脚本，避免数据丢失。
       writeJsonFileAtomic(metaPath, sources)
@@ -345,8 +356,8 @@ export async function handleDelete(ctx: HttpContext): Promise<Response> {
               order.filter(id => id !== targetId),
             )
           }
-        } catch (error: any) {
-          console.warn('[CustomSource] 清理源排序引用失败:', error?.message || error)
+        } catch (error) {
+          appLog.warn('[CustomSource] 清理源排序引用失败:', error instanceof Error ? error.message : error)
         }
       }
 
@@ -359,8 +370,8 @@ export async function handleDelete(ctx: HttpContext): Promise<Response> {
               delete states[targetId]
               writeJsonFileAtomic(statesPath, states)
             }
-          } catch (error: any) {
-            console.warn('[CustomSource] 清理源状态引用失败:', error?.message || error)
+          } catch (error) {
+            appLog.warn('[CustomSource] 清理源状态引用失败:', error instanceof Error ? error.message : error)
           }
         }
       }
@@ -370,8 +381,8 @@ export async function handleDelete(ctx: HttpContext): Promise<Response> {
 
       return ctx.json({ success: true, id: targetId, owner: targetOwner })
     })
-  } catch (err: any) {
-    console.error('[CustomSource] Delete error:', err)
+  } catch (err) {
+    appLog.error('[CustomSource] Delete error:', err)
     return ctx.fail(500, toUserMessage(err, '删除音源失败，请稍后重试'))
   }
 }
@@ -403,14 +414,17 @@ export async function handleAssign(ctx: HttpContext): Promise<Response> {
       if (!fs.existsSync(sourceMetaPath) || !fs.existsSync(sourceScriptPath)) throw new Error('源不存在')
       const sourceEntries = JSON.parse(fs.readFileSync(sourceMetaPath, 'utf-8'))
       if (!Array.isArray(sourceEntries)) throw new Error('源元数据格式无效')
-      const sourceEntry = sourceEntries.find((entry: any) => entry?.id === targetId)
+      const sourceEntry = sourceEntries.find((entry: CustomSourceEntry) => entry?.id === targetId)
       if (!sourceEntry) throw new Error('源不存在')
 
       const destinationEntries = fs.existsSync(destinationMetaPath)
         ? JSON.parse(fs.readFileSync(destinationMetaPath, 'utf-8'))
         : []
       if (!Array.isArray(destinationEntries)) throw new Error('目标源元数据格式无效')
-      if (destinationEntries.some((entry: any) => entry?.id === targetId) || fs.existsSync(destinationScriptPath)) {
+      if (
+        destinationEntries.some((entry: CustomSourceEntry) => entry?.id === targetId) ||
+        fs.existsSync(destinationScriptPath)
+      ) {
         throw new Error('目标作用域已存在同名音源')
       }
 
@@ -431,7 +445,7 @@ export async function handleAssign(ctx: HttpContext): Promise<Response> {
         writeJsonFileAtomic(destinationMetaPath, [...destinationEntries, { ...sourceEntry }])
         writeJsonFileAtomic(
           sourceMetaPath,
-          sourceEntries.filter((entry: any) => entry?.id !== targetId),
+          sourceEntries.filter((entry: CustomSourceEntry) => entry?.id !== targetId),
         )
 
         const destinationOrder = fs.existsSync(destinationOrderPath)
@@ -450,8 +464,10 @@ export async function handleAssign(ctx: HttpContext): Promise<Response> {
               delete states[targetId]
               writeJsonFileAtomic(statesPath, states)
             }
-          } catch (error: any) {
-            throw new Error(`清理音源状态失败：${error?.message || error}`, { cause: error })
+          } catch (error) {
+            throw new Error(`清理音源状态失败：${error instanceof Error ? error.message : String(error)}`, {
+              cause: error,
+            })
           }
         }
         fs.unlinkSync(sourceScriptPath)
@@ -469,8 +485,8 @@ export async function handleAssign(ctx: HttpContext): Promise<Response> {
       }
       return ctx.json({ success: true, id: targetId, fromOwner: sourceOwner, toOwner: destinationOwner })
     })
-  } catch (err: any) {
-    console.error('[CustomSource] Assign error:', err)
+  } catch (err) {
+    appLog.error('[CustomSource] Assign error:', err)
     return ctx.fail(500, toUserMessage(err, '转移音源归属失败，请稍后重试'))
   }
 }

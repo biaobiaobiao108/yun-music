@@ -63,3 +63,4 @@ export const initLogger = () => {
 export const startupLog = log4js.getLogger('startup')
 export const accessLog = log4js.getLogger('access')
 export const loginLog = log4js.getLogger('login')
+export const appLog = log4js.getLogger('app')
