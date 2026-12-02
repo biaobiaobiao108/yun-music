@@ -1,21 +1,9 @@
 import { describe, expect, it } from 'bun:test'
-import fs from 'node:fs'
-import path from 'node:path'
 import { reorderCustomSourceIds } from '../frontend/admin/src/react/custom-source-order'
 import { readPlayerStyleSource } from './player_style_source'
+import { readSource } from './source_bundle'
 
-const root = path.join(import.meta.dir, '..')
-const playerViewModules = [
-  'search_views.tsx',
-  'collection_views.tsx',
-  'immersive_lyrics_view.tsx',
-  'player_dialogs.tsx',
-].map(file => `frontend/player/src/react/${file}`)
-const read = (file: string) => {
-  const source = fs.readFileSync(path.join(root, file), 'utf8')
-  if (file !== 'frontend/player/src/react/views.tsx') return source
-  return [source, ...playerViewModules.map(module => fs.readFileSync(path.join(root, module), 'utf8'))].join('\n')
-}
+const read = readSource
 
 describe('React admin frontend', () => {
   it('moves custom sources before or after a dropped row without corrupting the order', () => {

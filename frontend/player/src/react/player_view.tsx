@@ -10,9 +10,13 @@ import {
 } from './library_views'
 import type { PlayerDetail, PlayerTab } from './types'
 
-const SongListView = lazy(() => import('./heavy_views').then(module => ({ default: module.SongListView })))
-const LeaderboardView = lazy(() => import('./heavy_views').then(module => ({ default: module.LeaderboardView })))
-const LocalMusicView = lazy(() => import('./heavy_views').then(module => ({ default: module.LocalMusicView })))
+const SongListView = lazy(() => import('./heavy_views/song_list').then(module => ({ default: module.SongListView })))
+const LeaderboardView = lazy(() =>
+  import('./heavy_views/leaderboard').then(module => ({ default: module.LeaderboardView })),
+)
+const LocalMusicView = lazy(() =>
+  import('./heavy_views/local_music').then(module => ({ default: module.LocalMusicView })),
+)
 const FavoritesView = lazy(() => import('./collection_views').then(module => ({ default: module.FavoritesView })))
 const SearchDetailView = lazy(() => import('./search_views').then(module => ({ default: module.SearchDetailView })))
 const SearchView = lazy(() => import('./search_views').then(module => ({ default: module.SearchView })))

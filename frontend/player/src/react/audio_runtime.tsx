@@ -9,8 +9,7 @@ import {
   useRecentStore,
   useSettingsStore,
 } from './store'
-import { songAlbum, songArtist, songImage, songKey, songTitle, type Song } from './types'
-import { safeImageUrl } from '../../../shared/src/runtime'
+import { songKey, type Song } from './types'
 import { emitPlaybackService } from './playback_service'
 import {
   buildPlaybackUrl,
@@ -24,78 +23,17 @@ import { beginSeek, isSeekSettled, readMediaClock, resolveMediaClock, type SeekH
 import { clearPlayerPerformanceMark, markPlayerPerformance, measurePlayerPerformance } from './performance'
 import { PlaybackSession } from './playback_session'
 import { playbackSourceResolver } from './source_resolver'
+import {
+  setMediaSessionPlaybackState,
+  syncMediaSessionMetadata,
+  useMediaSessionIntegration,
+} from './audio/media_session'
+import { useScreenWakeLock } from './audio/wake_lock'
 
 const QUALITY_FALLBACKS = ['hires', 'flac', '320k', '128k']
 const CROSSFADE_DURATION_MS = 300
 /** Store/React publish cadence for playback progress; shared by events and the timer. */
 const PROGRESS_EMIT_INTERVAL_MS = 200
-
-type ScreenWakeLockSentinel = {
-  release: () => Promise<void>
-  addEventListener: (type: 'release', listener: () => void, options?: AddEventListenerOptions | boolean) => void
-}
-type WakeLockNavigator = Navigator & {
-  wakeLock?: { request: (type: 'screen') => Promise<ScreenWakeLockSentinel> }
-}
-
-function setMediaSessionPlaybackState(state: MediaSessionPlaybackState): void {
-  if (!('mediaSession' in navigator)) return
-  try {
-    if (navigator.mediaSession.playbackState !== state) navigator.mediaSession.playbackState = state
-  } catch {
-    /* media session may be unavailable in this context */
-  }
-}
-
-function syncMediaSessionMetadata(song: Song | null): void {
-  if (!('mediaSession' in navigator)) return
-  if (!song) {
-    navigator.mediaSession.metadata = null
-    setMediaSessionPlaybackState('none')
-    try {
-      navigator.mediaSession.setPositionState?.()
-    } catch {}
-    return
-  }
-  const artwork = safeImageUrl(songImage(song))
-  const title = songTitle(song)
-  const artist = songArtist(song)
-  const album = songAlbum(song)
-  try {
-    const artworkUrl = new URL(artwork, document.baseURI).href
-    const current = navigator.mediaSession.metadata
-    if (
-      current?.title === title &&
-      current.artist === artist &&
-      current.album === album &&
-      current.artwork[0]?.src === artworkUrl
-    )
-      return
-    if (typeof MediaMetadata === 'undefined') return
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title,
-      artist,
-      album,
-      artwork: [
-        { src: artworkUrl, sizes: '512x512' },
-        { src: artworkUrl, sizes: '256x256' },
-        { src: artworkUrl, sizes: '128x128' },
-      ],
-    })
-  } catch {
-    try {
-      if (typeof MediaMetadata !== 'undefined') {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title,
-          artist,
-          album,
-        })
-      }
-    } catch {
-      // Ignore MediaMetadata failures in constrained or unsupported environments.
-    }
-  }
-}
 
 export function AudioRuntime() {
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -241,54 +179,7 @@ export function AudioRuntime() {
     playbackStatusKey.current = ''
   }, [session, userName])
 
-  useEffect(() => {
-    if (!keepScreenAwake || !isPlaying) return
-    let disposed = false
-    let requesting = false
-    let sentinel: ScreenWakeLockSentinel | null = null
-    const wakeLock = (navigator as WakeLockNavigator).wakeLock
-    if (!wakeLock) return
-
-    const release = () => {
-      const active = sentinel
-      sentinel = null
-      if (active) void active.release().catch(() => undefined)
-    }
-    const request = async () => {
-      if (disposed || requesting || sentinel || document.visibilityState !== 'visible') return
-      requesting = true
-      try {
-        const active = await wakeLock.request('screen')
-        if (disposed || document.visibilityState !== 'visible') {
-          void active.release().catch(() => undefined)
-          return
-        }
-        sentinel = active
-        active.addEventListener(
-          'release',
-          () => {
-            if (sentinel === active) sentinel = null
-          },
-          { once: true },
-        )
-      } catch {
-        // The browser or operating system may deny a screen wake lock.
-      } finally {
-        requesting = false
-      }
-    }
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') void request()
-      else release()
-    }
-    document.addEventListener('visibilitychange', onVisibilityChange)
-    void request()
-    return () => {
-      disposed = true
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-      release()
-    }
-  }, [isPlaying, keepScreenAwake])
+  useScreenWakeLock(keepScreenAwake && isPlaying)
 
   const prefetchNext = () => {
     const state = usePlaybackStore.getState()
@@ -1229,76 +1120,7 @@ export function AudioRuntime() {
         notify('浏览器阻止了自动播放，请点击播放按钮')
     })
   }, [isPlaying, notify, session, setPlaying])
-  useEffect(() => {
-    if (!('mediaSession' in navigator)) return
-    const mediaSession = navigator.mediaSession
-    const setActionHandler = (
-      action: MediaSessionAction,
-      handler: ((details: MediaSessionActionDetails) => void) | null,
-    ) => {
-      try {
-        mediaSession.setActionHandler?.(action, handler)
-      } catch {
-        /* action is not supported by this browser */
-      }
-    }
-    const actions: MediaSessionAction[] = ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto', 'stop']
-    setActionHandler('play', () => {
-      const state = usePlaybackStore.getState()
-      if (!state.isPlaying) state.toggle()
-    })
-    setActionHandler('pause', () => {
-      const state = usePlaybackStore.getState()
-      if (state.isPlaying) state.toggle()
-    })
-    setActionHandler('stop', () => {
-      const state = usePlaybackStore.getState()
-      if (state.isPlaying) state.toggle()
-    })
-    setActionHandler('seekto', (details: any) => {
-      if (typeof details?.seekTime === 'number' && Number.isFinite(details.seekTime)) {
-        usePlaybackStore.getState().seek(details.seekTime)
-      }
-    })
-    const registerTrackActions = () => {
-      setActionHandler('seekbackward', null)
-      setActionHandler('seekforward', null)
-      setActionHandler('previoustrack', () => usePlaybackStore.getState().previous())
-      setActionHandler('nexttrack', () => usePlaybackStore.getState().next())
-    }
-    // Safari can publish its default seek commands when playback becomes active.
-    const audio = audioRef.current
-    audio?.addEventListener('playing', registerTrackActions)
-    registerTrackActions()
-    return () => {
-      audio?.removeEventListener('playing', registerTrackActions)
-      actions.forEach(action => setActionHandler(action, null))
-      setActionHandler('seekbackward', null)
-      setActionHandler('seekforward', null)
-    }
-  }, [])
-  useEffect(() => {
-    if (!('mediaSession' in navigator)) return
-    syncMediaSessionMetadata(currentSong)
-    if (currentSong) setMediaSessionPlaybackState(usePlaybackStore.getState().isPlaying ? 'playing' : 'paused')
-  }, [currentSong])
-  useEffect(() => {
-    if (!('mediaSession' in navigator)) return
-    const refresh = () => {
-      const audio = audioRef.current
-      const song = usePlaybackStore.getState().currentSong
-      if (song && audio && !audio.paused) {
-        syncMediaSessionMetadata(song)
-        setMediaSessionPlaybackState('playing')
-      }
-    }
-    document.addEventListener('visibilitychange', refresh)
-    window.addEventListener('pageshow', refresh)
-    return () => {
-      document.removeEventListener('visibilitychange', refresh)
-      window.removeEventListener('pageshow', refresh)
-    }
-  }, [])
+  useMediaSessionIntegration(currentSong, audioRef)
   return (
     <>
       <audio ref={audioRef} preload="metadata" aria-label="音乐播放器" />

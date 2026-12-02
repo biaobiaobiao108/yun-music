@@ -1,24 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import fs from 'node:fs'
-import path from 'node:path'
 import { DEFAULT_SETTINGS, MUSIC_SOURCE_OPTIONS, normalizeMusicSource } from '../frontend/player/src/react/store/shared'
 import { usePlayerUiStore } from '../frontend/player/src/react/store/ui'
 import { readPlayerStyleSource } from './player_style_source'
+import { readSource } from './source_bundle'
 
-const root = path.join(import.meta.dir, '..')
-const playerViewModules = [
-  'search_views.tsx',
-  'collection_views.tsx',
-  'immersive_lyrics_view.tsx',
-  'player_dialogs.tsx',
-].map(file => `frontend/player/src/react/${file}`)
-const read = (file: string) => {
-  const source = fs.readFileSync(path.join(root, file), 'utf8').replaceAll('\r\n', '\n')
-  if (file !== 'frontend/player/src/react/views.tsx') return source
-  return [source, ...playerViewModules.map(module => fs.readFileSync(path.join(root, module), 'utf8'))]
-    .join('\n')
-    .replaceAll('\r\n', '\n')
-}
+const read = readSource
 const section = (source: string, start: string, end: string) => source.slice(source.indexOf(start), source.indexOf(end))
 
 const initialUi = usePlayerUiStore.getState()
