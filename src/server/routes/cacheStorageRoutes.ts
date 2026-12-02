@@ -1,3 +1,4 @@
+import { getConfig, saveAppConfig } from '@/runtime/appContext'
 import { Router } from '../core'
 import { toUserMessage } from '../core/context'
 import { verifyAdminAuth } from '../auth'
@@ -20,7 +21,7 @@ export const createCacheStorageRouter = (): Router => {
     try {
       const { location, namingPattern } = await ctx.bodyJson<{ location?: string; namingPattern?: string }>()
       let updated = false
-      const config = global.lx.config
+      const config = getConfig()
       const previousLocation = fileCache.getCacheLocation()
       const previousNamingPattern = fileCache.getNamingPattern()
       const previousConfiguredLocation = config?.serverCacheLocation
@@ -53,7 +54,7 @@ export const createCacheStorageRouter = (): Router => {
 
       if (updated) {
         try {
-          if (global.lx.saveConfig) await global.lx.saveConfig()
+          await saveAppConfig()
         } catch (error) {
           fileCache.setCacheLocation(previousLocation)
           fileCache.setNamingPattern(previousNamingPattern)

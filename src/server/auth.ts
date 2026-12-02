@@ -1,3 +1,4 @@
+import { getConfig, getManagedCredentials } from '@/runtime/appContext'
 import crypto from 'node:crypto'
 import { getDb } from '@/database'
 import { isPasswordHash, verifyPasswordHash } from '@/utils/passwordHash'
@@ -214,7 +215,7 @@ export const removePlayerSession = (sessionId: string): void => {
 }
 
 export const checkPlayerAuthSession = (cookies: Record<string, string>): boolean => {
-  if (!global.lx.config?.['player.enableAuth']) return true
+  if (!getConfig()?.['player.enableAuth']) return true
   prunePlayerSessions()
   const sessionId = cookies[SESSION_COOKIE_NAME]
   if (!sessionId) return false
@@ -302,11 +303,11 @@ export const revokeSessionsForConfigChange = (
   // config reload. Their hashes therefore differ even when the effective
   // password is unchanged; those credentials only change on process restart.
   const adminPasswordChanged =
-    !global.lx.managedCredentials?.adminPassword &&
+    !getManagedCredentials()?.adminPassword &&
     (previous['frontend.passwordHash'] !== next['frontend.passwordHash'] ||
       previous['frontend.password'] !== next['frontend.password'])
   const playerAuthChanged =
-    (!global.lx.managedCredentials?.playerPassword &&
+    (!getManagedCredentials()?.playerPassword &&
       (previous['player.passwordHash'] !== next['player.passwordHash'] ||
         previous['player.password'] !== next['player.password'])) ||
     Boolean(previous['player.enableAuth']) !== Boolean(next['player.enableAuth'])
@@ -339,8 +340,7 @@ export const checkAdminSession = (source: HeaderSource): boolean => {
 }
 
 export const verifyAdminAuth = (source: HeaderSource): boolean => {
-  if (!hasConfiguredPassword(global.lx?.config?.['frontend.passwordHash'], global.lx?.config?.['frontend.password']))
-    return false
+  if (!hasConfiguredPassword(getConfig()['frontend.passwordHash'], getConfig()['frontend.password'])) return false
   return checkAdminSession(source)
 }
 
@@ -349,6 +349,6 @@ export const verifyAdminAuth = (source: HeaderSource): boolean => {
  * 播放器静态页（routes/static.ts）与播放器 API 中间件（routes/index.ts）共用此策略。
  */
 export const canAccessPlayer = (source: HeaderSource, cookies: Record<string, string>): boolean => {
-  if (!global.lx?.config?.['player.enableAuth']) return true
+  if (!getConfig()['player.enableAuth']) return true
   return checkPlayerAuthSession(cookies) || verifyAdminAuth(source)
 }

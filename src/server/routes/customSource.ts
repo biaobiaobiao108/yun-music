@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import { Router } from '../core'
 import { verifyAdminAuth } from '../auth'
 import { verifyUserAuth } from './auth'
@@ -21,7 +22,7 @@ export const createCustomSourceRouter = (): Router => {
     if (!isPublicList && !verifyAdminAuth(ctx.request)) {
       return ctx.json({ success: false, error: '管理员权限不足：自定义源仅允许管理员管理。' }, 403)
     }
-    const config = (global.lx?.config ?? {}) as any
+    const config = (getConfig() ?? {}) as any
     if (config['user.enablePublicRestriction']) {
       const isAdmin = verifyAdminAuth(ctx.request)
       const user = verifyUserAuth(ctx)

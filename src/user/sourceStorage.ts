@@ -1,3 +1,4 @@
+import { getDataPath } from '@/runtime/appContext'
 import fs from 'node:fs'
 import path from 'node:path'
 import { assertSafePathSegment, resolveInside } from '@/utils/pathSecurity'
@@ -5,7 +6,7 @@ import { assertSafePathSegment, resolveInside } from '@/utils/pathSecurity'
 const RESERVED_ALIASES = new Set(['default', 'open', '_open'])
 
 export const getSourceRoot = (): string =>
-  path.join(global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data'), 'users', 'source')
+  path.join(getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data'), 'users', 'source')
 
 export const getSourceDirName = (username?: string): string => {
   if (!username || RESERVED_ALIASES.has(username)) return '_open'

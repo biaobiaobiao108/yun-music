@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 /**
  * 歌手信息助手
  * 支持从 TX (QQ音乐) 和 WY (网易云音乐) 源获取歌手详细信息
@@ -48,7 +49,7 @@ export async function getSingerDetail(
   singerName: string,
   sourcePriority?: Array<'tx' | 'wy'>,
 ): Promise<SingerDetail | null> {
-  const priority = sourcePriority || global.lx.config['singer.sourcePriority'] || ['tx', 'wy']
+  const priority = sourcePriority || getConfig()['singer.sourcePriority'] || ['tx', 'wy']
   const cacheKey = `${singerName}_${priority.join('_')}`
   const cached = singerCache.get(cacheKey)
   if (cached) return cached

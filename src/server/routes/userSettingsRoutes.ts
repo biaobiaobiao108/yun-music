@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import { Router, type HttpContext } from '../core'
 import { toUserMessage } from '../core/context'
 import { verifyAdminAuth } from '../auth'
@@ -21,7 +22,7 @@ const resolveDataUsername = (ctx: HttpContext, userParam: string): string | null
   }
 
   if (userParam === 'default' || userParam === 'open' || userParam === '_open') {
-    const config = (global.lx?.config ?? {}) as any
+    const config = (getConfig() ?? {}) as any
     const tokenUser = verifyUserAuth(ctx)
     const canAccessOpen =
       config['user.enablePublicFavorites'] && (config['user.enablePublicNonAdminAccess'] || !!tokenUser)
@@ -39,11 +40,11 @@ const resolveSettingsUsername = (ctx: HttpContext, write = false): string | Resp
   const isPublic = ['default', 'open', '_open'].includes(requested) || (!requested && !verified)
 
   if (isPublic) {
-    const canAccessOpen = isAdmin || !!verified || Boolean(global.lx.config['user.enablePublicNonAdminAccess'])
+    const canAccessOpen = isAdmin || !!verified || Boolean(getConfig()['user.enablePublicNonAdminAccess'])
     if (!canAccessOpen) {
       return ctx.fail(401, '登录状态已失效，请重新登录')
     }
-    if (write && global.lx.config['user.enablePublicRestriction'] && !isAdmin) {
+    if (write && getConfig()['user.enablePublicRestriction'] && !isAdmin) {
       return ctx.fail(403, '权限不足：公共用户保存设置受限，请先验证管理员身份')
     }
     return '_open'

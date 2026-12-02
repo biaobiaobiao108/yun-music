@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import { Router } from '../core'
 import type { HttpContext } from '../core/context'
 import { toUserMessage } from '../core/context'
@@ -348,8 +349,8 @@ export const createUserLibraryRouter = (): Router => {
         location?: unknown
       }>()
       if (!listId || !Array.isArray(musicInfos)) return ctx.fail(400, '缺少 listId 或 musicInfos 数组')
-      const userLocation = global.lx.config.users.find(user => user.name === username)?.['list.addMusicLocationType']
-      const configuredLocation = userLocation ?? global.lx.config['list.addMusicLocationType']
+      const userLocation = getConfig().users.find(user => user.name === username)?.['list.addMusicLocationType']
+      const configuredLocation = userLocation ?? getConfig()['list.addMusicLocationType']
       const location =
         requestedLocation === 'top' || requestedLocation === 'bottom'
           ? requestedLocation

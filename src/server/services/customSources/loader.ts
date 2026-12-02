@@ -1,3 +1,4 @@
+import { getDataPath } from '@/runtime/appContext'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { assertSafePathSegment, resolveInside } from '@/utils/pathSecurity'
@@ -218,7 +219,7 @@ function startWatcher(sourceRoot: string) {
 // 路径变更：DATA_PATH/users/source/{username} 和 DATA_PATH/users/source/_open
 async function initUserApisInternal(targetUser?: string) {
   if (targetUser && targetUser !== 'open') assertSafePathSegment(targetUser, 'username')
-  const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
+  const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')
   const sourceRoot = path.join(dataPath, 'users', 'source')
   const stats = { loadedCount: 0 }
 

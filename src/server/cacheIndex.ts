@@ -5,7 +5,7 @@ import { memoryCacheBudgets } from './resourceBudget'
 
 // Define the two possible cache roots
 export const CACHE_ROOTS = {
-  DATA: 'data', // inside global.lx.dataPath (application data)
+  DATA: 'data', // inside getDataPath() (application data)
   ROOT: 'root', // relative to process.cwd() (local instance storage)
 }
 

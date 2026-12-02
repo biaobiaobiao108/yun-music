@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import type { Server } from 'bun'
 import { createRootRouter } from './routes'
 import { initMusicServices } from './services/musicService'
@@ -18,8 +19,8 @@ const startHttp = async (port = 9527, bindIp = '127.0.0.1'): Promise<void> => {
   // trusted forwarding every client shares one rate-limit bucket. The default
   // trusted list is never empty, so check the actual auth mode as well.
   const exposed = bindIp === '0.0.0.0' || bindIp === '::'
-  const proxyEnabled = Boolean(global.lx?.config?.['proxy.enabled'])
-  const trustedProxies = (global.lx?.config?.['proxy.trustedAddresses'] as string[] | undefined) ?? []
+  const proxyEnabled = Boolean(getConfig()['proxy.enabled'])
+  const trustedProxies = (getConfig()['proxy.trustedAddresses'] as string[] | undefined) ?? []
   if (exposed && (!proxyEnabled || trustedProxies.length === 0)) {
     startupLog.warn(
       'BIND_IP 监听所有网卡。若前方有反向代理，请启用 proxy.enabled 并把代理地址加入 proxy.trustedAddresses；' +
@@ -49,7 +50,7 @@ const startHttp = async (port = 9527, bindIp = '127.0.0.1'): Promise<void> => {
 
   const browserUrl = new URL(bunServerInstance.url)
   if (exposed || bindIp === '127.0.0.1') browserUrl.hostname = 'localhost'
-  const config = global.lx?.config
+  const config = getConfig()
   browserUrl.pathname = config?.['player.path'] ?? '/music'
   console.log(`播放器 ${browserUrl.href}`)
   browserUrl.pathname = config?.['admin.path'] || '/'

@@ -1,3 +1,4 @@
+import { getConfig, getDataPath } from '@/runtime/appContext'
 import fs from 'fs'
 import path from 'path'
 import { NativeLruCache } from '@/utils/nativeLru'
@@ -76,7 +77,7 @@ const scanGlobalCacheStats = (): CacheStatsSummary => {
     for (const folder of roots) {
       let baseDir: string
       if (location === CACHE_ROOTS.DATA) {
-        const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
+        const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')
         baseDir = path.join(dataPath, folder)
       } else {
         baseDir = path.join(getRootPath(), folder)
@@ -157,7 +158,7 @@ export const getGlobalCacheStats = (): CacheStatsSummary => {
   const now = Date.now()
   if (lastGlobalStats && now - lastGlobalStatsTime < GLOBAL_STATS_TTL) return lastGlobalStats
 
-  const configuredUsers = global.lx?.config?.users || []
+  const configuredUsers = getConfig().users || []
   scheduleCacheIndexSync('_open')
   for (const user of configuredUsers) {
     if (user?.name) scheduleCacheIndexSync(user.name)
@@ -190,7 +191,7 @@ const getStatsRoots = (username?: string): Array<{ folder: 'cache' | 'music'; di
       const dir = username
         ? getCacheDir(username, folder === 'music', location, false)
         : location === CACHE_ROOTS.DATA
-          ? path.join(global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data'), folder)
+          ? path.join(getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data'), folder)
           : path.join(getRootPath(), folder)
       roots.push({ folder, dir })
     }
@@ -277,7 +278,7 @@ export const getCachedGlobalCacheStats = (): CacheStatsSummary => {
   }
   if (Date.now() - cached.refreshedAt >= CACHE_STATS_REFRESH_TTL_MS) {
     scheduleCacheIndexSync('_open')
-    for (const user of global.lx?.config?.users || []) {
+    for (const user of getConfig().users || []) {
       if (user?.name) scheduleCacheIndexSync(user.name)
     }
     scheduleDisplayStatsRefresh('global')

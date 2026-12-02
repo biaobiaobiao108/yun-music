@@ -1,3 +1,14 @@
+import {
+  getConfig,
+  getDataPath,
+  getLastCpuSample,
+  getLastProcessSample,
+  getLogPath,
+  getManagedCredentials,
+  saveAppConfig,
+  setLastCpuSample,
+  setLastProcessSample,
+} from '@/runtime/appContext'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -49,13 +60,13 @@ export const createSystemRouter = (): Router => {
       return ctx.fail(401, '登录状态已失效，请重新登录')
     }
     const stats = {
-      users: global.lx.config.users?.length ?? 0,
-      publicAccess: global.lx.config['user.enablePublicNonAdminAccess'] === true,
+      users: getConfig().users?.length ?? 0,
+      publicAccess: getConfig()['user.enablePublicNonAdminAccess'] === true,
       serverStatus: serverStatus.status,
       uptime: process.uptime(),
       memoryUsage: process.memoryUsage(),
       cacheStats: fileCache.getCachedGlobalCacheStats(),
-      cacheLimit: global.lx.config['user.cacheSizeLimit'] || 2000,
+      cacheLimit: getConfig()['user.cacheSizeLimit'] || 2000,
     }
     return ctx.json(stats)
   })
@@ -99,10 +110,10 @@ export const createSystemRouter = (): Router => {
         }
         idle += cpu.times.idle
       })
-      const last = (global.lx as any).lastCpuSample || { idle: 0, total: 0 }
+      const last = getLastCpuSample() || { idle: 0, total: 0 }
       const deltaIdle = idle - last.idle
       const deltaTotal = total - last.total
-      ;(global.lx as any).lastCpuSample = { idle, total }
+      setLastCpuSample({ idle, total })
       if (deltaTotal === 0) return '0.00'
       return (100 * (1 - deltaIdle / deltaTotal)).toFixed(2)
     }
@@ -110,21 +121,21 @@ export const createSystemRouter = (): Router => {
     const getProcessCpuUsage = () => {
       const currentUsage = process.cpuUsage()
       const currentTime = Date.now()
-      const last = (global.lx as any).lastProcessSample || { cpu: process.cpuUsage(), time: Date.now() - 100 }
+      const last = getLastProcessSample() || { cpu: process.cpuUsage(), time: Date.now() - 100 }
       const deltaUsage = {
         user: currentUsage.user - last.cpu.user,
         system: currentUsage.system - last.cpu.system,
       }
       const deltaTime = (currentTime - last.time) * 1000
-      ;(global.lx as any).lastProcessSample = { cpu: currentUsage, time: currentTime }
+      setLastProcessSample({ cpu: currentUsage, time: currentTime })
       if (deltaTime === 0) return '0.00'
       return (((deltaUsage.user + deltaUsage.system) / deltaTime / os.cpus().length) * 100).toFixed(2)
     }
 
     const processMemory = getProcessMemorySnapshot()
     const status = {
-      users: global.lx.config.users.length,
-      publicAccess: global.lx.config['user.enablePublicNonAdminAccess'] === true,
+      users: getConfig().users.length,
+      publicAccess: getConfig()['user.enablePublicNonAdminAccess'] === true,
       uptime: process.uptime(),
       memory: processMemory.rss,
       processSwap: processMemory.swap,
@@ -152,7 +163,7 @@ export const createSystemRouter = (): Router => {
       cpuModel: os.cpus()[0]?.model || 'Unknown',
       cpuSpeed: os.cpus()[0]?.speed || 0,
       cacheStats: fileCache.getCachedGlobalCacheStats(),
-      cacheLimit: global.lx.config['user.cacheSizeLimit'] || 2000,
+      cacheLimit: getConfig()['user.cacheSizeLimit'] || 2000,
     }
 
     return ctx.json(status)
@@ -174,7 +185,7 @@ export const createSystemRouter = (): Router => {
     const fileName = fileNames[logType] || fileNames.app
     const requestedLines = Number.parseInt(ctx.query.get('lines') || '100', 10)
     const lineLimit = Number.isInteger(requestedLines) ? Math.min(Math.max(requestedLines, 1), 500) : 100
-    const logFilePath = path.join(global.lx.logPath || path.join(process.cwd(), 'logs'), fileName)
+    const logFilePath = path.join(getLogPath() || path.join(process.cwd(), 'logs'), fileName)
 
     if (!fs.existsSync(logFilePath)) {
       return ctx.json({ logs: [], lines: [] })
@@ -194,7 +205,7 @@ export const createSystemRouter = (): Router => {
     if (!verifyAdminAuth(ctx.request)) {
       return ctx.fail(401, '登录状态已失效，请重新登录')
     }
-    const c = global.lx.config
+    const c = getConfig()
     const config = {
       serverName: c.serverName,
       'list.addMusicLocationType': c['list.addMusicLocationType'],
@@ -211,10 +222,10 @@ export const createSystemRouter = (): Router => {
       'user.enableCacheSizeLimit': c['user.enableCacheSizeLimit'],
       'user.cacheSizeLimit': c['user.cacheSizeLimit'],
       'frontend.passwordConfigured': Boolean(c['frontend.passwordHash'] || c['frontend.password']),
-      'frontend.passwordManaged': Boolean(global.lx.managedCredentials?.adminPassword),
+      'frontend.passwordManaged': Boolean(getManagedCredentials()?.adminPassword),
       'player.enableAuth': c['player.enableAuth'] || false,
       'player.passwordConfigured': Boolean(c['player.passwordHash'] || c['player.password']),
-      'player.passwordManaged': Boolean(global.lx.managedCredentials?.playerPassword),
+      'player.passwordManaged': Boolean(getManagedCredentials()?.playerPassword),
       'admin.path': c['admin.path'] ?? '',
       'player.path': c['player.path'] ?? '/music',
       'singer.sourcePriority': (c['singer.sourcePriority'] || ['tx', 'wy']).join(','),
@@ -265,7 +276,7 @@ export const createSystemRouter = (): Router => {
     try {
       const zipName = await createLocalBackup()
       if (!zipName) throw new Error('Backup creation failed')
-      const zipPath = resolveInside(global.lx.dataPath, zipName)
+      const zipPath = resolveInside(getDataPath(), zipName)
       if (!fs.existsSync(zipPath)) throw new Error('ZIP file not found')
       const body = temporaryFileStream(zipPath)
       return new Response(body, {
@@ -295,43 +306,44 @@ export const createSystemRouter = (): Router => {
       return ctx.fail(413, '备份文件大小不能超过 100 MB')
     }
 
-    let previousConfig = { ...global.lx.config }
+    let previousConfig = { ...getConfig() }
     const onRestored = async (restoredConfig: Record<string, unknown>) => {
       try {
         await applyValidatedConfig(restoredConfig)
         resetUserSpaces()
         refreshUsersFromDatabase()
         await initUserApis()
-        if (global.lx.config.serverCacheLocation) {
-          fileCache.setCacheLocation(global.lx.config.serverCacheLocation)
+        const serverCacheLocation = getConfig().serverCacheLocation
+        if (typeof serverCacheLocation === 'string' && serverCacheLocation) {
+          fileCache.setCacheLocation(serverCacheLocation)
         }
-        global.lx.config['cache.namingPattern'] = fileCache.setNamingPattern(global.lx.config['cache.namingPattern'])
-        if (global.lx.saveConfig) await global.lx.saveConfig()
+        getConfig()['cache.namingPattern'] = fileCache.setNamingPattern(getConfig()['cache.namingPattern'] ?? '')
+        await saveAppConfig()
         revokeAllUserSessions()
         revokeAllPlayerSessions()
         revokeAllAdminSessions()
-        await reconcileRestoredQueue(global.lx.config.users.map(user => user.name))
+        await reconcileRestoredQueue(getConfig().users.map(user => user.name))
       } catch (error) {
-        for (const key of Object.keys(global.lx.config)) {
-          if (!(key in previousConfig)) delete (global.lx.config as any)[key]
+        for (const key of Object.keys(getConfig())) {
+          if (!(key in previousConfig)) delete (getConfig() as any)[key]
         }
-        Object.assign(global.lx.config, previousConfig)
+        Object.assign(getConfig(), previousConfig)
         // If persistence failed after partially writing config.js, restore
         // the in-memory configuration there as well. The backup service
         // rolls the database and user directory back around this callback.
-        if (global.lx.saveConfig) {
-          try {
-            await global.lx.saveConfig()
-          } catch (rollbackError) {
-            console.error('[Backup] 配置回滚写盘失败:', rollbackError)
-          }
+        try {
+          await saveAppConfig()
+        } catch (rollbackError) {
+          console.error('[Backup] 配置回滚写盘失败:', rollbackError)
         }
         // The backup service rolls the database back only after this callback
         // throws. Keep the users restored from previousConfig; refreshing now
         // would overwrite them with the still-installed backup accounts.
         try {
-          if (global.lx.config.serverCacheLocation) fileCache.setCacheLocation(global.lx.config.serverCacheLocation)
-          global.lx.config['cache.namingPattern'] = fileCache.setNamingPattern(global.lx.config['cache.namingPattern'])
+          const serverCacheLocation = getConfig().serverCacheLocation
+          if (typeof serverCacheLocation === 'string' && serverCacheLocation)
+            fileCache.setCacheLocation(serverCacheLocation)
+          getConfig()['cache.namingPattern'] = fileCache.setNamingPattern(getConfig()['cache.namingPattern'] ?? '')
         } catch (cacheError) {
           console.error('[Backup] 回滚后恢复缓存目录失败:', cacheError)
         }
@@ -345,8 +357,8 @@ export const createSystemRouter = (): Router => {
       let source: { filePath: string }
       if (isMultipart) {
         const suffix = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
-        tempMultipartPath = path.join(global.lx.dataPath, `.lx-backup-multipart-${suffix}.tmp`)
-        tempUploadPath = path.join(global.lx.dataPath, `.lx-backup-upload-${suffix}.zip`)
+        tempMultipartPath = path.join(getDataPath(), `.lx-backup-multipart-${suffix}.tmp`)
+        tempUploadPath = path.join(getDataPath(), `.lx-backup-upload-${suffix}.zip`)
         try {
           await ctx.writeBodyToFile(tempMultipartPath, maxUploadBytes)
         } catch (writeError) {
@@ -372,7 +384,7 @@ export const createSystemRouter = (): Router => {
         source = { filePath: tempUploadPath }
       } else {
         tempUploadPath = path.join(
-          global.lx.dataPath,
+          getDataPath(),
           `.lx-backup-upload-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.zip`,
         )
         try {
@@ -395,7 +407,7 @@ export const createSystemRouter = (): Router => {
         if (!verifyAdminAuth(ctx.request)) return ctx.fail(401, '登录状态已失效，请重新登录')
         await restoreLocalBackup(source, {
           beforeRestore: () => {
-            previousConfig = { ...global.lx.config }
+            previousConfig = { ...getConfig() }
           },
           onRestored,
           afterRollback: async () => {
@@ -410,8 +422,8 @@ export const createSystemRouter = (): Router => {
 
       // 缓存媒体不在备份内，重新扫描宿主机现有目录，避免恢复后索引长期为空。
       fileCache.scheduleCacheIndexSync('_open')
-      for (const user of global.lx.config.users) fileCache.scheduleCacheIndexSync(user.name)
-      return ctx.json({ success: true, message: '备份还原成功，会话已重置', users: global.lx.config.users.length })
+      for (const user of getConfig().users) fileCache.scheduleCacheIndexSync(user.name)
+      return ctx.json({ success: true, message: '备份还原成功，会话已重置', users: getConfig().users.length })
     } catch (err) {
       if (tempUploadPath) fs.rmSync(tempUploadPath, { force: true })
       if (tempMultipartPath) fs.rmSync(tempMultipartPath, { force: true })

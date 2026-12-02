@@ -1,3 +1,4 @@
+import { getConfig, getUserPath } from '@/runtime/appContext'
 import fs from 'node:fs'
 import path from 'node:path'
 import musicSdk, { getBuiltinSource } from '@/modules/utils/musicSdk'
@@ -26,11 +27,12 @@ export const initMusicServices = async (): Promise<void> => {
       serverDownloadQueue.getActiveTaskCount() > 0,
   )
   // 1. 初始化文件缓存设置
-  if (global.lx?.config) {
-    if (global.lx.config.serverCacheLocation) {
-      fileCache.setCacheLocation(global.lx.config.serverCacheLocation)
+  {
+    const serverCacheLocation = getConfig().serverCacheLocation
+    if (typeof serverCacheLocation === 'string' && serverCacheLocation) {
+      fileCache.setCacheLocation(serverCacheLocation)
     }
-    global.lx.config['cache.namingPattern'] = fileCache.setNamingPattern(global.lx.config['cache.namingPattern'])
+    getConfig()['cache.namingPattern'] = fileCache.setNamingPattern(getConfig()['cache.namingPattern'] ?? '')
 
     // Migrate legacy public-user settings, but do not let them override
     // instance-wide cache configuration. Cache root and naming are managed by
@@ -43,7 +45,7 @@ export const initMusicServices = async (): Promise<void> => {
       if (!row) {
         // One-time compatibility migration for installations that still have
         // the pre-SQLite settings file but no structured settings row yet.
-        const legacyPath = path.join(global.lx.userPath, getUserDirname('_open'), File.userSettingsJSON)
+        const legacyPath = path.join(getUserPath(), getUserDirname('_open'), File.userSettingsJSON)
         if (fs.existsSync(legacyPath)) {
           const legacySettings = JSON.parse(fs.readFileSync(legacyPath, 'utf8'))
           db.run('INSERT OR REPLACE INTO user_settings (user_name, key, value, updated_at) VALUES (?, ?, ?, ?)', [
@@ -67,8 +69,8 @@ export const initMusicServices = async (): Promise<void> => {
     cleanupUserTemps('_open')
 
     // 后台同步活跃用户的缓存索引
-    if (global.lx.config.users) {
-      for (const user of global.lx.config.users) {
+    if (getConfig().users) {
+      for (const user of getConfig().users) {
         if (user.name) {
           cleanupUserTemps(user.name)
           fileCache.scheduleCacheIndexSync(user.name)

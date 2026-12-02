@@ -1,3 +1,4 @@
+import { getConfig, getDataPath, getUserPath } from '@/runtime/appContext'
 import fs from 'node:fs'
 import path from 'node:path'
 import { Router } from '../core'
@@ -28,7 +29,7 @@ import { beginAccountChange, endAccountChange, isAccountChangeInProgress } from 
 const hasConflictingUserDirectory = (name: string): boolean => {
   const key = userDirectoryKey(name)
   const roots = [getSourceRoot(), ...getCoverCacheBaseDirs()]
-  for (const base of [getRootPath(), global.lx.dataPath]) {
+  for (const base of [getRootPath(), getDataPath()]) {
     roots.push(path.join(base, 'cache'), path.join(base, 'music'))
   }
   return roots.some(
@@ -43,12 +44,12 @@ const isReservedUserName = (name: string) => RESERVED_USER_NAMES.has(userDirecto
 const saveUsers = async (options: { purgeDataFor?: readonly string[]; pendingCleanup?: readonly string[] } = {}) => {
   try {
     const db = getDb()
-    const currentNames = new Set(global.lx.config.users.map((u: any) => u.name))
+    const currentNames = new Set(getConfig().users.map((u: any) => u.name))
     const existingUsers = db.query<{ name: string }, []>('SELECT name FROM users').all()
     const removedNames = existingUsers
       .map(user => user.name)
       .filter(name => name !== '_open' && !currentNames.has(name))
-    await syncUsersToDatabase(global.lx.config.users, {
+    await syncUsersToDatabase(getConfig().users, {
       removeMissing: true,
       purgeMissingData: options.purgeDataFor,
       pendingCleanup: options.pendingCleanup,
@@ -76,11 +77,11 @@ export const createUserAccountRouter = (): Router => {
   // 0. 用户账户管理 (GET / POST / PUT / DELETE /api/users)
   router.get('/api/users', ctx => {
     if (!verifyAdminAuth(ctx.request)) return ctx.fail(401, '登录状态已失效，请重新登录')
-    const users = (global.lx.config.users || []).map((u: any) => ({
+    const users = (getConfig().users || []).map((u: any) => ({
       name: u.name,
       hasPassword: Boolean(u.passwordHash || u.password),
     }))
-    if (global.lx.config['user.enablePublicFavorites']) {
+    if (getConfig()['user.enablePublicFavorites']) {
       users.unshift({ name: '_open', hasPassword: false })
     }
     return new Response(JSON.stringify(users), {
@@ -115,7 +116,7 @@ export const createUserAccountRouter = (): Router => {
       }
       if (isReservedUserName(normalizedName))
         return ctx.fail(422, 'default、open 和 _open 为系统保留名称，请更换用户名')
-      if (global.lx.config.users.some(u => userDirectoryKey(u.name) === userDirectoryKey(normalizedName))) {
+      if (getConfig().users.some(u => userDirectoryKey(u.name) === userDirectoryKey(normalizedName))) {
         return ctx.fail(409, '该用户名已存在')
       }
       if (getPendingUserCleanups().some(item => userDirectoryKey(item.name) === userDirectoryKey(normalizedName))) {
@@ -126,7 +127,7 @@ export const createUserAccountRouter = (): Router => {
       dataLockAcquired = true
       beginAccountChange()
 
-      const dataPath = path.join(global.lx.userPath, getUserDirname(normalizedName))
+      const dataPath = path.join(getUserPath(), getUserDirname(normalizedName))
       const dataPathExisted = fs.existsSync(dataPath)
       if (!dataPathExisted) fs.mkdirSync(dataPath, { recursive: true })
 
@@ -135,11 +136,11 @@ export const createUserAccountRouter = (): Router => {
         password,
         dataPath,
       }
-      global.lx.config.users.push(newUser)
+      getConfig().users.push(newUser)
       try {
         await saveUsers()
       } catch (error) {
-        global.lx.config.users.pop()
+        getConfig().users.pop()
         if (!dataPathExisted) {
           try {
             fs.rmSync(dataPath, { recursive: true, force: true })
@@ -185,18 +186,18 @@ export const createUserAccountRouter = (): Router => {
         if (isReservedUserName(normalizedNewName))
           return ctx.fail(422, 'default、open 和 _open 为系统保留名称，请更换用户名')
       }
-      const userIdx = global.lx.config.users.findIndex((u: any) => u.name === normalizedName)
+      const userIdx = getConfig().users.findIndex((u: any) => u.name === normalizedName)
       if (userIdx === -1) {
         return ctx.fail(404, '用户不存在')
       }
 
-      const user = global.lx.config.users[userIdx]
+      const user = getConfig().users[userIdx]
       if (!tryAcquireDataOperation('account-change')) return ctx.fail(409, '备份或账户变更正在进行，请稍后重试')
       dataLockAcquired = true
       beginAccountChange()
 
       if (normalizedNewName !== undefined && normalizedNewName !== normalizedName) {
-        if (global.lx.config.users.some(u => userDirectoryKey(u.name) === userDirectoryKey(normalizedNewName))) {
+        if (getConfig().users.some(u => userDirectoryKey(u.name) === userDirectoryKey(normalizedNewName))) {
           return ctx.fail(409, '新用户名已存在')
         }
         if (
@@ -329,7 +330,7 @@ export const createUserAccountRouter = (): Router => {
               .filter(
                 item =>
                   targets.includes(item.name) &&
-                  !global.lx.config.users.some(user => userDirectoryKey(user.name) === userDirectoryKey(item.name)),
+                  !getConfig().users.some(user => userDirectoryKey(user.name) === userDirectoryKey(item.name)),
               )
               .map(item => item.name)
           : targets),
@@ -337,18 +338,18 @@ export const createUserAccountRouter = (): Router => {
       await Promise.all(suspendedNames.map(name => downloadQueue.suspendUser(name)))
       let deletedCount = 0
       const deletedUsers: { name: string; dataPath?: string }[] = []
-      const previousUsers = [...global.lx.config.users]
+      const previousUsers = [...getConfig().users]
 
       for (const targetName of body.retryCleanup ? [] : targets) {
-        const idx = global.lx.config.users.findIndex((u: any) => u.name === targetName)
+        const idx = getConfig().users.findIndex((u: any) => u.name === targetName)
         if (idx !== -1) {
-          const user = global.lx.config.users[idx]
+          const user = getConfig().users[idx]
           releaseUserSpace(targetName, true)
           // Audio/cover/lyric caches are disposable derived data. Once the
           // account is removed, retaining them would leave inaccessible files
           // and stale cache_index rows even when deleteData is unchecked.
           deletedUsers.push({ name: targetName, dataPath: user.dataPath })
-          global.lx.config.users.splice(idx, 1)
+          getConfig().users.splice(idx, 1)
           deletedCount++
         }
       }
@@ -362,20 +363,20 @@ export const createUserAccountRouter = (): Router => {
           const removedNames = deletedUsers.map(user => user.name)
           await saveUsers({ purgeDataFor: body.deleteData ? removedNames : [], pendingCleanup: removedNames })
         } catch (error) {
-          global.lx.config.users.splice(0, global.lx.config.users.length, ...previousUsers)
+          getConfig().users.splice(0, getConfig().users.length, ...previousUsers)
           throw error
         }
       }
       const pending = getPendingUserCleanups().filter(
         item =>
           targets.includes(item.name) &&
-          !global.lx.config.users.some(user => userDirectoryKey(user.name) === userDirectoryKey(item.name)),
+          !getConfig().users.some(user => userDirectoryKey(user.name) === userDirectoryKey(item.name)),
       )
       if (!deletedCount && !pending.length && !body.retryCleanup) return ctx.fail(404, '用户不存在')
       const cleanupWarnings: string[] = []
       for (const { name, deleteData } of pending) {
         const dataPath =
-          deletedUsers.find(user => user.name === name)?.dataPath ?? path.join(global.lx.userPath, getUserDirname(name))
+          deletedUsers.find(user => user.name === name)?.dataPath ?? path.join(getUserPath(), getUserDirname(name))
         const cleanup = [
           () => downloadQueue.removeUser(name),
           () => {

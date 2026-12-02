@@ -1,3 +1,4 @@
+import { getConfig, getDataPath, getManagedCredentials, saveAppConfig } from '@/runtime/appContext'
 import fs from 'node:fs'
 import path from 'node:path'
 import { isValidHttpHeaderName, normalizeTrustedProxyAddresses, toUserMessage } from '../core/context'
@@ -90,7 +91,7 @@ export const applyValidatedConfig = async (
   restored: Record<string, unknown>,
   options: { includeSecrets?: boolean } = {},
 ): Promise<void> => {
-  const config = global.lx.config as Record<string, any>
+  const config = getConfig() as Record<string, any>
   const scalarKeys = [
     'proxy.enabled',
     'user.enablePath',
@@ -168,13 +169,13 @@ export const applyValidatedConfig = async (
   if (options.includeSecrets) {
     if (
       (restored['frontend.password'] !== undefined || restored['frontend.passwordHash'] !== undefined) &&
-      !global.lx.managedCredentials?.adminPassword
+      !getManagedCredentials()?.adminPassword
     ) {
       await applyConfiguredPassword(config, restored, 'frontend.password', 'frontend.passwordHash', '管理员密码', true)
     }
     if (
       (restored['player.password'] !== undefined || restored['player.passwordHash'] !== undefined) &&
-      !global.lx.managedCredentials?.playerPassword
+      !getManagedCredentials()?.playerPassword
     ) {
       await applyConfiguredPassword(
         config,
@@ -199,9 +200,9 @@ export const applyValidatedConfig = async (
 /** 重新加载服务器运行时数据 */
 export const reloadServerData = async (): Promise<void> => {
   startupLog.info('Hot-reloading server data (users and config)...')
-  const configPath = process.env.CONFIG_PATH || path.join(global.lx.dataPath, 'config.js')
+  const configPath = process.env.CONFIG_PATH || path.join(getDataPath(), 'config.js')
   if (fs.existsSync(configPath)) {
-    const previousConfig = { ...global.lx.config }
+    const previousConfig = { ...getConfig() }
     try {
       // Parse instead of require(): requiring executes whatever is in the data
       // directory as JS in this process, and it also registers the file with
@@ -210,13 +211,13 @@ export const reloadServerData = async (): Promise<void> => {
       if (!rootConfig || typeof rootConfig !== 'object' || Array.isArray(rootConfig))
         throw new Error('配置文件格式无效')
       await applyValidatedConfig(rootConfig, { includeSecrets: true })
-      revokeSessionsForConfigChange(previousConfig, global.lx.config as unknown as Record<string, unknown>)
+      revokeSessionsForConfigChange(previousConfig, getConfig() as unknown as Record<string, unknown>)
       startupLog.info('Config.js re-loaded and merged.')
     } catch (err: any) {
-      for (const key of Object.keys(global.lx.config)) {
-        if (!(key in previousConfig)) delete (global.lx.config as any)[key]
+      for (const key of Object.keys(getConfig())) {
+        if (!(key in previousConfig)) delete (getConfig() as any)[key]
       }
-      Object.assign(global.lx.config, previousConfig)
+      Object.assign(getConfig(), previousConfig)
       startupLog.error('Failed to reload config.js:', err.message)
     }
   }
@@ -226,7 +227,7 @@ export class SystemConfigValidationError extends Error {}
 
 /** 应用管理后台提交的运行时配置；失败时恢复完整的内存配置快照。 */
 export const updateServerConfig = async (newConfig: Record<string, any>): Promise<string> => {
-  const c = global.lx.config
+  const c = getConfig()
   const originalConfig = { ...c }
   const rollbackConfig = () => {
     for (const key of Object.keys(c)) {
@@ -311,7 +312,7 @@ export const updateServerConfig = async (newConfig: Record<string, any>): Promis
       if (typeof newConfig['frontend.password'] !== 'string') {
         reject('管理员密码格式无效')
       }
-      if (global.lx.managedCredentials?.adminPassword && newConfig['frontend.password'].trim()) {
+      if (getManagedCredentials()?.adminPassword && newConfig['frontend.password'].trim()) {
         reject('管理员密码由 FRONTEND_PASSWORD 环境变量管理，不能在此修改')
       }
       if (newConfig['frontend.password'].length > 1024) {
@@ -334,7 +335,7 @@ export const updateServerConfig = async (newConfig: Record<string, any>): Promis
       if (typeof newConfig['player.password'] !== 'string') {
         reject('播放器密码格式无效')
       }
-      if (global.lx.managedCredentials?.playerPassword && newConfig['player.password'].trim()) {
+      if (getManagedCredentials()?.playerPassword && newConfig['player.password'].trim()) {
         reject('播放器密码由 WEBPLAYER_PASSWORD 环境变量管理，不能在此修改')
       }
       if (newConfig['player.password'].length > 1024) {
@@ -399,7 +400,7 @@ export const updateServerConfig = async (newConfig: Record<string, any>): Promis
       Boolean(c['player.enableAuth']) !== Boolean(originalConfig['player.enableAuth'])
     if (adminPasswordChanged) revokeAllAdminSessions()
     if (playerAuthChanged) revokeAllPlayerSessions()
-    if (global.lx.saveConfig) await global.lx.saveConfig()
+    await saveAppConfig()
 
     return warning
   } catch (error) {

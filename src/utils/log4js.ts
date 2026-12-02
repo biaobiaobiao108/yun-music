@@ -1,3 +1,4 @@
+import { getLogPath } from '@/runtime/appContext'
 import path from 'node:path'
 import type { Log4js } from 'log4js'
 
@@ -56,7 +57,7 @@ const createLogConfig = (logPath: string) => {
 }
 
 export const initLogger = () => {
-  log4js.configure(createLogConfig(global.lx.logPath))
+  log4js.configure(createLogConfig(getLogPath()))
 }
 
 export const startupLog = log4js.getLogger('startup')

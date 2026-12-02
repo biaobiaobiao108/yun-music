@@ -1,9 +1,10 @@
+import { getAppRootPath, getDataPath } from '@/runtime/appContext'
 import fs from 'fs'
 import path from 'path'
 import { assertSafePathSegment, isPathInside, resolveInside } from '@/utils/pathSecurity'
 import { CACHE_ROOTS, currentCacheLocation } from './cacheIndex'
 
-export const getRootPath = (): string => (global.lx as any)?.appPath || (global.lx as any)?.rootPath || process.cwd()
+export const getRootPath = (): string => getAppRootPath()
 
 export const assertCachePathInside = (baseDir: string, fullPath: string, message: string): void => {
   const resolvedBaseLexical = path.resolve(baseDir)
@@ -54,7 +55,7 @@ export const getCacheDir = (username?: string, isOnlyDownload?: boolean, locatio
   const loc = location || currentCacheLocation
   let baseDir: string
   if (loc === CACHE_ROOTS.DATA) {
-    const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
+    const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')
     baseDir = path.join(dataPath, folderName)
   } else {
     baseDir = path.join(getRootPath(), folderName)

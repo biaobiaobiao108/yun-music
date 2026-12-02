@@ -1,3 +1,4 @@
+import { getConfig, getUserPath } from '@/runtime/appContext'
 import fs from 'node:fs'
 import path from 'node:path'
 import { filterFileName, toMD5 } from '@/utils'
@@ -235,7 +236,7 @@ const applyUsersFromDatabase = (
   for (const row of rows) validateStoredUserRow(row)
   assertUniqueUserDirectories(rows)
   const configuredByName = new Map(configuredUsers.map(user => [user.name, user]))
-  global.lx.config.users = rows.map(row => {
+  getConfig().users = rows.map(row => {
     const configured = configuredByName.get(row.name)
     const user: LX.Config['users'][number] = {
       ...configured,
@@ -243,11 +244,11 @@ const applyUsersFromDatabase = (
       password: '',
       passwordHash: row.password_hash,
       'list.addMusicLocationType': row.add_music_location_type as LX.AddMusicLocationType,
-      dataPath: path.join(global.lx.userPath, getUserDirname(row.name)),
+      dataPath: path.join(getUserPath(), getUserDirname(row.name)),
     }
     return user
   })
-  for (const user of global.lx.config.users) {
+  for (const user of getConfig().users) {
     if (user.dataPath && !fs.existsSync(user.dataPath)) fs.mkdirSync(user.dataPath, { recursive: true })
   }
 }
@@ -265,10 +266,10 @@ export const refreshUsersFromDatabase = (): void => {
     >('SELECT name, password_hash, add_music_location_type FROM users ORDER BY name')
     .all()
   if (rows.length === 0) {
-    global.lx.config.users = []
+    getConfig().users = []
     return
   }
-  applyUsersFromDatabase(rows, global.lx.config.users)
+  applyUsersFromDatabase(rows, getConfig().users)
 }
 
 /** 在调用方的事务内删除该用户的全部结构化数据（含 users 行）。 */
@@ -283,8 +284,8 @@ const purgeUserRows = (db: ReturnType<typeof getDb>, userName: string): void => 
 
 /** 重命名用户时同步 SQLite 归属和文件夹；不保留旧协议状态。 */
 export const migrateUserData = (oldName: string, newName: string): string => {
-  const oldDirPath = path.join(global.lx.userPath, getUserDirname(oldName))
-  const newDirPath = path.join(global.lx.userPath, getUserDirname(newName))
+  const oldDirPath = path.join(getUserPath(), getUserDirname(oldName))
+  const newDirPath = path.join(getUserPath(), getUserDirname(newName))
   const shouldMoveDirectory = fs.existsSync(oldDirPath)
   if (shouldMoveDirectory && fs.existsSync(newDirPath)) {
     throw new Error('目标用户数据目录已存在，无法安全迁移')
@@ -364,6 +365,6 @@ export class UserDataManage {
 
   constructor(userName: string) {
     this.userName = userName
-    this.userDir = path.join(global.lx.userPath, getUserDirname(userName))
+    this.userDir = path.join(getUserPath(), getUserDirname(userName))
   }
 }

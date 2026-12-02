@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import { Router } from '../core'
 import { toUserMessage } from '../core/context'
 import { checkPlayerAuthSession, verifyAdminAuth } from '../auth'
@@ -161,7 +162,7 @@ export const createCacheQueueRouter = (): Router => {
       activeCacheEventStreams = Math.max(0, activeCacheEventStreams - 1)
     }
     const authorized = () =>
-      (!global.lx.config['player.enableAuth'] || checkPlayerAuthSession(ctx.cookies) || verifyAdminAuth(ctx.request)) &&
+      (!getConfig()['player.enableAuth'] || checkPlayerAuthSession(ctx.cookies) || verifyAdminAuth(ctx.request)) &&
       getCacheRequestUsername(ctx) === username
     return new Response(createCacheEventsStream(username, ctx.request, release, authorized), {
       status: 200,
@@ -195,7 +196,7 @@ export const createCacheQueueRouter = (): Router => {
       if (concurrency !== undefined) serverDownloadQueue.setConcurrency(username, concurrency)
       if (namingPattern && verifyAdminAuth(ctx.request)) {
         const normalizedNamingPattern = fileCache.setNamingPattern(namingPattern)
-        if (global.lx.config) global.lx.config['cache.namingPattern'] = normalizedNamingPattern
+        if (getConfig()) getConfig()['cache.namingPattern'] = normalizedNamingPattern
       }
       const queued = serverDownloadQueue.enqueue(username, tasks)
       await serverDownloadQueue.flushDownloadQueue()
@@ -324,7 +325,7 @@ export const createCacheQueueRouter = (): Router => {
 
       if (namingPattern && verifyAdminAuth(ctx.request)) {
         const normalizedNamingPattern = fileCache.setNamingPattern(namingPattern)
-        if (global.lx.config) global.lx.config['cache.namingPattern'] = normalizedNamingPattern
+        if (getConfig()) getConfig()['cache.namingPattern'] = normalizedNamingPattern
       }
 
       const songKey = fileCache.normalizeSongId(songInfo) + '_' + (quality || 'unknown')

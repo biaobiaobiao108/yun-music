@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import { verifyAdminAuth } from './auth'
 import { type HttpContext } from './core'
 import { verifyUserAuth } from './routes/auth'
@@ -11,12 +12,11 @@ export const canReadPublicLocalMusic = (
   verifiedUsername?: string | null,
   isAdmin?: boolean,
 ): boolean => {
-  if (global.lx?.config?.['user.enablePublicNonAdminLocalMusic'] === true) return true
+  if (getConfig()['user.enablePublicNonAdminLocalMusic'] === true) return true
   const username = verifiedUsername === undefined ? verifyUserAuth(ctx) : verifiedUsername
   const admin = isAdmin === undefined ? verifyAdminAuth(ctx.request) : isAdmin
   return Boolean(username) || admin
 }
 
 /** True only when anonymous visitors may read _open storage. */
-export const isPublicLocalMusicAnonymous = (): boolean =>
-  global.lx?.config?.['user.enablePublicNonAdminLocalMusic'] === true
+export const isPublicLocalMusicAnonymous = (): boolean => getConfig()['user.enablePublicNonAdminLocalMusic'] === true

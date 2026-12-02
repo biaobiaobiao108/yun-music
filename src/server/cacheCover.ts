@@ -1,3 +1,4 @@
+import { getDataPath } from '@/runtime/appContext'
 import fs from 'fs'
 import type { Stats } from 'fs'
 import path from 'path'
@@ -17,7 +18,7 @@ import { withCachePostProcess } from './cachePostProcess'
 import { getMusicTagNative } from './musicTagNative'
 
 export const getCoverCacheBaseDirs = (): string[] => {
-  const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
+  const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')
   return [...new Set([path.resolve(getRootPath(), 'cover_cache'), path.resolve(dataPath, 'cover_cache')])]
 }
 
@@ -32,7 +33,7 @@ export const getCoverCacheUserDir = (baseDir: string, username: string, create: 
 }
 
 export const getCoverCacheDir = (username: string, create = true) => {
-  const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
+  const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')
   const baseDir =
     getCacheLocation() === CACHE_ROOTS.DATA
       ? path.resolve(dataPath, 'cover_cache')

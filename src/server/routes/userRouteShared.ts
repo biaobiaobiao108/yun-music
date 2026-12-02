@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import type { HttpContext } from '../core'
 import { verifyAdminAuth } from '../auth'
 import { verifyUserAuth } from './auth'
@@ -22,7 +23,7 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** 辅助获取请求的目标用户空间名称 */
 export const resolveTargetUsername = (ctx: HttpContext, _requireAuth = true): string | null => {
-  const config = (global.lx?.config ?? {}) as any
+  const config = (getConfig() ?? {}) as any
   const reqUsername = ctx.query.get('user') || ''
   const isAdmin = verifyAdminAuth(ctx.request)
   const tokenUser = verifyUserAuth(ctx)
@@ -49,6 +50,6 @@ export const resolveTargetUsername = (ctx: HttpContext, _requireAuth = true): st
 export const rejectUnavailableDataWrite = (ctx: HttpContext, username: string): Response | null => {
   if (isAccountChangeInProgress()) return ctx.fail(409, '账户数据正在迁移或删除，请稍后重试')
   if (username === '_open') return null
-  if (global.lx.config.users.some(user => user.name === username)) return null
+  if (getConfig().users.some(user => user.name === username)) return null
   return ctx.fail(409, '账户已变更，请刷新页面后重试')
 }

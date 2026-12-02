@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import crypto from 'node:crypto'
 import { Router, type HttpContext } from '../core'
 import {
@@ -47,7 +48,7 @@ const deletePersistedUserSession = (sessionId: string): void => {
 }
 
 const pruneUserSessions = (now = Date.now(), force = false): void => {
-  const configuredUsers = global.lx?.config?.users
+  const configuredUsers = getConfig().users
   const configChanged = configuredUsers !== lastUserConfigReference
   if (!force && !configChanged && now - lastUserSessionPruneAt < USER_SESSION_PRUNE_INTERVAL_MS) {
     while (userSessions.size > MAX_USER_SESSIONS) userSessions.delete(userSessions.keys().next().value!)
@@ -80,8 +81,7 @@ const issueUserSession = (username: string): string => {
   return sessionId
 }
 
-const isActiveUser = (username: string): boolean =>
-  (global.lx?.config?.users ?? []).some(user => user.name === username)
+const isActiveUser = (username: string): boolean => (getConfig().users ?? []).some(user => user.name === username)
 
 /** 撤销某个用户的全部浏览器会话。 */
 export const revokeUserAuth = (username: string): void => {
@@ -145,7 +145,7 @@ const loginRateLimitedResponse = (ctx: HttpContext): Response =>
   })
 const passwordCapacityResponse = (ctx: HttpContext): Response => ctx.fail(503, '登录服务繁忙，请稍后重试')
 
-const configuredUsers = (): LX.Config['users'] => global.lx.config.users ?? []
+const configuredUsers = (): LX.Config['users'] => getConfig().users ?? []
 
 const handleAdminLogin = async (ctx: HttpContext): Promise<Response> => {
   try {
@@ -158,8 +158,8 @@ const handleAdminLogin = async (ctx: HttpContext): Promise<Response> => {
     if (
       !(await verifyConfiguredPassword(
         password,
-        global.lx.config['frontend.passwordHash'],
-        global.lx.config['frontend.password'],
+        getConfig()['frontend.passwordHash'],
+        getConfig()['frontend.password'],
       ))
     ) {
       loginLog.warn(`Admin login failed from ${ctx.remoteAddress}`)
@@ -183,7 +183,7 @@ export const createAuthRouter = (): Router => {
   const router = new Router()
 
   router.get('/api/music/config', ctx => {
-    const config = global.lx.config
+    const config = getConfig()
     return ctx.json(
       {
         'player.enableAuth': config['player.enableAuth'] || false,
@@ -302,11 +302,7 @@ export const createAuthRouter = (): Router => {
       }
       if (!reserveLoginAttempt(ip, 'player')) return loginRateLimitedResponse(ctx)
       if (
-        !(await verifyConfiguredPassword(
-          password,
-          global.lx.config['player.passwordHash'],
-          global.lx.config['player.password'],
-        ))
+        !(await verifyConfiguredPassword(password, getConfig()['player.passwordHash'], getConfig()['player.password']))
       ) {
         loginLog.warn(`Player login failed from ${ctx.remoteAddress}`)
         return ctx.fail(401, '播放器密码错误，请重新输入')

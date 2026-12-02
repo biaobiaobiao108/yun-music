@@ -1,3 +1,4 @@
+import { getConfig, getDataPath, getUserPath } from '@/runtime/appContext'
 import * as archiver from 'archiver'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -385,7 +386,7 @@ const parseBackupConfig = (configPath: string): Record<string, unknown> => {
 }
 
 const createBackupConfig = (): string => {
-  const config: Record<string, any> = { ...(global.lx.config || {}), users: [] }
+  const config: Record<string, any> = { ...(getConfig() || {}), users: [] }
   // Backups may be copied outside the host; never package reusable secrets.
   delete config['frontend.password']
   delete config['frontend.passwordHash']
@@ -418,7 +419,7 @@ export const createLocalBackup = async (maxArchiveBytes = MAX_LOCAL_BACKUP_BYTES
   backupInProgress = true
   const databasePath = path.join(tempDir, 'yun-yin.db')
   const archiveName = `yun-yin-backup-${safeBackupName(timestamp)}.zip`
-  const archivePath = path.join(global.lx.dataPath, archiveName)
+  const archivePath = path.join(getDataPath(), archiveName)
 
   try {
     createDatabaseBackupCopy(databasePath)
@@ -431,7 +432,7 @@ export const createLocalBackup = async (maxArchiveBytes = MAX_LOCAL_BACKUP_BYTES
       { filename: databasePath, name: 'database/yun-yin.db' },
       { filename: backupConfigPath, name: 'config.js' },
     ]
-    const pendingUsers = fs.existsSync(global.lx.userPath) ? [{ filename: global.lx.userPath, name: 'users/' }] : []
+    const pendingUsers = fs.existsSync(getUserPath()) ? [{ filename: getUserPath(), name: 'users/' }] : []
     const directories: string[] = []
     while (pendingUsers.length) {
       const entry = pendingUsers.pop()!
@@ -591,7 +592,7 @@ export const restoreLocalBackup = async (
   let resumeRequests: (() => void) | undefined
 
   try {
-    tempDir = fs.mkdtempSync(path.join(global.lx.dataPath, '.lx-backup-'))
+    tempDir = fs.mkdtempSync(path.join(getDataPath(), '.lx-backup-'))
     const archivePath = path.join(tempDir, 'upload.zip')
     const extractDir = path.join(tempDir, 'extracted')
     previousDbPath = path.join(tempDir, 'previous.db')
@@ -629,14 +630,14 @@ export const restoreLocalBackup = async (
     resumeRequests = await pauseDataRequests()
     options.beforeRestore?.()
     createDatabaseBackupCopy(previousDbPath)
-    if (fs.existsSync(global.lx.userPath)) {
-      fs.renameSync(global.lx.userPath, previousUsersPath)
+    if (fs.existsSync(getUserPath())) {
+      fs.renameSync(getUserPath(), previousUsersPath)
       previousUsersMoved = true
     }
 
     const restoredUsersPath = path.join(extractDir, 'users')
-    if (fs.existsSync(restoredUsersPath)) fs.renameSync(restoredUsersPath, global.lx.userPath)
-    else fs.mkdirSync(global.lx.userPath, { recursive: true, mode: 0o700 })
+    if (fs.existsSync(restoredUsersPath)) fs.renameSync(restoredUsersPath, getUserPath())
+    else fs.mkdirSync(getUserPath(), { recursive: true, mode: 0o700 })
     restoredUsersInstalled = true
 
     restoreDatabaseBackupCopy(databasePath)
@@ -657,14 +658,14 @@ export const restoreLocalBackup = async (
         console.error('[Backup] 数据库恢复回滚失败:', rollbackError)
       }
     }
-    if (restoredUsersInstalled && fs.existsSync(global.lx.userPath)) {
+    if (restoredUsersInstalled && fs.existsSync(getUserPath())) {
       try {
-        fs.rmSync(global.lx.userPath, { recursive: true, force: true })
+        fs.rmSync(getUserPath(), { recursive: true, force: true })
       } catch {}
     }
     if (previousUsersMoved && fs.existsSync(previousUsersPath)) {
       try {
-        fs.renameSync(previousUsersPath, global.lx.userPath)
+        fs.renameSync(previousUsersPath, getUserPath())
       } catch (rollbackError) {
         preserveRecoveryFiles = true
         console.error('[Backup] 用户目录恢复回滚失败:', rollbackError)

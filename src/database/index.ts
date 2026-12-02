@@ -1,3 +1,4 @@
+import { getDataPath } from '@/runtime/appContext'
 import { Database } from 'bun:sqlite'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -27,7 +28,7 @@ let dbInstance: Database | null = null
 let activeDbPath: string | null = null
 
 export const getDbPath = (): string => {
-  const dataPath = global.lx?.dataPath ?? path.join(process.cwd(), 'data')
+  const dataPath = getDataPath() ?? path.join(process.cwd(), 'data')
   if (!fs.existsSync(dataPath)) {
     fs.mkdirSync(dataPath, { recursive: true })
   }
@@ -38,7 +39,7 @@ export const getDbPath = (): string => {
  * 测试环境禁止打开仓库内的真实数据库。
  *
  * 单例被 closeDb() 之后，任何无参 getDb() 都会重新走 getDbPath()，即
- * `${global.lx.dataPath}/yun-yin.db`。测试里 dataPath 常被设成 process.cwd()，
+ * `${getDataPath()}/yun-yin.db`。测试里 dataPath 常被设成 process.cwd()，
  * 于是 `bun test` 会静默写进开发者本地库（曾导致 admin_sessions 增长、
  * 以及 restoreDatabaseBackupCopy 这类全表重写的用例有清库风险）。
  * 这里让污染变成一次响亮的失败，而不是等到数据丢了才发现。

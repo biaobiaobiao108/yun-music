@@ -1,3 +1,4 @@
+import { getConfig, getDataPath } from '@/runtime/appContext'
 import fs from 'fs'
 import path from 'path'
 import { resolveInside } from '@/utils/pathSecurity'
@@ -127,7 +128,7 @@ export const getCacheList = async (username?: string) => {
  */
 const getCacheListUsernames = () => {
   const usernames = new Set<string>(['_open'])
-  const configuredUsers = global.lx?.config?.users || []
+  const configuredUsers = getConfig().users || []
   for (const u of configuredUsers) {
     if (u?.name) usernames.add(u.name)
   }
@@ -136,7 +137,7 @@ const getCacheListUsernames = () => {
     for (const folder of ['cache', 'music'] as const) {
       let baseDir: string
       if (location === CACHE_ROOTS.DATA) {
-        const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
+        const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')
         baseDir = path.join(dataPath, folder)
       } else {
         baseDir = path.join(getRootPath(), folder)

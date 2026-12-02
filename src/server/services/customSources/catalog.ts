@@ -1,3 +1,4 @@
+import { getDataPath } from '@/runtime/appContext'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { isRetiredOnlineSource, UnsupportedSourceError } from '@/common/musicSources'
@@ -36,7 +37,7 @@ const readCachedJsonFile = <T>(filePath: string, fallback: T): T => {
 }
 
 const getSourceRoot = (): string => {
-  const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
+  const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')
   return path.join(dataPath, 'users', 'source')
 }
 

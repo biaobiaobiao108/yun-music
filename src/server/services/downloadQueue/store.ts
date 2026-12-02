@@ -1,3 +1,4 @@
+import { getConfig, getDataPath } from '@/runtime/appContext'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as fileCache from '../../fileCache'
@@ -44,7 +45,7 @@ let saveChain: Promise<void> = Promise.resolve()
 let saveInProgress = false
 let pendingSave: { file: string; payload: string } | null = null
 
-const getQueueFile = () => path.join(global.lx.dataPath, 'server-download-queue.json')
+const getQueueFile = () => path.join(getDataPath(), 'server-download-queue.json')
 
 export const isQueueInitialized = () => initialized
 export const markQueueInitialized = () => {
@@ -281,7 +282,7 @@ export const loadTasks = () => {
     const savedTasks = Array.isArray(data) ? data : data?.tasks
     if (!Array.isArray(savedTasks)) return
     const activeUsernames = new Set<string>(
-      (global.lx?.config?.users || []).map((user: any) => String(user?.name || '')).filter(Boolean),
+      (getConfig().users || []).map((user: any) => String(user?.name || '')).filter(Boolean),
     )
     const activeQueueUsernames = new Set(activeUsernames)
     activeQueueUsernames.add('_open')

@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import path from 'node:path'
 import { isIP } from 'node:net'
 
@@ -93,8 +94,8 @@ export const normalizeTrustedProxyAddresses = (value: unknown): string[] => {
 }
 
 const isTrustedProxyAddress = (socketAddress: string): boolean => {
-  if (!global.lx?.config?.['proxy.enabled']) return false
-  const configured = global.lx?.config?.['proxy.trustedAddresses']
+  if (!getConfig()['proxy.enabled']) return false
+  const configured = getConfig()['proxy.trustedAddresses']
   if (!Array.isArray(configured) || configured.length === 0) return false
   const normalizedSocket = normalizeAddress(socketAddress)
   return configured.some(address => normalizeAddress(String(address)) === normalizedSocket)
@@ -206,8 +207,8 @@ export class HttpContext {
    * 避免反向代理后所有访客被合并成同一个 IP（会导致登录限流互相牵连）。
    */
   private resolveRemoteAddress(socketAddress?: string): string {
-    if (global.lx?.config?.['proxy.enabled'] && isTrustedProxyAddress(socketAddress || '')) {
-      const headerName = (global.lx.config['proxy.header'] || 'x-forwarded-for').toLowerCase()
+    if (getConfig()['proxy.enabled'] && isTrustedProxyAddress(socketAddress || '')) {
+      const headerName = (getConfig()['proxy.header'] || 'x-forwarded-for').toLowerCase()
       const forwarded = this.headers.get(headerName)
       if (forwarded) {
         const forwardedValues = forwarded.split(',')

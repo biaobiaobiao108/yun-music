@@ -1,3 +1,4 @@
+import { getConfig, getDataPath } from '@/runtime/appContext'
 import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
@@ -261,14 +262,14 @@ export const clearAllUsersAudioCache = () => {
     }
   }
   addUsername('_open')
-  const configuredUsers = global.lx?.config?.users || []
+  const configuredUsers = getConfig().users || []
   for (const u of configuredUsers) {
     addUsername(u?.name)
   }
   for (const location of getCacheLocations()) {
     let baseDir: string
     if (location === CACHE_ROOTS.DATA) {
-      const dataPath = global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
+      const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')
       baseDir = path.join(dataPath, 'cache')
     } else {
       baseDir = path.join(getRootPath(), 'cache')

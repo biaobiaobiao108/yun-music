@@ -1,3 +1,4 @@
+import { getConfig } from '@/runtime/appContext'
 import { Router } from '../core'
 import { toUserMessage } from '../core/context'
 import { getBuiltinSource } from '@/modules/utils/musicSdk'
@@ -168,7 +169,7 @@ export const createMusicLookupRouter = (): Router => {
       }
 
       const PAGE_SIZE = 100
-      const configuredMaxPages = Number((global.lx.config as any)?.['artist.maxFetchPages'])
+      const configuredMaxPages = Number((getConfig() as any)?.['artist.maxFetchPages'])
       const MAX_PAGES =
         Number.isFinite(configuredMaxPages) && configuredMaxPages > 0
           ? Math.min(Math.floor(configuredMaxPages), 100)

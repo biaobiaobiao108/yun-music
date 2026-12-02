@@ -1,3 +1,4 @@
+import { getConfig, getStaticPath } from '@/runtime/appContext'
 import path from 'node:path'
 import fs from 'node:fs'
 import { Router, type HttpContext } from '../core'
@@ -29,7 +30,7 @@ export const serveStaticFile = async (ctx: HttpContext, filePath: string): Promi
   } catch {
     return null
   }
-  const staticRoot = global.lx?.staticPath ?? path.join(process.cwd(), 'public')
+  const staticRoot = getStaticPath() ?? path.join(process.cwd(), 'public')
   let safeFilePath: string
   try {
     safeFilePath = await resolveInsideAsync(staticRoot, decodedFilePath)
@@ -93,7 +94,7 @@ export const createStaticRouter = (): Router => {
 
   // 1. 动态前端运行时配置注入 (/js/config.js)
   router.get('/js/config.js', async ctx => {
-    const staticRoot = global.lx?.staticPath ?? path.join(process.cwd(), 'public')
+    const staticRoot = getStaticPath() ?? path.join(process.cwd(), 'public')
     const staticConfigPath = path.join(staticRoot, 'js', 'config.js')
     let version = 'v2.0.0'
     let buildHash = 'unknown'
@@ -108,7 +109,7 @@ export const createStaticRouter = (): Router => {
       }
     } catch {}
 
-    const config = (global.lx?.config ?? {}) as any
+    const config = (getConfig() ?? {}) as any
     const configuredAdminPath = typeof config['admin.path'] === 'string' ? config['admin.path'] : ''
     const isAdmin = verifyAdminAuth(ctx.request)
     const frontendConfig = {
@@ -146,7 +147,7 @@ export const createStaticRouter = (): Router => {
       return null
     }
 
-    const config = (global.lx?.config ?? {}) as any
+    const config = (getConfig() ?? {}) as any
     const playerPath = config['player.path'] ?? '/music'
     const adminPath = config['admin.path'] ?? ''
 

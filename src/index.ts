@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import crypto from 'node:crypto'
+import { getConfig, getDataPath, getLogPath, getUserPath, setConfig, setManagedCredentials } from '@/runtime/appContext'
 import fs from 'fs'
 import path from 'path'
 
@@ -96,7 +97,7 @@ const getConfigHash = (filePath: string) => {
 const dataPath = envParams.DATA_PATH ?? path.join(__dirname, '../data')
 const saveConfigToFile = async () => {
   const configPath = process.env.CONFIG_PATH || path.join(dataPath, 'config.js')
-  const configForFile: Record<string, any> = { ...global.lx.config, users: [] }
+  const configForFile: Record<string, any> = { ...getConfig(), users: [] }
   for (const [plainKey, hashKey] of [
     ['frontend.password', 'frontend.passwordHash'],
     ['player.password', 'player.passwordHash'],
@@ -194,7 +195,7 @@ const margeConfig = (p: string, preserveUsers = false) => {
     console.warn('Read config error: ' + (err.message as string))
     return false
   }
-  const newConfig = { ...global.lx.config }
+  const newConfig = { ...getConfig() }
   for (const key of Object.keys(defaultConfig) as Array<keyof LX.Config>) {
     // @ts-expect-error 配置键来自默认配置，运行时按 key 动态读取
     if (config[key] !== undefined && !(preserveUsers && key === 'users')) newConfig[key] = config[key]
@@ -216,7 +217,7 @@ const margeConfig = (p: string, preserveUsers = false) => {
   if (!preserveUsers && newConfig.users.length) {
     newConfig.users = newConfig.users.map(user => ({ ...user, dataPath: '' }))
   }
-  global.lx.config = newConfig
+  setConfig(newConfig)
 
   mergeConfigFileEnv(config)
   return true
@@ -240,16 +241,16 @@ if (envParams.CONFIG_PATH && envParams.CONFIG_PATH !== dataConfigPath && fs.exis
   margeConfig(envParams.CONFIG_PATH)
 }
 const applyEnvironmentConfig = () => {
-  global.lx.managedCredentials = {
+  setManagedCredentials({
     adminPassword: Boolean(envParams.FRONTEND_PASSWORD),
     playerPassword: Boolean(envParams.WEBPLAYER_PASSWORD),
-  }
+  })
   if (envParams.PROXY_HEADER) {
-    global.lx.config['proxy.enabled'] = true
-    global.lx.config['proxy.header'] = envParams.PROXY_HEADER
+    getConfig()['proxy.enabled'] = true
+    getConfig()['proxy.header'] = envParams.PROXY_HEADER
   }
   if (envParams.TRUSTED_PROXY_ADDRESSES) {
-    global.lx.config['proxy.trustedAddresses'] = envParams.TRUSTED_PROXY_ADDRESSES.split(',')
+    getConfig()['proxy.trustedAddresses'] = envParams.TRUSTED_PROXY_ADDRESSES.split(',')
       .map(value => value.trim())
       .filter(Boolean)
   }
@@ -257,72 +258,72 @@ const applyEnvironmentConfig = () => {
     switch (envParams.LIST_ADD_MUSIC_LOCATION_TYPE) {
       case 'top':
       case 'bottom':
-        global.lx.config['list.addMusicLocationType'] = envParams.LIST_ADD_MUSIC_LOCATION_TYPE
+        getConfig()['list.addMusicLocationType'] = envParams.LIST_ADD_MUSIC_LOCATION_TYPE
         break
     }
   }
   if (envParams.FRONTEND_PASSWORD) {
-    global.lx.config['frontend.password'] = envParams.FRONTEND_PASSWORD
-    delete global.lx.config['frontend.passwordHash']
+    getConfig()['frontend.password'] = envParams.FRONTEND_PASSWORD
+    delete getConfig()['frontend.passwordHash']
   }
   if (envParams.USER_ENABLE_PATH) {
-    global.lx.config['user.enablePath'] = envParams.USER_ENABLE_PATH === 'true'
+    getConfig()['user.enablePath'] = envParams.USER_ENABLE_PATH === 'true'
   }
   if (envParams.USER_ENABLE_ROOT) {
-    global.lx.config['user.enableRoot'] = envParams.USER_ENABLE_ROOT === 'true'
+    getConfig()['user.enableRoot'] = envParams.USER_ENABLE_ROOT === 'true'
   }
   if (envParams.PORT) {
     const port = parseListenPort(envParams.PORT)
-    if (port !== undefined) global.lx.config.port = port
+    if (port !== undefined) getConfig().port = port
   }
   if (envParams.BIND_IP) {
-    global.lx.config.bindIP = envParams.BIND_IP
+    getConfig().bindIP = envParams.BIND_IP
   }
   if (envParams.ENABLE_WEBPLAYER_AUTH) {
-    global.lx.config['player.enableAuth'] = envParams.ENABLE_WEBPLAYER_AUTH === 'true'
+    getConfig()['player.enableAuth'] = envParams.ENABLE_WEBPLAYER_AUTH === 'true'
   }
   if (envParams.WEBPLAYER_PASSWORD) {
-    global.lx.config['player.password'] = envParams.WEBPLAYER_PASSWORD
-    delete global.lx.config['player.passwordHash']
+    getConfig()['player.password'] = envParams.WEBPLAYER_PASSWORD
+    delete getConfig()['player.passwordHash']
   }
   if (envParams.DISABLE_TELEMETRY) {
-    global.lx.config.disableTelemetry = envParams.DISABLE_TELEMETRY === 'true'
+    getConfig().disableTelemetry = envParams.DISABLE_TELEMETRY === 'true'
   }
   if (envParams.ENABLE_PUBLIC_USER_RESTRICTION) {
-    global.lx.config['user.enablePublicRestriction'] = envParams.ENABLE_PUBLIC_USER_RESTRICTION === 'true'
+    getConfig()['user.enablePublicRestriction'] = envParams.ENABLE_PUBLIC_USER_RESTRICTION === 'true'
   }
   if (envParams.ENABLE_PUBLIC_NON_ADMIN_LOCAL_MUSIC) {
-    global.lx.config['user.enablePublicNonAdminLocalMusic'] = envParams.ENABLE_PUBLIC_NON_ADMIN_LOCAL_MUSIC === 'true'
+    getConfig()['user.enablePublicNonAdminLocalMusic'] = envParams.ENABLE_PUBLIC_NON_ADMIN_LOCAL_MUSIC === 'true'
   }
   if (envParams.ENABLE_PUBLIC_FAVORITES) {
-    global.lx.config['user.enablePublicFavorites'] = envParams.ENABLE_PUBLIC_FAVORITES === 'true'
+    getConfig()['user.enablePublicFavorites'] = envParams.ENABLE_PUBLIC_FAVORITES === 'true'
   }
   if (envParams.ENABLE_PUBLIC_NON_ADMIN_ACCESS) {
-    global.lx.config['user.enablePublicNonAdminAccess'] = envParams.ENABLE_PUBLIC_NON_ADMIN_ACCESS === 'true'
+    getConfig()['user.enablePublicNonAdminAccess'] = envParams.ENABLE_PUBLIC_NON_ADMIN_ACCESS === 'true'
   }
   if (envParams.ENABLE_LOGIN_USER_CACHE_RESTRICTION) {
-    global.lx.config['user.enableLoginCacheRestriction'] = envParams.ENABLE_LOGIN_USER_CACHE_RESTRICTION === 'true'
+    getConfig()['user.enableLoginCacheRestriction'] = envParams.ENABLE_LOGIN_USER_CACHE_RESTRICTION === 'true'
   }
   if (envParams.ENABLE_CACHE_SIZE_LIMIT) {
-    global.lx.config['user.enableCacheSizeLimit'] = envParams.ENABLE_CACHE_SIZE_LIMIT === 'true'
+    getConfig()['user.enableCacheSizeLimit'] = envParams.ENABLE_CACHE_SIZE_LIMIT === 'true'
   }
   if (envParams.CACHE_SIZE_LIMIT) {
-    global.lx.config['user.cacheSizeLimit'] = parseCacheSizeLimitMb(envParams.CACHE_SIZE_LIMIT, 2000)
+    getConfig()['user.cacheSizeLimit'] = parseCacheSizeLimitMb(envParams.CACHE_SIZE_LIMIT, 2000)
   }
   if (envParams.ADMIN_PATH !== undefined) {
-    global.lx.config['admin.path'] = envParams.ADMIN_PATH
+    getConfig()['admin.path'] = envParams.ADMIN_PATH
   }
   if (envParams.PLAYER_PATH !== undefined) {
-    global.lx.config['player.path'] = envParams.PLAYER_PATH
+    getConfig()['player.path'] = envParams.PLAYER_PATH
   }
   if (envParams.SINGER_SOURCE_PRIORITY !== undefined) {
     const priority = envParams.SINGER_SOURCE_PRIORITY.split(',').filter(s => s === 'tx' || s === 'wy') as Array<
       'tx' | 'wy'
     >
-    if (priority.length > 0) global.lx.config['singer.sourcePriority'] = priority
+    if (priority.length > 0) getConfig()['singer.sourcePriority'] = priority
   }
   if (envParams.SERVER_NAME) {
-    global.lx.config.serverName = envParams.SERVER_NAME
+    getConfig().serverName = envParams.SERVER_NAME
   }
 }
 
@@ -352,7 +353,7 @@ if (envUsers.length) {
       })
     }
   }
-  global.lx.config.users = users
+  getConfig().users = users
 }
 
 const exit = (message: string): never => {
@@ -374,7 +375,7 @@ const checkUserConfig = (users: LX.Config['users']) => {
   const userNames: string[] = []
   const passwords: string[] = []
   // 允许重复密码的条件：开启了路径模式 且 关闭了根路径模式
-  const allowDuplicatePasswords = global.lx.config['user.enablePath'] && !global.lx.config['user.enableRoot']
+  const allowDuplicatePasswords = getConfig()['user.enablePath'] && !getConfig()['user.enableRoot']
 
   for (const user of users) {
     try {
@@ -400,7 +401,7 @@ const normalizeConfiguredPassword = async (
   label: string,
   required: boolean,
 ): Promise<void> => {
-  const config = global.lx.config as unknown as Record<string, unknown>
+  const config = getConfig() as unknown as Record<string, unknown>
   const configuredHash = config[hashKey]
   if (configuredHash !== undefined && configuredHash !== '' && !isPasswordHash(configuredHash)) {
     throw new Error(`${hashKey} 格式无效`)
@@ -430,42 +431,44 @@ const normalizeConfiguredPassword = async (
 }
 
 try {
-  global.lx.config['proxy.trustedAddresses'] = normalizeTrustedProxyAddresses(
-    global.lx.config['proxy.trustedAddresses'],
-  )
+  getConfig()['proxy.trustedAddresses'] = normalizeTrustedProxyAddresses(getConfig()['proxy.trustedAddresses'])
 } catch (error: any) {
   exit(error?.message || 'proxy.trustedAddresses is invalid')
 }
-if (!isValidHttpHeaderName(global.lx.config['proxy.header'])) {
+if (!isValidHttpHeaderName(getConfig()['proxy.header'])) {
   exit('proxy.header must be a valid HTTP header name')
 }
 
-checkAndCreateDir(global.lx.logPath)
-checkAndCreateDir(global.lx.dataPath)
-checkAndCreateDir(global.lx.userPath)
+checkAndCreateDir(getLogPath())
+checkAndCreateDir(getDataPath())
+checkAndCreateDir(getUserPath())
 
-checkUserConfig(global.lx.config.users)
+checkUserConfig(getConfig().users)
 try {
   await normalizeConfiguredPassword('frontend.password', 'frontend.passwordHash', 'frontend.password', true)
   await normalizeConfiguredPassword(
     'player.password',
     'player.passwordHash',
     'player.password',
-    Boolean(global.lx.config['player.enableAuth']),
+    Boolean(getConfig()['player.enableAuth']),
   )
 } catch (error) {
   exit(error instanceof Error ? error.message : String(error))
 }
 
 console.log(`Users:
-${global.lx.config.users.map(user => `  ${user.name}: [PROTECTED]`).join('\n') || '  No User'}
+${
+  getConfig()
+    .users.map(user => `  ${user.name}: [PROTECTED]`)
+    .join('\n') || '  No User'
+}
 `)
 // Loaded lazily on purpose: '@/user' pulls in the cache layer, which needs the
 // runtime config above to be initialized first. `await import` keeps that
 // ordering without mixing CommonJS require into this ESM entry.
 const { getUserDirname } = await import('@/user')
-for (const user of global.lx.config.users) {
-  const dataPath = path.join(global.lx.userPath, getUserDirname(user.name))
+for (const user of getConfig().users) {
+  const dataPath = path.join(getUserPath(), getUserDirname(user.name))
   checkAndCreateDir(dataPath)
   user.dataPath = dataPath
 }
@@ -484,7 +487,7 @@ initLogger()
 const { initDatabase, closeDb } = await import('@/database')
 initDatabase()
 const { initializeUsersFromDatabase } = await import('@/user/data')
-await initializeUsersFromDatabase(global.lx.config.users)
+await initializeUsersFromDatabase(getConfig().users)
 
 // 初始化 Web 服务
 const { startServer, stopServer } = await import('@/server')
@@ -498,7 +501,7 @@ fatalShutdown = async () => {
 }
 
 // [新增] 确保数据目录下的 _open 及 _open/library 目录存在 (用于公共受限资源 & 公开收藏)
-const openDir = path.join(global.lx.userPath, '_open')
+const openDir = path.join(getUserPath(), '_open')
 const openLibDir = path.join(openDir, 'library')
 if (!fs.existsSync(openDir)) {
   fs.mkdirSync(openDir, { recursive: true })
@@ -510,10 +513,10 @@ if (!fs.existsSync(openLibDir)) {
 // 启动前最后保存一次合并后的配置，确保环境变量被固化到 config.js 中
 await saveConfigToFile()
 
-await startServer(global.lx.config.port, global.lx.config.bindIP)
+await startServer(getConfig().port, getConfig().bindIP)
 
 // 监控 config.js 变动以实现热重载 (由于 nodemon 已忽略该文件)
-const rootConfigPath = process.env.CONFIG_PATH || path.join(global.lx.dataPath, 'config.js')
+const rootConfigPath = process.env.CONFIG_PATH || path.join(getDataPath(), 'config.js')
 let configWatcher: fs.FSWatcher | null = null
 let configDebounceTimer: NodeJS.Timeout | null = null
 if (fs.existsSync(rootConfigPath)) {
@@ -547,7 +550,7 @@ if (fs.existsSync(rootConfigPath)) {
           lastConfigHash = currentHash
 
           console.log('Detected external config.js change, hot-reloading...')
-          const previousConfig = { ...global.lx.config }
+          const previousConfig = { ...getConfig() }
           try {
             if (!margeConfig(rootConfigPath, true)) return
             applyEnvironmentConfig()
@@ -556,15 +559,15 @@ if (fs.existsSync(rootConfigPath)) {
               'player.password',
               'player.passwordHash',
               'player.password',
-              Boolean(global.lx.config['player.enableAuth']),
+              Boolean(getConfig()['player.enableAuth']),
             )
-            revokeSessionsForConfigChange(previousConfig, global.lx.config as unknown as Record<string, unknown>)
+            revokeSessionsForConfigChange(previousConfig, getConfig() as unknown as Record<string, unknown>)
             await saveConfigToFile()
           } catch (e) {
-            for (const key of Object.keys(global.lx.config)) {
-              if (!(key in previousConfig)) delete (global.lx.config as any)[key]
+            for (const key of Object.keys(getConfig())) {
+              if (!(key in previousConfig)) delete (getConfig() as any)[key]
             }
-            Object.assign(global.lx.config, previousConfig)
+            Object.assign(getConfig(), previousConfig)
             console.error('Hot-reload config.js failed:', e)
           } finally {
             endDataRequest()
