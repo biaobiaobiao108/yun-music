@@ -27,10 +27,10 @@ import { bindCacheProgress, cacheProgress, setCacheProgress } from './cacheProgr
 import { promoteCachedSongToMusic, removeDuplicateCacheForSong } from './cacheTransfer'
 import { assertSafeRemoteHttpUrl, type SafeRemoteHttpUrl } from './networkSecurity'
 import { getPinnedDownloadAgent } from './services/pinnedDownloadAgent'
-import { getMusicTagNative } from './musicTagNative'
+import { getMusicTagNative, type MusicTagger } from './musicTagNative'
 import { invalidateGlobalCacheStats } from './cacheStats'
 
-const reconcileCacheItemFromDisk = (
+const reconcileCacheItemFromDisk = async (
   username: string,
   folder: 'cache' | 'music',
   item: CacheItem,
@@ -63,7 +63,7 @@ const reconcileCacheItemFromDisk = (
     item.coverCheckedMtime === actualStats.mtimeMs &&
     item.coverCheckedSize === actualStats.size &&
     item.coverType !== undefined
-  const hasEmbeddedCover = coverStateCurrent ? item.coverType === 'embedded' : readEmbeddedCoverState(filePath)
+  const hasEmbeddedCover = coverStateCurrent ? item.coverType === 'embedded' : await readEmbeddedCoverState(filePath)
   const hasExternalCover = !hasEmbeddedCover && hasCachedCover(item.filename, username, actualStats)
   const coverType: CacheItem['coverType'] = hasEmbeddedCover
     ? 'embedded'
@@ -179,7 +179,7 @@ export const downloadAndCache = async (
               .getAll(owner, targetFolder, result.location)
               .find(item => item.filename === result.filename)
             if (existing)
-              reconcileCacheItemFromDisk(owner, targetFolder, existing, existingPath, undefined, result.location)
+              await reconcileCacheItemFromDisk(owner, targetFolder, existing, existingPath, undefined, result.location)
           } finally {
             unbind()
           }
@@ -237,7 +237,7 @@ export const downloadAndCache = async (
               .getAll(normalizedUsername, 'music')
               .find(item => item.filename === musicResult.filename)
             if (existing)
-              reconcileCacheItemFromDisk(
+              await reconcileCacheItemFromDisk(
                 normalizedUsername,
                 'music',
                 existing,
@@ -474,7 +474,7 @@ export const downloadAndCache = async (
             })
 
             let ext = headerExt
-            const inspection = inspectAudioFile(tempPath, quality)
+            const inspection = await inspectAudioFile(tempPath, quality)
             ext = inspection.extension || ext
             const actualQuality = inspection.quality || quality || 'unknown'
             if (actualQuality !== quality)
@@ -553,17 +553,19 @@ export const downloadAndCache = async (
                 )
                 invalidateCacheListSync(normalizedUsername)
 
-                let tagger: any
+                let tagger: MusicTagger | null = null
+                let taggerTagType: string | null = null
                 let metadataWritable = false
                 try {
                   tagger = new (getMusicTagNative().MusicTagger)()
-                  tagger.loadPath(finalPath)
+                  await tagger.loadPath(finalPath)
+                  taggerTagType = tagger.tagType
                   tagger.title = metadata.name
                   tagger.artist = metadata.singer
                   tagger.album = metadata.albumName
                   if (imageBuffer && imageBuffer.length > 0)
-                    tagger.pictures = [new (getMusicTagNative().MetaPicture)(imageMime, imageBuffer, 'Cover')]
-                  tagger.save()
+                    tagger.pictures = [new (getMusicTagNative().MetaPicture)(imageMime, imageBuffer)]
+                  await tagger.save()
                   metadataWritable = true
                 } catch (e) {
                 } finally {
@@ -573,7 +575,7 @@ export const downloadAndCache = async (
                 }
 
                 const taggedStats = fs.statSync(finalPath)
-                const finalHasEmbeddedCover = readEmbeddedCoverState(finalPath)
+                const finalHasEmbeddedCover = await readEmbeddedCoverState(finalPath)
                 let finalHasCover = finalHasEmbeddedCover
                 if (!finalHasCover && imageBuffer?.length) {
                   finalHasCover = writeCoverCache(
@@ -606,7 +608,7 @@ export const downloadAndCache = async (
                   taggedItem.metadataWritable = metadataWritable
                   taggedItem.metadataError = metadataWritable
                     ? undefined
-                    : getMetadataUnsupportedMessage(taggedItem.audioContainer)
+                    : getMetadataUnsupportedMessage(taggedItem.audioContainer, taggerTagType)
                   taggedItem.coverCheckedVersion = COVER_CHECK_VERSION
                   taggedItem.coverCheckedMtime = taggedStats.mtimeMs
                   taggedItem.coverCheckedSize = taggedStats.size
@@ -632,7 +634,7 @@ export const downloadAndCache = async (
                   .getAll(normalizedUsername, folderType, downloadLocation)
                   .find(item => item.filename === finalBaseName + ext)
                 if (finalizedItem)
-                  reconcileCacheItemFromDisk(
+                  await reconcileCacheItemFromDisk(
                     normalizedUsername,
                     folderType,
                     finalizedItem,

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { Router } from '../core'
 import { toUserMessage } from '../core/context'
-import { getMusicTagNative } from '../musicTagNative'
+import { getMusicTagNative, type MusicTagger } from '../musicTagNative'
 import { identifyLocalSong } from '../utils/identify'
 import * as fileCache from '../fileCache'
 import { getCacheRequestUsername, resolveCacheTarget } from './cacheRouteShared'
@@ -100,10 +100,10 @@ export const createCacheTagRouter = (): Router => {
               batchController.signal,
               'check existing lyrics',
               async () => {
-                let checkTagger: any
+                let checkTagger: MusicTagger | null = null
                 try {
                   checkTagger = new (getMusicTagNative().MusicTagger)()
-                  checkTagger.loadPath(filePath)
+                  await checkTagger.loadPath(filePath)
                   return checkTagger.lyrics || ''
                 } finally {
                   try {

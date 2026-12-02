@@ -2,7 +2,7 @@ import { getConfig, getDataPath } from '@/runtime/appContext'
 import fs from 'fs'
 import path from 'path'
 import { resolveInside } from '@/utils/pathSecurity'
-import { getMusicTagNative } from './musicTagNative'
+import { getMusicTagNative, type MusicTagger } from './musicTagNative'
 import { COVER_CHECK_VERSION, downloadCoverImage, hasCachedCover, readCoverCache, writeCoverCache } from './cacheCover'
 import { scheduleCacheIndexSync } from './cacheIndexSync'
 import { invalidateCacheListSync } from './cacheEvents'
@@ -338,18 +338,20 @@ export const batchUpdateMetadata = async (
       }
 
       let taggerError: any
+      let taggerTagType: string | null = null
       await withCachePostProcess(undefined, 'batch metadata update', async () => {
-        let tagger: any
+        let tagger: MusicTagger | null = null
         try {
           tagger = new (getMusicTagNative().MusicTagger)()
-          tagger.loadPath(filePath)
+          await tagger.loadPath(filePath)
+          taggerTagType = tagger.tagType
           tagger.title = item.name || 'Unknown'
           tagger.artist = item.singer || 'Unknown'
           if (item.albumName) tagger.album = item.albumName
           if (imageBuffer && imageBuffer.length > 0) {
-            tagger.pictures = [new (getMusicTagNative().MetaPicture)(imageMime, imageBuffer, 'Cover')]
+            tagger.pictures = [new (getMusicTagNative().MetaPicture)(imageMime, imageBuffer)]
           }
-          tagger.save()
+          await tagger.save()
         } catch (e) {
           taggerError = e
         } finally {
@@ -360,7 +362,7 @@ export const batchUpdateMetadata = async (
       })
 
       const stats = fs.statSync(filePath)
-      const hasEmbeddedCover = readEmbeddedCoverState(filePath)
+      const hasEmbeddedCover = await readEmbeddedCoverState(filePath)
       let hasCover = hasEmbeddedCover || hasCachedCover(item.filename, normalizedUsername, stats)
       if (!hasCover && imageBuffer?.length) {
         hasCover = writeCoverCache(item.filename, normalizedUsername, imageBuffer, imageMime, stats)
@@ -379,7 +381,7 @@ export const batchUpdateMetadata = async (
             : 'none'
       item.metadataWritable = !taggerError
       item.audioContainer = detectAudioContainer(filePath)
-      item.metadataError = taggerError ? getMetadataUnsupportedMessage(item.audioContainer) : undefined
+      item.metadataError = taggerError ? getMetadataUnsupportedMessage(item.audioContainer, taggerTagType) : undefined
       item.coverCheckedVersion = COVER_CHECK_VERSION
       item.coverCheckedMtime = stats.mtimeMs
       item.coverCheckedSize = stats.size

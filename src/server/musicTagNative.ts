@@ -1,11 +1,18 @@
 import type { MetaPicture as NativeMetaPicture, MusicFile } from 'music-tag-native'
 
-/** Keep the synchronous tagger surface used by cache writers while hiding library API churn. */
+/** Keep the tagger surface used by cache writers while hiding library API churn. */
 export class MusicTagger {
   private file: MusicFile | null = null
+  private sourceBuffer: Uint8Array | null = null
 
-  loadPath(filePath: string): void {
-    this.file = getMusicTagNative().MusicFile.loadSync(filePath)
+  async loadPath(filePath: string): Promise<void> {
+    this.file = await getMusicTagNative().MusicFile.load(filePath)
+    this.sourceBuffer = null
+  }
+
+  async loadBuffer(buffer: Uint8Array): Promise<void> {
+    this.file = await getMusicTagNative().MusicFile.load(buffer)
+    this.sourceBuffer = buffer
   }
 
   private get current(): MusicFile {
@@ -64,12 +71,34 @@ export class MusicTagger {
     return this.current.bitDepth
   }
 
-  save(): void {
-    this.current.saveSync()
+  get quality(): 'HQ' | 'SQ' | 'HiRes' {
+    return this.current.quality
+  }
+
+  get channels(): number | null {
+    return this.current.channels
+  }
+
+  get tagType(): 'AIFF' | 'APE' | 'ID3V1' | 'ID3V2' | 'ILST' | 'RIFF' | 'VORBIS' | null {
+    return this.file?.tagType ?? null
+  }
+
+  path(): string | null {
+    return this.current.path()
+  }
+
+  async save(): Promise<void> {
+    await this.current.save()
+  }
+
+  async saveToBuffer(): Promise<Uint8Array> {
+    if (!this.sourceBuffer) throw new Error('只有从内存加载的音乐文件才能写回内存')
+    return await this.current.save(this.sourceBuffer)
   }
 
   dispose(): void {
     this.file = null
+    this.sourceBuffer = null
   }
 }
 
@@ -81,7 +110,10 @@ export type MusicTagNative = {
 
 let musicTagNative: MusicTagNative | null = null
 export const getMusicTagNative = (): MusicTagNative => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- 原生模块通过 CJS 导出
-  if (!musicTagNative) musicTagNative = require('music-tag-native') as MusicTagNative
+  if (!musicTagNative) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- 原生模块通过 CJS 导出
+    const native = require('music-tag-native') as Omit<MusicTagNative, 'MusicTagger'>
+    musicTagNative = { ...native, MusicTagger }
+  }
   return musicTagNative
 }

@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { formatPlayTime } from '../utils/common'
-import { getMusicTagNative } from './musicTagNative'
+import { getMusicTagNative, type MusicTagger } from './musicTagNative'
 import { walkCacheFilesAsync } from './cacheFileWalker'
 import {
   CACHE_AUDIO_EXTENSIONS,
@@ -194,7 +194,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
             if (existing.subPath !== subPath) existing.subPath = subPath
 
             if (needsCoverCheck) {
-              const hasEmbeddedCover = readEmbeddedCoverState(filePath)
+              const hasEmbeddedCover = await readEmbeddedCoverState(filePath)
               const hasExternalCover = !hasEmbeddedCover && hasCachedCover(file, normalizedUsername, stats)
               const coverType: CacheItem['coverType'] = hasEmbeddedCover
                 ? 'embedded'
@@ -220,17 +220,17 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
             if (metadataNeedsInspection && (existing.metadataWritable !== false || metadataFileChanged)) {
               const metadataItem = existing
               await withCachePostProcess(undefined, 'index metadata scan', async () => {
-                let tagger: any
+                let tagger: MusicTagger | null = null
                 try {
                   tagger = new (getMusicTagNative().MusicTagger)()
-                  tagger.loadPath(filePath)
+                  await tagger.loadPath(filePath)
                   const dur = tagger.duration
                   if (dur && !metadataItem.interval) metadataItem.interval = formatPlayTime(dur / 1000)
-                  metadataItem.bitrate = tagger.bitRate
-                  metadataItem.sampleRate = tagger.sampleRate
-                  metadataItem.bitDepth = tagger.bitDepth
+                  metadataItem.bitrate = tagger.bitRate ?? undefined
+                  metadataItem.sampleRate = tagger.sampleRate ?? undefined
+                  metadataItem.bitDepth = tagger.bitDepth ?? undefined
                   if (!metadataItem.quality || metadataItem.quality === 'unknown' || qualityCorrectionNeeded) {
-                    const detectedQuality = detectQualityFromBitrate(tagger.bitRate, ext, tagger)
+                    const detectedQuality = detectQualityFromBitrate(tagger.bitRate ?? undefined, ext, tagger)
                     metadataItem.quality = resolveInspectedQuality(
                       metadataItem.quality,
                       detectedQuality,
@@ -248,7 +248,10 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
                 } catch {
                   metadataItem.audioContainer = currentAudioContainer
                   metadataItem.metadataWritable = false
-                  metadataItem.metadataError = getMetadataUnsupportedMessage(metadataItem.audioContainer)
+                  metadataItem.metadataError = getMetadataUnsupportedMessage(
+                    metadataItem.audioContainer,
+                    tagger?.tagType,
+                  )
                   metadataItem.hasEmbedLyric = false
                 } finally {
                   try {
@@ -269,10 +272,10 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
             const audioContainer = detectAudioContainer(filePath)
 
             await withCachePostProcess(undefined, 'index metadata scan', async () => {
-              let tagger: any
+              let tagger: MusicTagger | null = null
               try {
                 tagger = new (getMusicTagNative().MusicTagger)()
-                tagger.loadPath(filePath)
+                await tagger.loadPath(filePath)
                 if (tagger.title && !songName) songName = tagger.title
                 if (tagger.artist && !singer) singer = tagger.artist
                 if (tagger.album && !albumName) albumName = tagger.album
@@ -280,15 +283,15 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
 
                 const dur = tagger.duration
                 interval = dur ? formatPlayTime(dur / 1000) : ''
-                bitrate = tagger.bitRate
-                sampleRate = tagger.sampleRate
-                bitDepth = tagger.bitDepth
-                finalQuality = detectQualityFromBitrate(tagger.bitRate, ext, tagger)
+                bitrate = tagger.bitRate ?? undefined
+                sampleRate = tagger.sampleRate ?? undefined
+                bitDepth = tagger.bitDepth ?? undefined
+                finalQuality = detectQualityFromBitrate(tagger.bitRate ?? undefined, ext, tagger)
                 const lyricsInTag = tagger.lyrics
                 hasEmbedLyric = !!(lyricsInTag && lyricsInTag.trim().length > 10)
                 metadataWritable = true
               } catch {
-                metadataError = getMetadataUnsupportedMessage(audioContainer)
+                metadataError = getMetadataUnsupportedMessage(audioContainer, tagger?.tagType)
               } finally {
                 try {
                   tagger?.dispose()

@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 /**
  * The process-wide application state still lives on `global.lx` because tests
  * and legacy startup code initialize it as one object. These accessors keep
@@ -9,40 +11,41 @@ const emptyConfig = {} as LX.Config
 export const getConfig = (): LX.Config => global.lx?.config ?? emptyConfig
 
 export const setConfig = (config: LX.Config): void => {
-  global.lx.config = config
+  if (global.lx) global.lx.config = config
 }
 
-export const getUserPath = (): string => global.lx.userPath
+export const getUserPath = (): string => global.lx?.userPath || path.join(getDataPath(), 'users')
 
-export const getDataPath = (): string => global.lx.dataPath
+export const getDataPath = (): string =>
+  global.lx?.dataPath || process.env.DATA_PATH || path.join(process.cwd(), 'data')
 
-export const getLogPath = (): string => global.lx.logPath
+export const getLogPath = (): string => global.lx?.logPath || path.join(getDataPath(), 'logs')
 
-export const getStaticPath = (): string => global.lx.staticPath
+export const getStaticPath = (): string => global.lx?.staticPath || path.join(process.cwd(), 'public')
 
 export const getAppRootPath = (): string =>
-  (global.lx as Lx & { appPath?: string; rootPath?: string }).appPath ||
-  (global.lx as Lx & { appPath?: string; rootPath?: string }).rootPath ||
+  (global.lx as (Lx & { appPath?: string; rootPath?: string }) | undefined)?.appPath ||
+  (global.lx as (Lx & { appPath?: string; rootPath?: string }) | undefined)?.rootPath ||
   process.cwd()
 
-export const getManagedCredentials = (): Lx['managedCredentials'] => global.lx.managedCredentials
+export const getManagedCredentials = (): Lx['managedCredentials'] => global.lx?.managedCredentials
 
 export const setManagedCredentials = (credentials: Lx['managedCredentials']): void => {
-  global.lx.managedCredentials = credentials
+  if (global.lx) global.lx.managedCredentials = credentials
 }
 
 export const saveAppConfig = async (): Promise<void> => {
-  if (global.lx.saveConfig) await global.lx.saveConfig()
+  if (global.lx?.saveConfig) await global.lx.saveConfig()
 }
 
-export const getLastCpuSample = (): Lx['lastCpuSample'] => global.lx.lastCpuSample
+export const getLastCpuSample = (): Lx['lastCpuSample'] => global.lx?.lastCpuSample
 
 export const setLastCpuSample = (sample: Lx['lastCpuSample']): void => {
-  global.lx.lastCpuSample = sample
+  if (global.lx) global.lx.lastCpuSample = sample
 }
 
-export const getLastProcessSample = (): Lx['lastProcessSample'] => global.lx.lastProcessSample
+export const getLastProcessSample = (): Lx['lastProcessSample'] => global.lx?.lastProcessSample
 
 export const setLastProcessSample = (sample: Lx['lastProcessSample']): void => {
-  global.lx.lastProcessSample = sample
+  if (global.lx) global.lx.lastProcessSample = sample
 }

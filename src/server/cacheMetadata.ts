@@ -20,7 +20,13 @@ export const detectImageMime = (data: Buffer | Uint8Array) => {
   return null
 }
 
-export const hasValidPictureData = (picture: any) => {
+export type EmbeddedPicture = {
+  data?: Uint8Array
+  mimeType?: string
+  coverType?: string
+}
+
+export const hasValidPictureData = (picture: EmbeddedPicture | null | undefined) => {
   try {
     const data = picture?.data
     return !!data && !!detectImageMime(data)
@@ -29,8 +35,14 @@ export const hasValidPictureData = (picture: any) => {
   }
 }
 
+export const selectBestPicture = (pictures: unknown): EmbeddedPicture | null => {
+  if (!Array.isArray(pictures)) return null
+  const valid = pictures.filter(hasValidPictureData)
+  return valid.find(picture => picture?.coverType === 'Cover Art (Front)') ?? valid[0] ?? null
+}
+
 export const hasValidEmbeddedCover = (pictures: any) => {
-  return Array.isArray(pictures) && pictures.some(hasValidPictureData)
+  return selectBestPicture(pictures) !== null
 }
 
 export const isPlaceholderCoverUrl = (url: any) =>
@@ -64,8 +76,11 @@ export const detectAudioContainer = (filePath: string) => {
   }
 }
 
-export const getMetadataUnsupportedMessage = (container: string) =>
-  container === 'encrypted' ? '音频为加密或非标准容器，无法写入封面和歌词标签' : '当前音频容器不支持写入封面和歌词标签'
+export const getMetadataUnsupportedMessage = (container: string, tagType?: string | null) => {
+  if (container === 'encrypted') return '音频为加密或非标准容器，无法写入封面和歌词标签'
+  if (tagType === 'ID3V1') return '当前文件仅含受限的 ID3v1 标签，无法可靠写入封面和歌词'
+  return '当前音频容器不支持写入封面和歌词标签'
+}
 
 export const getAudioMetadataUnsupportedStatus = (filePath: string) => {
   const audioContainer = detectAudioContainer(filePath)
@@ -76,47 +91,42 @@ export const getAudioMetadataUnsupportedStatus = (filePath: string) => {
   }
 }
 
-export const readEmbeddedCoverState = (filePath: string) => {
-  let tagger: any
+export const readEmbeddedCoverState = async (filePath: string) => {
+  const tagger = new (getMusicTagNative().MusicTagger)()
   try {
-    tagger = new (getMusicTagNative().MusicTagger)()
-    tagger.loadPath(filePath)
+    await tagger.loadPath(filePath)
     return hasValidEmbeddedCover(tagger.pictures)
   } catch {
     return false
   } finally {
-    try {
-      if (tagger) tagger.dispose()
-    } catch {}
+    tagger.dispose()
   }
 }
 
-export const embedLyricsIntoFile = (filePath: string, lyricText: string) => {
+export const embedLyricsIntoFile = async (filePath: string, lyricText: string) => {
   const audioContainer = detectAudioContainer(filePath)
-  let tagger: any
+  const tagger = new (getMusicTagNative().MusicTagger)()
+  let tagType: string | null = null
   try {
-    tagger = new (getMusicTagNative().MusicTagger)()
-    tagger.loadPath(filePath)
+    await tagger.loadPath(filePath)
+    tagType = tagger.tagType
     tagger.lyrics = lyricText
-    tagger.save()
+    await tagger.save()
   } catch {
     return {
       success: false,
       hasEmbedLyric: false,
       audioContainer,
       metadataWritable: false,
-      error: getMetadataUnsupportedMessage(audioContainer),
+      error: getMetadataUnsupportedMessage(audioContainer, tagType),
     }
   } finally {
-    try {
-      if (tagger) tagger.dispose()
-    } catch {}
+    tagger.dispose()
   }
 
-  let verifyTagger: any
+  const verifyTagger = new (getMusicTagNative().MusicTagger)()
   try {
-    verifyTagger = new (getMusicTagNative().MusicTagger)()
-    verifyTagger.loadPath(filePath)
+    await verifyTagger.loadPath(filePath)
     const embeddedLyrics = verifyTagger.lyrics
     const hasEmbedLyric = !!(embeddedLyrics && embeddedLyrics.trim().length > 10)
     return {
@@ -132,19 +142,26 @@ export const embedLyricsIntoFile = (filePath: string, lyricText: string) => {
       hasEmbedLyric: false,
       audioContainer,
       metadataWritable: false,
-      error: getMetadataUnsupportedMessage(audioContainer),
+      error: getMetadataUnsupportedMessage(audioContainer, tagType),
     }
   } finally {
-    try {
-      if (verifyTagger) verifyTagger.dispose()
-    } catch {}
+    verifyTagger.dispose()
   }
 }
 
-export const detectQualityFromBitrate = (bitrate: number | undefined, ext: string, tagger?: any): LX.Quality => {
+export const detectQualityFromBitrate = (
+  bitrate: number | undefined,
+  ext: string,
+  tagger?: {
+    quality?: string | null
+    bitDepth?: number | null
+    sampleRate?: number | null
+  },
+): LX.Quality => {
   const nativeQuality = String(tagger?.quality || '').toLowerCase()
+  const losslessExtension = ext === '.flac' || ext === '.wav' || ext === '.ape' || ext === '.aiff' || ext === '.wv'
   const isLossless =
-    ext === '.flac' || ext === '.wav' || ext === '.ape' || nativeQuality === 'sq' || nativeQuality === 'hires'
+    nativeQuality === 'sq' || nativeQuality === 'hires' || (nativeQuality !== 'hq' && losslessExtension)
   const br = bitrate || 0
 
   if (isLossless) {
@@ -163,7 +180,7 @@ export const detectQualityFromBitrate = (bitrate: number | undefined, ext: strin
 
 const losslessQualitySet = new Set(['flac', 'flac24bit', 'hires', 'atmos', 'atmos_plus', 'master', 'ape', 'wav'])
 
-const isClearlyLossyAudio = (container: string, tagger?: any) => {
+const isClearlyLossyAudio = (container: string, tagger?: { quality?: string | null }) => {
   const nativeQuality = String(tagger?.quality || '').toLowerCase()
   return nativeQuality === 'hq' || container === 'mp3' || container === 'ogg'
 }
@@ -172,7 +189,9 @@ export const resolveInspectedQuality = (
   requestedQuality: string | undefined,
   detectedQuality: string,
   container: string,
-  tagger?: any,
+  tagger?: {
+    quality?: string | null
+  },
 ) => {
   if (isClearlyLossyAudio(container, tagger)) return detectedQuality
   if (requestedQuality && losslessQualitySet.has(requestedQuality)) return requestedQuality
@@ -182,16 +201,15 @@ export const resolveInspectedQuality = (
 export const needsQualityCorrection = (quality: string | undefined, container: string) =>
   !!quality && losslessQualitySet.has(quality) && (container === 'mp3' || container === 'ogg')
 
-export const inspectAudioFile = (filePath: string, requestedQuality?: string) => {
+export const inspectAudioFile = async (filePath: string, requestedQuality?: string) => {
   const audioContainer = detectAudioContainer(filePath)
   const ext =
     audioContainer === 'unknown' || audioContainer === 'encrypted'
       ? path.extname(filePath).toLowerCase()
       : `.${audioContainer === 'mp4' ? 'm4a' : audioContainer}`
-  let tagger: any
+  const tagger = new (getMusicTagNative().MusicTagger)()
   try {
-    tagger = new (getMusicTagNative().MusicTagger)()
-    tagger.loadPath(filePath)
+    await tagger.loadPath(filePath)
     const bitrate = Number(tagger.bitRate) || undefined
     const detectedQuality = detectQualityFromBitrate(bitrate, ext, tagger)
     return {
@@ -201,6 +219,8 @@ export const inspectAudioFile = (filePath: string, requestedQuality?: string) =>
       bitrate,
       sampleRate: Number(tagger.sampleRate) || undefined,
       bitDepth: Number(tagger.bitDepth) || undefined,
+      channels: Number(tagger.channels) || undefined,
+      tagType: tagger.tagType,
     }
   } catch {
     const detectedQuality = detectQualityFromBitrate(undefined, ext)
@@ -213,11 +233,11 @@ export const inspectAudioFile = (filePath: string, requestedQuality?: string) =>
       bitrate: undefined,
       sampleRate: undefined,
       bitDepth: undefined,
+      channels: undefined,
+      tagType: null,
     }
   } finally {
-    try {
-      if (tagger) tagger.dispose()
-    } catch {}
+    tagger.dispose()
   }
 }
 

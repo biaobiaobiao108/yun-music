@@ -6,7 +6,7 @@ import crypto from 'crypto'
 import { assertSafeRemoteHttpUrl, fetchSafeRemote, type SafeRemoteHttpUrl } from './networkSecurity'
 import { CACHE_ROOTS, getCacheLocation, getCacheLocations, indexManager } from './cacheIndex'
 import type { CacheFolder, CacheItem } from './cacheIndex'
-import { detectImageMime, hasUsableRemoteCover, hasValidPictureData } from './cacheMetadata'
+import { detectImageMime, hasUsableRemoteCover, selectBestPicture } from './cacheMetadata'
 import {
   assertCachePathInside,
   getCacheDir,
@@ -15,7 +15,7 @@ import {
   resolveCacheRelativePath,
 } from './cachePaths'
 import { withCachePostProcess } from './cachePostProcess'
-import { getMusicTagNative } from './musicTagNative'
+import { getMusicTagNative, type MusicTagger } from './musicTagNative'
 
 export const getCoverCacheBaseDirs = (): string[] => {
   const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')
@@ -232,13 +232,12 @@ export const getCacheCover = async (
 
         try {
           const picData = await withCachePostProcess(undefined, 'read cover tags', async () => {
-            let tagger: any
+            let tagger: MusicTagger | null = null
             try {
               tagger = new (getMusicTagNative().MusicTagger)()
-              tagger.loadPath(filePath)
-              const pics = tagger.pictures
-              const pic = Array.isArray(pics) ? pics.find(hasValidPictureData) : null
-              if (pic) {
+              await tagger.loadPath(filePath)
+              const pic = selectBestPicture(tagger.pictures)
+              if (pic?.data) {
                 return {
                   mime: pic.mimeType || 'image/jpeg',
                   data: Buffer.from(pic.data),

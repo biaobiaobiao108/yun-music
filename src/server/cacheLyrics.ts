@@ -10,7 +10,7 @@ import { getFileName, normalizeSongId } from './cacheNaming'
 import { ensureCacheDir, getCacheDir, normalizeCacheUsername, resolveCacheRelativePath } from './cachePaths'
 import { withCachePostProcess } from './cachePostProcess'
 import { detectAudioContainer, embedLyricsIntoFile, getMetadataUnsupportedMessage } from './cacheMetadata'
-import { getMusicTagNative } from './musicTagNative'
+import { getMusicTagNative, type MusicTagger } from './musicTagNative'
 
 // [新增] 歌词获取钩子：由 server.ts 在启动时注入，避免 fileCache 直接依赖 musicSdk
 // 调用时会通过 /api/music/lyric 接口逻辑（先查本地 .lrc 缓存，再去源站）获取歌词文本
@@ -221,10 +221,10 @@ export const checkLyricCache = async (songInfo: any, username?: string): Promise
       // tag parsers on the event loop alongside downloads.
       try {
         const lyricsInTag = await withCachePostProcess(undefined, 'read lyric tags', async () => {
-          let tagger: any
+          let tagger: MusicTagger | null = null
           try {
             tagger = new (getMusicTagNative().MusicTagger)()
-            tagger.loadPath(audioPath)
+            await tagger.loadPath(audioPath)
             return tagger.lyrics as string | undefined
           } finally {
             try {
@@ -508,15 +508,15 @@ export const ensureCachedLyrics = async (
   const audioContainer = item?.audioContainer || detectAudioContainer(audioPath)
 
   if (shouldEmbedLyric && !hasEmbedLyric && metadataWritable) {
-    let tagger: any
+    let tagger: MusicTagger | null = null
     try {
       tagger = new (getMusicTagNative().MusicTagger)()
-      tagger.loadPath(audioPath)
+      await tagger.loadPath(audioPath)
       const lyricsInTag = tagger.lyrics
       hasEmbedLyric = !!(lyricsInTag && lyricsInTag.trim().length > 10)
     } catch (e: any) {
       metadataWritable = false
-      metadataError = getMetadataUnsupportedMessage(audioContainer)
+      metadataError = getMetadataUnsupportedMessage(audioContainer, tagger?.tagType)
       embedLyricError = metadataError
     } finally {
       try {
@@ -572,7 +572,7 @@ export const ensureCachedLyrics = async (
     }
 
     if (shouldEmbedLyric && !hasEmbedLyric && metadataWritable) {
-      const embedResult = embedLyricsIntoFile(audioPath, lyricText)
+      const embedResult = await embedLyricsIntoFile(audioPath, lyricText)
       hasEmbedLyric = embedResult.hasEmbedLyric
       metadataWritable = embedResult.metadataWritable
       metadataError = embedResult.metadataWritable ? undefined : embedResult.error
