@@ -121,7 +121,12 @@ export const enqueue = (username: string, inputs: QueueInput[]) => {
     pendingAdds++
   }
   if (pendingCount + pendingAdds > MAX_PENDING_TASKS_PER_USER) throw new Error('Too many pending download tasks')
-  if (tasks.size + pendingAdds > MAX_TOTAL_TASKS) throw new Error('下载队列任务总数已达上限')
+  if (tasks.size + pendingAdds > MAX_TOTAL_TASKS) {
+    // History can be pruned on save. Only tasks that can still run need reserved slots.
+    let totalPending = pendingAdds
+    for (const count of pendingCountByUser.values()) totalPending += count
+    if (totalPending > MAX_TOTAL_TASKS) throw new Error('下载队列任务总数已达上限')
+  }
   const added: ServerDownloadTask[] = []
   for (const input of normalizedInputs) {
     let id = sanitizeId(input.id)

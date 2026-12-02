@@ -25,7 +25,7 @@ export { CACHE_ROOTS, getCacheLocation, getCacheLocations, indexManager, setCach
 export type { CacheFolder, CacheItem, CacheStatsSummary, DownloadProvenance, RemoveCacheFileResult } from './cacheIndex'
 export { detectDownloadSource, embedLyricsIntoFile, getAudioMetadataUnsupportedStatus } from './cacheMetadata'
 export { downloadCoverImage, getCacheCover, getCoverCacheDir } from './cacheCover'
-export { syncCacheIndex } from './cacheIndexSync'
+export { scheduleCacheIndexSync, syncCacheIndex } from './cacheIndexSync'
 export { subscribeCacheChanges } from './cacheEvents'
 export {
   CACHE_NAMING_PATTERNS,

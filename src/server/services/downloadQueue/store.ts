@@ -101,17 +101,22 @@ const pruneHistory = () => {
 
 const pruneGlobalTaskLimit = () => {
   if (tasks.size <= MAX_TOTAL_TASKS) return 0
-  const candidates = Array.from(tasks.entries()).sort(([, left], [, right]) => {
-    const terminalDifference = Number(terminalStatuses.has(right.status)) - Number(terminalStatuses.has(left.status))
-    return terminalDifference || left.updatedAt - right.updatedAt
-  })
+  const candidates = Array.from(tasks.entries())
+    .filter(([, task]) => !resumableStatuses.has(task.status))
+    .sort(([, left], [, right]) => {
+      const terminalDifference = Number(terminalStatuses.has(right.status)) - Number(terminalStatuses.has(left.status))
+      return terminalDifference || left.updatedAt - right.updatedAt
+    })
+  const affectedUsers = new Set<string>()
   let removed = 0
-  for (const [key] of candidates) {
+  for (const [key, task] of candidates) {
     if (tasks.size <= MAX_TOTAL_TASKS) break
     tasks.delete(key)
+    affectedUsers.add(task.username)
     removed++
   }
   if (removed > 0) rebuildTaskIndexes()
+  for (const username of affectedUsers) notifyQueueListeners(username)
   return removed
 }
 

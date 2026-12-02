@@ -409,8 +409,8 @@ export const createSystemRouter = (): Router => {
       }
 
       // 缓存媒体不在备份内，重新扫描宿主机现有目录，避免恢复后索引长期为空。
-      void fileCache.syncCacheIndex('_open')
-      for (const user of global.lx.config.users) void fileCache.syncCacheIndex(user.name)
+      fileCache.scheduleCacheIndexSync('_open')
+      for (const user of global.lx.config.users) fileCache.scheduleCacheIndexSync(user.name)
       return ctx.json({ success: true, message: '备份还原成功，会话已重置', users: global.lx.config.users.length })
     } catch (err) {
       if (tempUploadPath) fs.rmSync(tempUploadPath, { force: true })

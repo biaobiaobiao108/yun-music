@@ -4,6 +4,7 @@ import { formatPlayTime } from '../utils/common'
 import { getMusicTagNative } from './musicTagNative'
 import { walkCacheFilesAsync } from './cacheFileWalker'
 import {
+  CACHE_AUDIO_EXTENSIONS,
   detectAudioContainer,
   detectQualityFromBitrate,
   getMetadataUnsupportedMessage,
@@ -21,13 +22,12 @@ import { withCachePostProcess } from './cachePostProcess'
 import { currentCacheLocation, getCacheLocations, indexManager } from './cacheIndex'
 import type { CacheItem } from './cacheIndex'
 import { beginDataRequest, endDataRequest } from './dataOperationLock'
+import { isMissingPathError } from '@/utils/pathSecurity'
 
 const pendingCacheIndexSyncs = new Map<string, Promise<void>>()
 
 const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'music'> = ['cache', 'music']) => {
   const normalizedUsername = normalizeCacheUsername(username)
-  const extensions = ['.mp3', '.flac', '.m4a', '.ogg', '.wav']
-
   for (const location of getCacheLocations()) {
     for (const folder of roots) {
       const index = indexManager.load(normalizedUsername, folder, location)
@@ -70,12 +70,20 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
       for await (const discoveredPath of walkCacheFilesAsync(dir)) {
         const file = path.relative(dir, discoveredPath).replace(/\\/g, '/')
         if (file === 'cache_index.json' || file === 'music_index.json') continue
-        const ext = path.extname(file).toLowerCase()
-        if (!extensions.includes(ext)) continue
+        const fileExtension = path.extname(file)
+        const ext = fileExtension.toLowerCase()
+        if (!CACHE_AUDIO_EXTENSIONS.has(ext)) continue
 
         const filePath = resolveCacheRelativePath(dir, file)
         if (!filePath) continue
-        const stats = await fs.promises.lstat(filePath)
+        let stats: fs.Stats
+        try {
+          stats = await fs.promises.lstat(filePath)
+        } catch (error) {
+          // A concurrent move or delete can remove a file after the directory walk sees it.
+          if (isMissingPathError(error)) continue
+          throw error
+        }
         if (stats.isSymbolicLink() || !stats.isFile()) continue
 
         // Try to find if this file is already known in index by its filename
@@ -96,7 +104,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
 
         const subPath = path.dirname(file) === '.' ? '' : path.dirname(file).replace(/\\/g, '/')
         const fileNameOnly = path.basename(file)
-        const nameWithoutExt = path.basename(fileNameOnly, ext)
+        const nameWithoutExt = path.basename(fileNameOnly, fileExtension)
 
         if (!existing) {
           // Not found by filename, parse the persisted naming patterns.
@@ -109,14 +117,14 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
             quality = segments[4]
           } else {
             const segmentsShort = nameWithoutExt.split(' - ')
+            // New local formats use the relative filename so same-stem files stay distinct.
+            songId = ext === '.aac' || ext === '.opus' ? file : nameWithoutExt
             if (segmentsShort.length >= 2) {
               songName = segmentsShort[0]
               singer = segmentsShort[1]
               quality = segmentsShort[2] || 'unknown'
               albumName = segmentsShort.slice(3).join(' - ')
-              songId = nameWithoutExt
             } else {
-              songId = nameWithoutExt
               source = 'unknown'
               quality = 'unknown'
             }

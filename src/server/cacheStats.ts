@@ -6,6 +6,7 @@ import { CACHE_ROOTS, getCacheLocations, indexManager } from './cacheIndex'
 import type { CacheStatsSummary } from './cacheIndex'
 import { scheduleCacheIndexSync } from './cacheIndexSync'
 import { getCacheDir, getRootPath, normalizeCacheUsername } from './cachePaths'
+import { CACHE_AUDIO_EXTENSIONS } from './cacheMetadata'
 
 const scanCacheStats = (username?: string): CacheStatsSummary => {
   const roots = ['cache', 'music']
@@ -168,7 +169,7 @@ export const getGlobalCacheStats = (): CacheStatsSummary => {
   return result
 }
 
-export const CACHE_SIZE_EXTENSIONS = new Set(['.mp3', '.flac', '.m4a', '.ogg', '.wav', '.aac', '.opus', '.lrc'])
+export const CACHE_SIZE_EXTENSIONS = new Set([...CACHE_AUDIO_EXTENSIONS, '.lrc'])
 
 const CACHE_STATS_REFRESH_TTL_MS = 10 * 1000
 const cachedDisplayStats = new NativeLruCache<string, { stats: CacheStatsSummary; refreshedAt: number }>({ max: 2048 })

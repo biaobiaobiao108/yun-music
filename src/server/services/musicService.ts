@@ -71,7 +71,7 @@ export const initMusicServices = async (): Promise<void> => {
       for (const user of global.lx.config.users) {
         if (user.name) {
           cleanupUserTemps(user.name)
-          void fileCache.syncCacheIndex(user.name)
+          fileCache.scheduleCacheIndexSync(user.name)
         }
       }
     }

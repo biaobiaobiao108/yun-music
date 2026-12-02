@@ -342,9 +342,11 @@ function EntityDetailView({ detail }: { detail: PlayerDetail }) {
       if (!controller.signal.aborted && requestId === songRequestId.current)
         setLoadMoreError(cause instanceof Error ? cause.message : '加载更多歌曲失败')
     } finally {
-      if (loadMoreController.current === controller) loadMoreController.current = null
-      loadMoreInFlight.current = false
-      if (requestId === songRequestId.current) setLoadingMoreSongs(false)
+      if (loadMoreController.current === controller) {
+        loadMoreController.current = null
+        loadMoreInFlight.current = false
+        setLoadingMoreSongs(false)
+      }
     }
   }, [detail.id, detail.kind, detail.source, hasMoreSongs, loading, loadingMoreSongs, order, songPage])
   useEffect(() => {
@@ -357,6 +359,7 @@ function EntityDetailView({ detail }: { detail: PlayerDetail }) {
       !hasMoreSongs ||
       loading ||
       loadingMoreSongs ||
+      loadMoreError ||
       typeof IntersectionObserver === 'undefined'
     )
       return
@@ -376,7 +379,7 @@ function EntityDetailView({ detail }: { detail: PlayerDetail }) {
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [activeTab, detail.kind, hasMoreSongs, loadMoreSongs, loading, loadingMoreSongs])
+  }, [activeTab, detail.kind, hasMoreSongs, loadMoreSongs, loading, loadingMoreSongs, loadMoreError])
   useEffect(() => {
     if (detail.kind !== 'artist' || activeTab !== 'albums') return
     const controller = new AbortController()

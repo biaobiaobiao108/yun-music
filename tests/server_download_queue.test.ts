@@ -5,10 +5,14 @@ import path from 'node:path'
 import * as fileCache from '@/server/fileCache'
 import { getResourceBudgetStats, tryAcquireMediaStream } from '@/server/resourceBudget'
 import { closeDb, initDatabase } from '@/database'
+import { rebuildTaskIndexes, tasks } from '@/server/services/downloadQueue/store'
+import { taskMapKey } from '@/server/services/downloadQueue/model'
+import { MAX_TOTAL_TASKS } from '@/server/services/downloadQueue/types'
 import {
   deduplicateDownloadTasks,
   filterPersistedTasksForUsers,
   enqueue,
+  flushDownloadQueue,
   MAX_PENDING_TASKS_PER_USER,
   MAX_TASK_SNAPSHOT_BYTES,
   suspendUser,
@@ -28,6 +32,7 @@ import {
   resume,
   pruneDownloadHistory,
   serializeDownloadTask,
+  subscribe,
   type ServerDownloadTask,
 } from '@/server/serverDownloadQueue'
 
@@ -452,6 +457,57 @@ describe('Server download queue retention', () => {
     expect(retained.filter(task => task.username === 'user-b')).toHaveLength(2)
     expect(retained.some(task => task.id === 'active')).toBe(true)
     expect(retained.some(task => task.id === 'paused')).toBe(true)
+  })
+
+  test('evicts completed history at the global cap and keeps every resumable task', async () => {
+    const previousLx = global.lx
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-queue-history-cap-'))
+    const leases: Array<() => void> = []
+    const historyOwner = 'cap-history'
+    const newOwner = 'cap-new'
+    const fixtureKeys = new Set<string>()
+    const seed = (task: ServerDownloadTask) => {
+      const key = taskMapKey(task.username, task.id)
+      fixtureKeys.add(key)
+      tasks.set(key, task)
+    }
+    const checkCache = spyOn(fileCache, 'checkCache').mockReturnValue({ exists: false } as any)
+    let unsubscribe: (() => void) | undefined
+    try {
+      global.lx = { dataPath: root, config: {} } as typeof global.lx
+      for (let lease = tryAcquireMediaStream(); lease; lease = tryAcquireMediaStream()) leases.push(lease)
+      initialize(async () => {
+        throw new Error('fixture should keep workers blocked')
+      })
+      for (let index = 0; index < MAX_TOTAL_TASKS - 2; index++) {
+        seed(makeTask(`cap-paused-${Math.floor(index / MAX_PENDING_TASKS_PER_USER)}`, `paused-${index}`, 'paused', 1))
+      }
+      seed(makeTask(historyOwner, 'old', 'finished', 2))
+      seed(makeTask(historyOwner, 'new', 'finished', 3))
+      const historySnapshots: string[][] = []
+      unsubscribe = subscribe(historyOwner, items => historySnapshots.push(items.map(item => item.id)))
+      const add = (id: string) => {
+        fixtureKeys.add(taskMapKey(newOwner, id))
+        return enqueue(newOwner, [{ id, songInfo: { id } }])
+      }
+
+      expect(add('first').map(item => item.id)).toEqual(['first'])
+      expect(historySnapshots).toEqual([['old', 'new'], ['new']])
+      expect(add('second').map(item => item.id)).toEqual(['second'])
+      expect(list(historyOwner)).toEqual([])
+      expect(() => add('third')).toThrow('下载队列任务总数已达上限')
+      expect([...tasks.values()].filter(task => task.status === 'paused')).toHaveLength(MAX_TOTAL_TASKS - 2)
+      expect(tasks.size).toBe(MAX_TOTAL_TASKS)
+    } finally {
+      unsubscribe?.()
+      for (const key of fixtureKeys) tasks.delete(key)
+      rebuildTaskIndexes()
+      await flushDownloadQueue()
+      for (const release of leases) release()
+      checkCache.mockRestore()
+      global.lx = previousLx
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
 
   test('marks a task paused when an in-flight worker observes cancellation', () => {

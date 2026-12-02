@@ -2295,7 +2295,7 @@ describe('Global Cache Stats and Audio-only Cache Cleanup', () => {
     }
   })
 
-  it('includes .aac and .opus files in CACHE_SIZE_EXTENSIONS and disk stats', async () => {
+  it('indexes AAC and Opus files with the same stem even when another file disappears during the scan', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-cache-ext-'))
     const previousLx = (global as any).lx
     try {
@@ -2309,9 +2309,24 @@ describe('Global Cache Stats and Audio-only Cache Cleanup', () => {
       fileCache.setCacheLocation(fileCache.CACHE_ROOTS.DATA)
       const cacheDir = fileCache.getCacheDir('ext_user')
       fs.mkdirSync(cacheDir, { recursive: true })
-      fs.writeFileSync(path.join(cacheDir, 'a.aac'), Buffer.alloc(128))
-      fs.writeFileSync(path.join(cacheDir, 'b.opus'), Buffer.alloc(256))
+      const disappearingPath = path.join(cacheDir, 'removed.wav')
+      fs.writeFileSync(disappearingPath, Buffer.alloc(64))
+      fs.writeFileSync(path.join(cacheDir, 'song.AAC'), Buffer.alloc(128))
+      fs.writeFileSync(path.join(cacheDir, 'song.opus'), Buffer.alloc(256))
 
+      const lstat = fs.promises.lstat.bind(fs.promises)
+      const statSpy = spyOn(fs.promises, 'lstat').mockImplementation(((file, options) => {
+        if (file === disappearingPath) fs.unlinkSync(disappearingPath)
+        return lstat(file, options)
+      }) as typeof fs.promises.lstat)
+      try {
+        await fileCache.syncCacheIndex('ext_user')
+      } finally {
+        statSpy.mockRestore()
+      }
+      expect(fs.existsSync(disappearingPath)).toBe(false)
+      const indexed = fileCache.indexManager.getAll('ext_user', 'cache', fileCache.CACHE_ROOTS.DATA)
+      expect(indexed.map(item => item.filename).sort()).toEqual(['song.AAC', 'song.opus'])
       expect(CACHE_SIZE_EXTENSIONS.has('.aac')).toBe(true)
       expect(CACHE_SIZE_EXTENSIONS.has('.opus')).toBe(true)
       const stats = fileCache.getCacheStats('ext_user')

@@ -2,6 +2,8 @@ import fs from 'fs'
 import path from 'path'
 import { getMusicTagNative } from './musicTagNative'
 
+export const CACHE_AUDIO_EXTENSIONS = new Set(['.mp3', '.flac', '.m4a', '.ogg', '.wav', '.aac', '.opus'])
+
 export const detectImageMime = (data: Buffer | Uint8Array) => {
   const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data.buffer, data.byteOffset, data.byteLength)
   if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg'
