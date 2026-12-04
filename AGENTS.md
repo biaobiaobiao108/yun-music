@@ -1,50 +1,62 @@
 # 项目开发约定
 
-## 项目定位
+云鹿音乐是单进程、单实例的自托管 Web 音乐服务：Bun + TypeScript + `bun:sqlite` 服务端，React + Zustand + Bun Bundler 前端，播放器和管理后台同源部署。只面向浏览器，不提供 LX 同步、Subsonic/WebDAV 或外部客户端协议。
 
-云鹿音乐（yun-music）是一套自托管的私有 Web 音乐服务（单进程、单实例部署）。
-- **形态**：服务端与 Web 播放器/管理后台运行在同一实例中，基于现代浏览器访问，不依赖第三方桌面客户端或外部同步协议。
-- **核心能力**：在线音源搜索/试听/缓存、服务器本地音乐库管理（扫描与主动下载）、歌单与收藏同步、管理后台（账户/音源/备份/系统设置）。
-- **技术栈**：服务端使用 Bun、TypeScript、`bun:sqlite`（自研 Router / HttpContext）；前端使用 React、Zustand 和 Bun Bundler。优先沿用现有模块与依赖，避免为了抽象而增加层次。
+## 文档分工
+
+- 本文件：Agent 必须遵守的工程边界、验证流程和无法自动检查的约束。
+- `DESIGN.md`：视觉方向、语义角色和交互原则；设计 token 的定义以 `frontend/styles/design-tokens.css` 为主。
+- `docs/frontend-react.md`：前端状态、请求、播放、路由和可访问性边界；修改前端前阅读。
+- `README.md`：部署、目录权限、反向代理、资源额度和单实例限制；修改部署或运行时行为前阅读。
+
+能用类型、Lint、测试或 CI 表达的约束，优先加进检查；本文件只保留需要解释取舍或无法自动验证的规则。
 
 ## 目录边界
 
-- `src/server/core/`：HTTP 路由与上下文；业务路由位于 `src/server/routes/`，服务实现位于 `src/server/`。
-- `src/database/`：SQLite 结构化数据访问；歌单、歌单歌曲、歌手/专辑收藏和播放历史保存在音乐关系表，屏蔽规则等其余键值数据保存在 `user_settings`。
-- `frontend/`：前端源码；`public/`：构建产物，禁止手动修改。
-- 前端状态、请求和播放边界详见 [`docs/frontend-react.md`](docs/frontend-react.md)。部署与实例限制详见 [`README.md`](README.md)。
+- `src/server/core/`：自研 `Router` / `HttpContext`；业务路由在 `src/server/routes/`，服务实现和共享资源在 `src/server/`。
+- `src/database/`：SQLite 访问。歌单、歌单歌曲、歌手/专辑收藏和播放历史用关系表；其余键值设置用 `user_settings`。
+- `frontend/`：前端源码，按 `player/`、`admin/`、`shared/`、`styles/` 分层；`public/` 是构建产物，禁止手动修改。
+- 沿用现有模块、依赖和设计语言；新增依赖、抽象层或第二套请求/播放/认证协议前先说明收益。
 
-## 修改、验证与提交
+## 验证与提交
 
-- JavaScript/TypeScript 的安装、运行和检查使用 Bun；不要使用 npm、yarn、pnpm 或 Node.js。
-- 每次提交包含代码改动时，提交前按顺序执行：
-  1. 运行 `bun run format`。
-  2. 检查格式化产生的 diff，确认没有无关改动。
-  3. 依次运行 `bun run lint`、`bun check`、`bun test --check` 和 `bun run build`。
-- 修改 `frontend/` 或 `frontend/styles/` 后，还要运行 `bun run build:frontend`；改动发布资源引用时再运行 `bun run check:frontend-assets`。
-- 检查全部通过后再提交。代码再次改动后，从格式化开始重跑完整流程；任一检查失败，修复后重新验证。
-- 仅修改文档时可跳过上述代码检查。
-- 每个完成的代码改动集都必须提交，包括重构、维护和小修复。提交信息使用语义化前缀和中文说明，例如 `fix: 修复缓存路径校验`。
-- 不要为未提出的需求扩展范围，也不要新增未经评估的重型依赖。
+JavaScript/TypeScript 一律使用 Bun；不要使用 npm、yarn、pnpm 或 Node.js。
 
-## 关键实现约束
+提交含代码的改动前依次执行：
 
-- HTTP 使用项目自有 `Router` / `HttpContext` 和 Web 标准 `Request`、`Response`；CORS 由全局中间件处理。
-- 账户、会话、配置、歌单、屏蔽规则和缓存索引等结构化数据通过 SQLite 管理；媒体、封面和歌词文件保存在文件系统。
-- 缓存可能位于应用根目录和 `DATA_PATH` 两处。统计、清理、账号删除或改名需同步处理两处文件及索引；用户主动下载到 `music/` 的文件不受缓存 LRU 清理。
-- 服务端写回配置前先比较内容；无变化时不要写盘，以免触发 `bun --watch` 重启循环。
-- 对静态文件和媒体路径做基准目录边界校验；鉴权不得接受空密码；日志和响应不得泄露密码、令牌或密钥。
-- 自定义音源脚本按可信代码处理：当前 VM 不是安全沙箱。部署与信任边界变化时重新评估；生产容器应以非 root 用户运行。
-- 部署按单进程、单实例设计；不要让多个实例共用数据、缓存或音乐目录。详见 README 的部署说明。
+1. `bun run format`
+2. 检查格式化 diff，确认没有无关改动
+3. `bun run lint`
+4. `bun check`（Bun 内置类型检查）
+5. 修改 `frontend/` 或 `frontend/styles/` 时：`bun run build:frontend`
+6. `bun test --check`
+7. `bun run build`
 
-## 播放与缓存约束
+- 改动发布资源引用时，再运行 `bun run check:frontend-assets`（包含前端构建）。
+- 新检出或 `public/` 缺失时，先运行 `bun run build:frontend`，再跑测试。
+- 任一检查失败都要修复后从格式化开始重跑；仅改文档可跳过。
+- 每个完成的代码改动集都要提交；提交信息使用语义化前缀和中文说明，例如 `fix: 修复缓存路径校验`。
+
+## 服务端与数据
+
+- HTTP 使用项目自有 `Router` / `HttpContext` 和 Web 标准 `Request` / `Response`；CORS、安全头和 API `no-store` 由全局中间件处理。
+- 结构化数据写入 SQLite；媒体、封面和歌词写入文件系统。不要增加绕过数据库或文件缓存的旁路状态。
+- 缓存可能在应用根目录和 `DATA_PATH` 两处。统计、清理、账号删除或改名必须同时处理两处文件和索引；用户主动下载到 `music/` 的文件不受缓存 LRU 清理。
+- 写回 `config.js` 前先比较内容；无变化不要写盘，避免 `bun --watch` 重启循环。密码只保存 scrypt 哈希，环境变量管理的密钥不回写配置文件。
+- 静态文件和媒体路径必须经基准目录边界校验（`resolveInside` / `resolveInsideAsync`）；鉴权不得接受空密码；日志和响应不得泄露密码、令牌或密钥。
+- 自定义音源脚本按可信代码处理，当前 VM 不是安全沙箱；生产容器必须以非 root 用户运行。
+- 按单进程、单实例部署；不要让多个实例共用 `data/`、`cache/`、`music/` 或下载队列。横向扩展前先设计共享任务队列和原子领取。
+
+## 播放与缓存
 
 - 播放触发的后台缓存统一进入 `serverDownloadQueue`，按用户、歌曲和音质去重；远程签名 URL 不写入持久化队列。
-- 上游缓冲、媒体中继和下载遵循共享 `resourceBudget`。音频流式写盘；标签等重型原生处理使用共享并发限制，并在成功、失败和取消时释放资源。
-- 静默预读只解析播放 URL，不启动服务端缓存；实际播放成功后再缓存。隐藏音频预加载器使用 `preload="metadata"`。
-- 处理第三方歌曲 ID 时先转成字符串。歌曲实体使用 `albumName`；`songmid`、`songId`、`albumId` 等协议字段按现有约定保留。组装歌词优先使用 `buildLyrics(result)`。
+- 上游缓冲、媒体中继、下载和重型标签处理共享 `resourceBudget`；音频流式写盘，成功、失败和取消都必须释放额度。
+- 静默预读只解析播放 URL，不启动服务端缓存；实际播放成功后再记录历史并缓存。隐藏音频预加载器使用 `preload="metadata"`。
+- 第三方歌曲 ID 先转字符串；歌曲实体使用 `albumName`，`songmid`、`songId`、`albumId` 等协议字段按现有约定保留；歌词优先使用 `buildLyrics(result)`。
+- 播放链路按 `AudioRuntime`、`source_resolver.ts`、`playback_session.ts` 和请求层分层；不要向运行时组件塞入隐式全局状态，细节见 `docs/frontend-react.md`。
 
-## 前端约束
+## 前端
 
-- 修改源码而非 `public/` 产物。播放器和管理后台沿用共享主题 token、语义控件与现有请求/状态边界；动效支持 `prefers-reduced-motion`。
-- 首要适配目标为最新正式版 macOS Safari；优先使用标准 Web API，使用新浏览器能力时提供特性检测和可用回退。
+- 修改源码而非 `public/`；沿用共享主题 token、语义控件和现有请求/状态边界；动效遵守 `prefers-reduced-motion`。
+- 首要目标是最新正式版 macOS Safari；优先使用标准 Web API，使用新浏览器能力时提供特性检测和可用回退。
+- 详细的状态、请求、播放、路由和可访问性约定见 `docs/frontend-react.md`；视觉方向见 `DESIGN.md`。

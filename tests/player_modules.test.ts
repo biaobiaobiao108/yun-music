@@ -777,9 +777,11 @@ describe('React player module boundaries', () => {
     expect(admin).not.toContain('切换主题')
     expect(tokens).toContain('--app-sidebar-width')
     expect(tokens).toContain('--app-accent: #fa243c')
+    expect(design).toContain('frontend/styles/design-tokens.css')
+    expect(design).toContain('--app-accent')
+    expect(design).not.toMatch(/#[0-9a-f]{6}\b/i)
     const compact = (value: string) => value.replace(/\s/g, '').replace(/(^|[,(])0\.(\d+)/g, '$1.$2')
     const compactTokens = compact(tokens)
-    const compactDesign = compact(design)
     for (const [token, value] of [
       ['--app-sidebar-width', 'clamp(16rem, 16.7vw, 21rem)'],
       ['--app-topbar-height', '4.5rem'],
@@ -788,7 +790,6 @@ describe('React player module boundaries', () => {
       ['--app-border-strong', 'rgba(45, 38, 32, .15)'],
     ]) {
       expect(compactTokens).toContain(`${token}:${value.replace(/\s/g, '')};`)
-      expect(compactDesign).toContain(value.replace(/\s/g, ''))
     }
     expect(tokens).not.toContain('[data-theme="violet"]')
     expect(sharedTheme).toContain("element.dataset.theme = 'netease'")
