@@ -244,8 +244,3 @@ export function requestCacheKeys(): string[] {
   pruneExpiredCache()
   return [...responseCache.keys()]
 }
-
-export function createRequestController(): { controller: AbortController; cancel: () => void } {
-  const controller = new AbortController()
-  return { controller, cancel: () => controller.abort() }
-}

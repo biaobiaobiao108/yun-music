@@ -17,7 +17,7 @@ const sourceFiles = (directory: string): string[] =>
 describe('module size budget', () => {
   it('keeps new source modules below the reviewable line budget', () => {
     const oversized = SOURCE_DIRECTORIES.flatMap(sourceFiles)
-      .filter(file => !LEGACY_ALLOWLIST.has(file))
+      .filter(file => !LEGACY_ALLOWLIST.has(file.replaceAll(path.sep, '/')))
       .map(file => ({
         file,
         lines: fs.readFileSync(path.join(root, file), 'utf8').split('\n').length,

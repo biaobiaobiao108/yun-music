@@ -129,7 +129,6 @@ export const getCompressedCacheStats = () => ({
   maxEntries: COMPRESS_CACHE_MAX_ENTRIES,
   maxBytes: COMPRESS_CACHE_MAX_BYTES,
 })
-
 /** Uint8Array 在运行时可作为 BodyInit，但 TS 的类型定义要求显式转换 */
 const asBody = (data: Uint8Array): BodyInit => data as unknown as BodyInit
 

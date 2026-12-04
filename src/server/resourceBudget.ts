@@ -113,8 +113,6 @@ const mediaPlaybackReserve = limits.mediaStreams <= 4 ? 2 : 4
 const cacheUnit = Math.floor(limits.cacheBytes / 8)
 export const memoryCacheBudgets = {
   sourceMatch: cacheUnit * 2,
-  singers: cacheUnit,
-  general: cacheUnit,
   index: cacheUnit * 2,
   compressed: cacheUnit * 2,
 }

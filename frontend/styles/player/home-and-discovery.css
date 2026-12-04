@@ -704,7 +704,6 @@
 }
 
 .react-content-card,
-.react-search-card,
 .react-toolbar-card {
     border-color: var(--app-border);
     border-radius: 0.9rem;
@@ -877,11 +876,6 @@
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
-    }
-    .marquee,
-    .loading-bounce {
-        animation: none !important;
-        transform: none !important;
     }
 }
 

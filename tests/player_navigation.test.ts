@@ -282,7 +282,6 @@ describe('React player navigation and state restoration', () => {
     expect(footer).not.toContain('onSongActionsClose')
     expect(footer).toMatch(/<SongActionsPopover\s+song=\{currentSong\}/)
     expect(footer).toContain('react-song-menu-button')
-    expect(css).toMatch(/\.react-immersive-volume-row\s*\{\s*display: none;\s*\}/)
     expect(css).not.toContain('filter: blur(1.25px);')
     expect(css).not.toContain('filter: blur(2.5px);')
     expect(css).toContain('-webkit-mask-image: none;')
@@ -309,10 +308,10 @@ describe('React player navigation and state restoration', () => {
     expect(searchStore).toContain('if (query) void get().search(query, 1, { force: true })')
     expect(views).not.toContain('<span>音源</span>')
     expect(views).not.toContain('<span>类型</span>')
-    expect(css).toContain(
-      'grid-template-columns: minmax(12rem, 1fr) minmax(8.75rem, 10rem) minmax(8.75rem, 10rem) auto',
+    expect(css).toMatch(
+      /\.react-search-toolbar\s*\{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) 2\.5rem;/,
     )
-    expect(css).toContain('.react-search-filter .react-select-menu-trigger')
+    expect(css).toContain('.react-search-toolbar .react-search-input input')
   })
 
   it('reads album names from the canonical React song field', () => {
@@ -524,16 +523,7 @@ describe('React player navigation and state restoration', () => {
     expect(navigation).toContain('playlistIcon(list.icon)')
     expect(css).toContain('border: 0;')
     expect(css).toMatch(/margin-top:\s*0?\.45rem;/)
-    expect(css).toContain(
-      'background: linear-gradient(90deg, var(--app-accent) 0 var(--volume, 0%), color-mix(in srgb, var(--app-text) 20%, transparent) var(--volume, 0%) 100%);',
-    )
-    expect(css).toContain(
-      '.react-immersive-volume-row input[type="range"] {\n        width: 100%;\n        height: 1.4rem;',
-    )
     expect(css).toContain('background: transparent;')
-    expect(css).toContain(
-      '.react-immersive-volume-row input[type="range"]::-webkit-slider-runnable-track {\n        height: 0.22rem;\n        border-radius: 999px;\n        background: linear-gradient(90deg, var(--app-accent) 0 var(--volume, 0%), color-mix(in srgb, var(--app-text) 20%, transparent) var(--volume, 0%) 100%);',
-    )
     expect(css).toContain('-webkit-appearance: none;')
     expect(css).toMatch(/padding:\s*0?\.38rem\s+0?\.55rem\s*!important;/)
     expect(css).toMatch(
@@ -684,7 +674,6 @@ describe('React player navigation and state restoration', () => {
     expect(views).not.toContain('<PlayerFooterBar embedded />')
     expect(views).not.toContain('react-vinyl-record')
     expect(css).toContain('--react-immersive-art')
-    expect(css).toContain('.react-immersive-cover-panel')
     expect(css).toContain('.react-immersive-shared-footer#player-footer')
     expect(css).toContain('--react-immersive-footer-reserve')
     expect(css).toContain('background: color-mix(in srgb, var(--app-surface-solid) 42%, transparent) !important;')

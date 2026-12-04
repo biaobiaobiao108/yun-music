@@ -172,7 +172,3 @@ export const useMediaLibraryStore = create<MediaLibraryState>((set, get) => ({
     set({ loadedAt: 0 })
   },
 }))
-
-export function normalizeMediaLibraryItems(payload: unknown): Song[] {
-  return normalizeLibraryItems(payload)
-}

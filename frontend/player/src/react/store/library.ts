@@ -2,15 +2,7 @@ import { create } from 'zustand'
 import { playerApi, type PlaylistIconKey, type UserListData, type UserPlaylist } from '../api'
 import { invalidateRequestCache, isAbortError } from '../data/request'
 import { getSessionGeneration } from '../session'
-import {
-  buildSongMatchSet,
-  normalizeSongForList,
-  sameSong,
-  songListId,
-  songKey,
-  songMatchSetHas,
-  type Song,
-} from '../types'
+import { buildSongMatchSet, normalizeSongForList, sameSong, songListId, songMatchSetHas, type Song } from '../types'
 
 let libraryController: AbortController | null = null
 let libraryRequestId = 0
@@ -290,24 +282,6 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
 export const selectUserLists = (state: LibraryState): UserPlaylist[] => newestFirstUserLists(state.data.userList ?? [])
 export const selectLoveList = (state: LibraryState): Song[] => newestFirstSongs(state.data.loveList ?? [])
-export const selectLibraryData = (state: LibraryState): UserListData => state.data
-export const selectLibraryStatus = (state: LibraryState) => ({
-  loading: state.loading,
-  refreshing: state.refreshing,
-  error: state.error,
-})
-export const selectPlaylist =
-  (listId: string) =>
-  (state: LibraryState): UserPlaylist | undefined =>
-    selectUserLists(state).find(list => String(list.id) === String(listId))
-
-export function playlistSongs(list: UserPlaylist | undefined): Song[] {
-  return list?.list?.filter(song => Boolean(song && songKey(song))) ?? []
-}
-
-export function playlistContainsSong(list: UserPlaylist | undefined, song: Song): boolean {
-  return Boolean(list?.list?.some(item => sameSong(item, song)))
-}
 
 let cachedLoveListRef: Song[] | null = null
 let cachedLoveMatchSet: Set<string> = new Set()

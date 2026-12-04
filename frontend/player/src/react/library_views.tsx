@@ -226,7 +226,7 @@ export function HomeView() {
                       className="react-playlist-catalog-row"
                       onClick={() => openFavoriteList(String(list.id))}
                     >
-                      <span className={`react-playlist-catalog-cover ${cover ? '' : 'is-icon'}`}>
+                      <span className="react-playlist-catalog-cover">
                         {cover ? (
                           <SafeImage src={cover} width="64" height="64" loading="lazy" alt="" />
                         ) : (
@@ -593,7 +593,7 @@ export function MyPlaylistsView() {
                     className="react-playlist-catalog-row"
                     onClick={() => openFavoriteList(String(list.id))}
                   >
-                    <span className={`react-playlist-catalog-cover ${cover ? '' : 'is-icon'}`}>
+                    <span className="react-playlist-catalog-cover">
                       {cover ? (
                         <SafeImage src={cover} width="64" height="64" loading="lazy" alt="" />
                       ) : (

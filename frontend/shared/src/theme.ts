@@ -70,7 +70,3 @@ export function updateThemePreferences(next: Partial<ThemePreferences>): ThemePr
   applyThemePreferences(merged)
   return merged
 }
-
-export function toggleAppearance(current: Appearance): Appearance {
-  return current === 'dark' ? 'light' : 'dark'
-}

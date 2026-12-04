@@ -1,5 +1,3 @@
-export const getRandom = (min: number, max: number): number => Math.floor(Math.random() * (max - min)) + min
-
 export const sizeFormate = (size: number): string => {
   // https://gist.github.com/thomseddon/3511330
   if (!size) return '0 B'
@@ -45,12 +43,6 @@ export const formatPlayTime = (time: number) => {
   return m == 0 && s == 0 ? '--/--' : numFix(m) + ':' + numFix(s)
 }
 
-export const formatPlayTime2 = (time: number) => {
-  const m = Math.trunc(time / 60)
-  const s = Math.trunc(time % 60)
-  return numFix(m) + ':' + numFix(s)
-}
-
 const encodeNames = {
   '&nbsp;': ' ',
   '&amp;': '&',
@@ -69,19 +61,6 @@ export const decodeName = (str: string | null = '') => {
   )
 }
 
-export const isUrl = (path: string) => /https?:\/\//.test(path)
-
-export const parseUrlParams = (str: string): Record<string, string> => {
-  const params: Record<string, string> = {}
-  if (typeof str !== 'string') return params
-  const paramsArr = str.split('&')
-  for (const param of paramsArr) {
-    const [key, value] = param.split('=')
-    params[key] = value
-  }
-  return params
-}
-
 export function throttle<Args extends any[]>(fn: (...args: Args) => void | Promise<void>, delay = 100) {
   let timer: NodeJS.Timeout | null = null
   let _args: Args
@@ -95,76 +74,8 @@ export function throttle<Args extends any[]>(fn: (...args: Args) => void | Promi
   }
 }
 
-export function debounce<Args extends any[]>(fn: (...args: Args) => void | Promise<void>, delay = 100) {
-  let timer: NodeJS.Timeout | null = null
-  let _args: Args
-  return (...args: Args) => {
-    _args = args
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => {
-      timer = null
-      void fn(..._args)
-    }, delay)
-  }
-}
-
 const fileNameRxp = /[\\/:*?#"<>|]/g
 export const filterFileName = (name: string): string => name.replace(fileNameRxp, '')
-
-// https://blog.csdn.net/xcxy2015/article/details/77164126#comments
-export const similar = (a: string, b: string) => {
-  if (!a || !b) return 0
-  if (a.length > b.length) {
-    const t = b
-    b = a
-    a = t
-  }
-  const al = a.length
-  const bl = b.length
-  const mp = [] // Levenshtein DP row
-  let i, j, ai, lt, tmp // ai: current char; lt: previous diagonal; tmp: next cell
-  for (i = 0; i <= bl; i++) mp[i] = i
-  for (i = 1; i <= al; i++) {
-    ai = a.charAt(i - 1)
-    lt = mp[0]
-    mp[0] = mp[0] + 1
-    for (j = 1; j <= bl; j++) {
-      tmp = Math.min(mp[j] + 1, mp[j - 1] + 1, lt + (ai == b.charAt(j - 1) ? 0 : 1))
-      lt = mp[j]
-      mp[j] = tmp
-    }
-  }
-  return 1 - mp[bl] / bl
-}
-
-export const sortInsert = <T>(arr: Array<{ num: number; data: T }>, data: { num: number; data: T }) => {
-  const key = data.num
-  let left = 0
-  let right = arr.length - 1
-
-  while (left <= right) {
-    const middle = Math.trunc((left + right) / 2)
-    if (key == arr[middle].num) {
-      left = middle
-      break
-    } else if (key < arr[middle].num) {
-      right = middle - 1
-    } else {
-      left = middle + 1
-    }
-  }
-  while (left > 0) {
-    if (arr[left - 1].num != key) break
-    left--
-  }
-
-  arr.splice(left, 0, data)
-}
-
-export const encodePath = (path: string) => {
-  return encodeURI(path.replaceAll('\\', '/'))
-}
-
 export const arrPush = <T>(list: T[], newList: T[]) => {
   for (let i = 0; i * 1000 < newList.length; i++) {
     list.push(...newList.slice(i * 1000, (i + 1) * 1000))
@@ -175,13 +86,6 @@ export const arrPush = <T>(list: T[], newList: T[]) => {
 export const arrUnshift = <T>(list: T[], newList: T[]) => {
   for (let i = 0; i * 1000 < newList.length; i++) {
     list.splice(i * 1000, 0, ...newList.slice(i * 1000, (i + 1) * 1000))
-  }
-  return list
-}
-
-export const arrPushByPosition = <T>(list: T[], newList: T[], position: number) => {
-  for (let i = 0; i * 1000 < newList.length; i++) {
-    list.splice(position + i * 1000, 0, ...newList.slice(i * 1000, (i + 1) * 1000))
   }
   return list
 }

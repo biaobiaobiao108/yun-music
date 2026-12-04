@@ -31,11 +31,3 @@ export function writeString(storage: Storage | null, key: string, value: string)
     // Best effort compatibility with the old browser storage contract.
   }
 }
-
-export function removeStorageKey(storage: Storage | null, key: string): void {
-  try {
-    storage?.removeItem(key)
-  } catch {
-    // Ignore unavailable storage.
-  }
-}

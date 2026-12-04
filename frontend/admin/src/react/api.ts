@@ -1,5 +1,4 @@
 import { requestBlob, requestJson } from '../../../shared/src/http'
-import type { RuntimeConfig } from '../../../shared/src/runtime'
 
 export type AdminUser = { name: string; hasPassword?: boolean }
 export type AdminStatus = {
@@ -240,8 +239,4 @@ export const adminApi = {
     }),
   assignCustomSource: (id: string, fromOwner: CustomSourceOwner, toOwner: CustomSourceOwner) =>
     adminRequest('/api/custom-source/assign', { method: 'POST', body: JSON.stringify({ id, fromOwner, toOwner }) }),
-}
-
-export function playerUrl(config: RuntimeConfig): string {
-  return String(config['player.path'] || '/music')
 }

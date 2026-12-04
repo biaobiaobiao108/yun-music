@@ -15,12 +15,6 @@ export function runtimeConfig(): RuntimeConfig {
   return window.CONFIG ?? {}
 }
 
-export function assetUrl(path: string): string {
-  if (/^(?:https?:|data:|blob:|\/)/i.test(path)) return path
-  const base = document.querySelector('base')?.href
-  return new URL(path, base || window.location.href).toString()
-}
-
 export function safeImageUrl(value: unknown, fallback = '/music/assets/yun-yin.png'): string {
   const source = (() => {
     if (value && typeof value === 'object') {

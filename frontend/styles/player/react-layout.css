@@ -239,31 +239,6 @@ textarea:focus-visible {
     color: var(--app-text);
 }
 
-.react-sidebar-brand {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    min-height: 3rem;
-    padding: 0 0.55rem 1.15rem;
-    color: var(--app-text);
-}
-
-.react-sidebar-brand img {
-    width: 2.2rem;
-    height: 2.2rem;
-    border-radius: 0.7rem;
-    box-shadow: 0 0.45rem 1.1rem color-mix(in srgb, var(--app-accent) 28%, transparent);
-}
-
-.react-sidebar-brand strong {
-    font-size: 1.05rem;
-    letter-spacing: 0.02em;
-}
-
-.react-menu-button {
-    display: none;
-}
-
 .react-sidebar-nav {
     display: flex;
     flex: 1 1 auto;
@@ -414,39 +389,6 @@ textarea:focus-visible {
     color: var(--app-text-dim);
 }
 
-.react-sidebar-user {
-    flex: 0 0 auto;
-    margin-top: 0.7rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--app-border);
-    color: var(--app-text-muted);
-    font-size: 0.82rem;
-}
-
-.react-sidebar-user > button,
-.react-sidebar-user > span {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    width: 100%;
-    min-height: 2.5rem;
-    padding: 0.45rem 0.65rem;
-    border: 0;
-    border-radius: 0.7rem;
-    background: transparent;
-    color: inherit;
-    text-align: left;
-}
-
-.react-sidebar-user > button {
-    cursor: pointer;
-}
-
-.react-sidebar-user > button:hover {
-    background: var(--app-surface-soft);
-    color: var(--app-text);
-}
-
 .react-player-main {
     position: relative;
     display: grid !important;
@@ -454,19 +396,6 @@ textarea:focus-visible {
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-}
-
-.react-player-topbar {
-    box-sizing: border-box;
-    display: flex !important;
-    align-items: center;
-    gap: 0.8rem;
-    min-width: 0;
-    min-height: var(--app-topbar-height);
-    padding: 0 0.55rem;
-    border: 0 !important;
-    background: transparent !important;
-    color: var(--app-text);
 }
 
 .react-icon-button,
@@ -496,11 +425,6 @@ textarea:focus-visible {
 .player-secondary-action.is-active {
     background: var(--app-surface-soft);
     color: var(--app-text);
-}
-
-.react-history-controls {
-    display: flex;
-    gap: 0.05rem;
 }
 
 .react-global-search {
@@ -553,13 +477,6 @@ textarea:focus-visible {
     color: var(--app-on-accent);
 }
 
-.react-topbar-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-}
-
-.react-user-chip,
 .react-secondary-button,
 .react-player-button {
     display: inline-flex;
@@ -622,15 +539,6 @@ textarea:focus-visible {
     color: var(--app-text);
     font-size: clamp(1.65rem, 3vw, 2.4rem);
     letter-spacing: -0.04em;
-}
-
-.react-eyebrow {
-    margin: 0 0 0.35rem;
-    color: var(--app-accent);
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
 }
 
 .react-home-section {
@@ -763,44 +671,6 @@ textarea:focus-visible {
     grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
 }
 
-.react-home-playlist {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-width: 0;
-    padding: 0.65rem;
-    overflow: hidden;
-    border: 1px solid transparent;
-    border-radius: var(--app-radius-md);
-    background: linear-gradient(135deg, color-mix(in srgb, var(--app-accent) 10%, var(--app-surface)), color-mix(in srgb, var(--app-accent) 3%, var(--app-surface)));
-    color: var(--app-text);
-    cursor: pointer;
-    text-align: left;
-    box-shadow: var(--app-shadow-soft);
-    transition:
-        filter var(--app-motion) ease,
-        box-shadow var(--app-motion) ease;
-}
-
-.react-home-playlist-surface {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-    border-radius: inherit;
-    pointer-events: none;
-}
-
-.react-home-playlist-surface::before {
-    content: "";
-    position: absolute;
-    inset: -48%;
-    background: radial-gradient(circle at 20% 32%, color-mix(in srgb, var(--app-accent) 26%, transparent) 0 8%, transparent 34%), radial-gradient(circle at 82% 68%, color-mix(in srgb, var(--app-accent) 18%, transparent) 0 8%, transparent 30%);
-    opacity: 0.48;
-    transform: translate3d(-2%, -1%, 0) scale(1);
-}
-
 @keyframes react-home-playlist-drift {
     from {
         opacity: 0.36;
@@ -811,93 +681,6 @@ textarea:focus-visible {
         opacity: 0.58;
         transform: translate3d(2%, 1%, 0) scale(1.04);
     }
-}
-
-.react-home-playlist:nth-child(2) {
-    --react-home-playlist-delay: -5s;
-}
-.react-home-playlist:nth-child(3) {
-    --react-home-playlist-delay: -10s;
-}
-.react-home-playlist:nth-child(4) {
-    --react-home-playlist-delay: -15s;
-}
-.react-home-playlist:nth-child(5) {
-    --react-home-playlist-delay: -8s;
-}
-.react-home-playlist:nth-child(6) {
-    --react-home-playlist-delay: -13s;
-}
-
-.react-home-playlist:hover,
-.react-home-playlist:focus-visible {
-    filter: brightness(1.045);
-}
-
-.react-home-playlist-media {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 3.6rem;
-    height: 3.6rem;
-    flex: 0 0 auto;
-    border-radius: 0.6rem;
-    background: var(--app-surface-soft);
-    color: var(--app-accent);
-    font-size: 1.15rem;
-    overflow: hidden;
-}
-
-.react-home-playlist-media img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.react-home-playlist-media.is-icon {
-    background: var(--app-accent-soft);
-}
-
-.react-home-playlist-copy {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    gap: 0.25rem;
-    min-width: 0;
-}
-
-.react-home-playlist strong,
-.react-home-playlist small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.react-home-playlist small {
-    color: var(--app-text-muted);
-}
-
-.react-home-playlist-arrow {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    margin-left: auto;
-    color: var(--app-text-muted);
-    opacity: 0;
-    pointer-events: none;
-    transform: translateX(-0.25rem);
-    transition:
-        opacity var(--app-motion-fast) ease,
-        transform var(--app-motion-fast) cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.react-home-playlist:hover .react-home-playlist-arrow,
-.react-home-playlist:focus-visible .react-home-playlist-arrow {
-    opacity: 0.92;
-    transform: translateX(0);
 }
 
 .react-home-empty,
@@ -918,7 +701,6 @@ textarea:focus-visible {
 
 .react-content-card,
 .react-toolbar-card,
-.react-search-card,
 .react-detail-header {
     box-sizing: border-box;
     border: 1px solid var(--app-border) !important;
@@ -1336,23 +1118,9 @@ textarea:focus-visible {
         pointer-events: auto;
     }
 
-    .react-menu-button {
-        display: inline-grid;
-    }
-
     .react-player-main {
         width: 100%;
         height: 100%;
-    }
-
-    .react-player-topbar {
-        min-height: 4.2rem;
-        padding-inline: 0.1rem;
-    }
-
-    .react-history-controls,
-    .react-user-chip {
-        display: none;
     }
 
     .react-global-search {

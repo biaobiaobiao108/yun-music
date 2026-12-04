@@ -15,25 +15,3 @@ export const getDownloadQualityCandidates = (requestedQuality: string) => {
   if (index < 0) return [requestedQuality]
   return DOWNLOAD_QUALITY_PRIORITY.slice(index)
 }
-
-export const resolveWithQualityFallback = async <T extends { url?: string; type?: string }>(
-  requestedQuality: string,
-  resolve: (quality: string) => Promise<T>,
-) => {
-  const errors: string[] = []
-
-  for (const quality of getDownloadQualityCandidates(requestedQuality)) {
-    try {
-      const result = await resolve(quality)
-      if (!result?.url) throw new Error('cannot resolve download URL')
-      return {
-        result,
-        quality: result.type || quality,
-      }
-    } catch (err: any) {
-      errors.push(`${quality}: ${err?.message || 'resolve failed'}`)
-    }
-  }
-
-  throw new Error(`Selected quality and all lower qualities failed (${errors.join('; ')})`)
-}

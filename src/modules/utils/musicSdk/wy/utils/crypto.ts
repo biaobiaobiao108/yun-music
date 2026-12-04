@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, publicEncrypt, randomBytes, createHash, constants } from 'node:crypto'
+import { createCipheriv, publicEncrypt, randomBytes, createHash, constants } from 'node:crypto'
 
 const iv = Buffer.from('0102030405060708')
 const presetKey = Buffer.from('0CoJUm6Qyw8W8jud')
@@ -11,11 +11,6 @@ const eapiKey = 'e82ckenh8dichen8'
 const aesEncrypt = (buffer: Buffer, mode: string, key: Buffer, initializationVector: Buffer | null): Buffer => {
   const cipher = createCipheriv(mode as any, key, initializationVector)
   return Buffer.concat([cipher.update(buffer), cipher.final()])
-}
-
-const aesDecrypt = (cipherBuffer: Buffer, mode: string, key: Buffer, initializationVector: Buffer | null): Buffer => {
-  const decipher = createDecipheriv(mode as any, key, initializationVector)
-  return Buffer.concat([decipher.update(cipherBuffer), decipher.final()])
 }
 
 const rsaEncrypt = (buffer: Buffer, key: string): Buffer => {
@@ -49,6 +44,3 @@ export const eapi = (url: string, object: unknown): { params: string } => {
     params: aesEncrypt(Buffer.from(data), 'aes-128-ecb', Buffer.from(eapiKey), null).toString('hex').toUpperCase(),
   }
 }
-
-export const eapiDecrypt = (cipherBuffer: Buffer): string =>
-  aesDecrypt(cipherBuffer, 'aes-128-ecb', Buffer.from(eapiKey), null).toString()

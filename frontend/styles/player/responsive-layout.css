@@ -20,9 +20,6 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
 .react-footer-open-player:disabled {
     cursor: default;
 }
-.react-mobile-settings-button {
-    display: none !important;
-}
 .react-mobile-navigation {
     display: none;
 }
@@ -58,10 +55,6 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
         display: none !important;
     }
 
-    .react-menu-button {
-        display: none !important;
-    }
-
     .react-player-main {
         position: relative;
         width: 100%;
@@ -93,24 +86,6 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
         flex-shrink: 0;
     }
 
-    .react-player-topbar {
-        inset-block-start: env(safe-area-inset-top, 0px);
-        z-index: 70;
-    }
-
-    .react-player-topbar .react-topbar-actions {
-        inset-block-start: 0.55rem;
-        inset-inline-end: 0.7rem;
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        pointer-events: auto;
-    }
-
-    .react-player-topbar .react-history-controls {
-        display: none !important;
-    }
-
     .react-topbar-actions > .player-secondary-action {
         display: none !important;
         width: 2.55rem;
@@ -119,10 +94,6 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
         border-radius: 50%;
         background: color-mix(in srgb, var(--app-surface-solid) 82%, transparent);
         color: var(--app-text-muted);
-    }
-
-    .react-topbar-actions > .react-mobile-settings-button {
-        display: grid !important;
     }
     .react-topbar-actions > .react-secondary-button {
         min-height: 2.55rem;
@@ -387,12 +358,6 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
         color: var(--app-text-dim);
         font-size: 0.72rem;
     }
-    .react-mobile-library-recent {
-        display: block;
-    }
-    .react-mobile-library-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
     .react-home-rail {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-template-rows: auto;
@@ -590,28 +555,13 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
     .react-playlist-card small {
         font-size: 0.66rem;
     }
-    .react-search-form {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.5rem;
-    }
     .react-search-input {
         grid-column: 1 / -1;
         min-height: 2.9rem;
     }
-    .react-search-filter {
-        min-width: 0;
-    }
-    .react-search-filter > * {
-        width: 100%;
-    }
-    .react-search-form > .admin-react-button,
-    .react-search-form > button {
+    .react-search-form > .admin-react-button {
         grid-column: 1 / -1;
         min-height: 2.75rem;
-    }
-    .react-search-card {
-        padding: 0.75rem;
-        border-radius: 0.9rem;
     }
     .react-song-row {
         min-height: 4.15rem;
@@ -668,33 +618,8 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
     .react-local-cache-row .react-song-quality {
         display: none;
     }
-    .react-favorites-layout,
     .react-settings-grid {
         grid-template-columns: minmax(0, 1fr);
-    }
-    .react-list-sidebar {
-        display: flex;
-        gap: 0.3rem;
-        overflow-x: auto;
-        padding: 0.25rem 0 0.6rem;
-        scrollbar-width: none;
-    }
-    .react-list-sidebar::-webkit-scrollbar {
-        display: none;
-    }
-    .react-list-sidebar h2 {
-        display: none;
-    }
-    .react-list-entry,
-    .react-list-sidebar > button {
-        width: auto;
-        min-width: max-content;
-        min-height: 2.45rem;
-    }
-    .react-create-list {
-        margin-top: 0;
-        border-top: 0 !important;
-        border-left: 1px dashed var(--app-border) !important;
     }
     .react-pagination {
         gap: 0.55rem;
@@ -777,53 +702,6 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
         gap: 0.75rem;
         overflow: hidden;
     }
-    .react-immersive-cover-panel {
-        display: contents;
-    }
-    .react-immersive-cover-wrap {
-        display: none;
-    }
-    .react-immersive-meta {
-        order: 0;
-        flex: 0 0 auto;
-        display: grid;
-        width: 100%;
-        grid-template-columns: 3.6rem minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 0.55rem;
-        margin: 0.15rem 0 1.2rem;
-    }
-    .react-immersive-meta-cover {
-        display: block;
-        width: 3.6rem;
-        height: 3.6rem;
-        overflow: hidden;
-        border-radius: 0.6rem;
-        background: var(--app-surface-soft);
-    }
-    .react-immersive-meta-cover img {
-        display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-    .react-immersive-meta > div {
-        min-width: 0;
-        text-align: start;
-    }
-    .react-immersive-meta h2 {
-        font-size: 0.96rem;
-        line-height: 1.25;
-    }
-    .react-immersive-meta span:not(.react-immersive-meta-cover) {
-        font-size: 0.78rem;
-    }
-    .react-immersive-like:hover,
-    .react-immersive-like:focus-visible,
-    .react-immersive-like.is-active {
-        background: var(--app-accent-soft);
-        color: var(--app-accent);
-    }
     .react-immersive-lyrics footer.react-player-footer.react-immersive-detail-controls#player-footer {
         order: 2;
         flex: 0 0 auto;
@@ -871,80 +749,6 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
         width: 3.5rem;
         height: 3.5rem;
         font-size: 1.45rem;
-    }
-    .react-immersive-volume-row {
-        display: grid;
-        grid-template-columns: 1.25rem minmax(0, 1fr) 1.5rem;
-        align-items: center;
-        gap: 0.55rem;
-        padding: 0 0.2rem;
-        color: var(--app-text-muted);
-        font-size: 0.88rem;
-        margin-top: 0.45rem;
-    }
-    .react-immersive-volume-row input[type="range"] {
-        width: 100%;
-        height: 1.4rem;
-        margin: 0;
-        padding: 0;
-        -webkit-appearance: none;
-        appearance: none;
-        border: 0;
-        border-radius: 999px;
-        outline: 1px solid transparent;
-        background: transparent;
-        cursor: pointer;
-    }
-    .react-immersive-volume-row input[type="range"]::-webkit-slider-runnable-track {
-        height: 0.22rem;
-        border-radius: 999px;
-        background: linear-gradient(90deg, var(--app-accent) 0 var(--volume, 0%), color-mix(in srgb, var(--app-text) 20%, transparent) var(--volume, 0%) 100%);
-    }
-    .react-immersive-volume-row input[type="range"]::-webkit-slider-thumb {
-        width: 0.5rem;
-        height: 0.5rem;
-        margin-top: -0.14rem;
-        -webkit-appearance: none;
-        appearance: none;
-        border: 0;
-        border-radius: 50%;
-        background: var(--app-accent);
-        opacity: 0;
-        transition: opacity var(--app-motion-fast, 140ms) ease;
-    }
-    .react-immersive-volume-row input[type="range"]:hover::-webkit-slider-thumb,
-    .react-immersive-volume-row input[type="range"]:focus-visible::-webkit-slider-thumb {
-        opacity: 1;
-    }
-    .react-immersive-volume-row input[type="range"]::-moz-range-track {
-        height: 0.22rem;
-        border: 0;
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--app-text) 20%, transparent);
-    }
-    .react-immersive-volume-row input[type="range"]::-moz-range-progress {
-        height: 0.22rem;
-        border-radius: 999px;
-        background: var(--app-accent);
-    }
-    .react-immersive-volume-row input[type="range"]::-moz-range-thumb {
-        width: 0.5rem;
-        height: 0.5rem;
-        border: 0;
-        border-radius: 50%;
-        background: var(--app-accent);
-        opacity: 0;
-    }
-    .react-immersive-volume-row input[type="range"]:hover::-moz-range-thumb,
-    .react-immersive-volume-row input[type="range"]:focus-visible::-moz-range-thumb {
-        opacity: 1;
-    }
-    .react-immersive-volume-row input[type="range"]:focus-visible {
-        outline: 1px solid var(--app-accent);
-        outline-offset: -2px;
-    }
-    .react-immersive-volume-row {
-        order: 3;
     }
     .react-immersive-detail-controls .react-volume-control {
         display: none !important;
@@ -997,9 +801,6 @@ html[data-focus-modality="pointer"] #root :is(button, a, input, select, textarea
     }
     .react-mobile-navigation-item {
         font-size: 0.6rem;
-    }
-    .react-immersive-cover-wrap {
-        width: min(58vw, 26dvh);
     }
     .react-immersive-lyrics-grid {
         padding-inline: 0.85rem;

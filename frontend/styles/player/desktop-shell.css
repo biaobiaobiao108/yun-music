@@ -142,11 +142,6 @@ body,
     font-size: 0.68rem;
 }
 
-.react-sidebar-user {
-    border: 0;
-    padding: 0.7rem 1rem;
-}
-
 .react-player-content {
     padding: 2.2rem clamp(1.4rem, 2.8vw, 3.5rem) 8rem;
     scrollbar-color: rgba(70, 60, 55, 0.3) transparent;
