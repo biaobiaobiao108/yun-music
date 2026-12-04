@@ -83,8 +83,6 @@ export {
   setLyricFetcher,
 } from './cacheLyrics'
 
-// --- Public APIs ---
-
 /**
  * Sync disk files with index database
  */
@@ -431,28 +429,23 @@ export const linkLocalFile = async (
   const oldPath = resolveCacheRelativePath(dir, item.filename)
   if (!oldPath || !fs.existsSync(oldPath)) throw new Error('Physical file not found')
 
-  // Prepare new metadata from songInfo
   const metadata = extractSongMetadata(songInfo)
   const newId = metadata.id
   const quality = item.quality || 'unknown'
   const ext = item.ext ? `.${item.ext}` : path.extname(oldFilename)
 
-  // Generate new filename based on pattern (preserving subPath)
   const newBaseName = getFileName(songInfo, quality, folder === 'music', normalizedUsername)
   const subPath = item.subPath || ''
   const newFilename = subPath ? path.join(subPath, newBaseName + ext).replace(/\\/g, '/') : newBaseName + ext
   const newPath = resolveCacheRelativePath(dir, newFilename)
   if (!newPath) throw new Error('Invalid target filename')
 
-  // Check collision
   if (newFilename !== oldFilename && fs.existsSync(newPath)) {
     throw new Error('Target filename already exists on disk')
   }
 
-  // 1. Rename physical file
   if (newFilename !== oldFilename) {
     fs.renameSync(oldPath, newPath)
-    // Also rename lyrics if exists
     if (item.lyricFilename) {
       const oldLrcPath = resolveCacheRelativePath(dir, item.lyricFilename)
       const newLrcFilename = subPath
@@ -472,11 +465,8 @@ export const linkLocalFile = async (
     }
   }
 
-  // 2. Update Index
-  // Remove old entry (keyed by old ID and quality)
   indexManager.remove(normalizedUsername, item.id, folder, item.quality, location)
 
-  // Update item properties
   item.id = newId
   item.songmid = newId
   item.name = metadata.name
@@ -488,12 +478,10 @@ export const linkLocalFile = async (
   item.filename = newFilename
   item.mtime = Date.now()
 
-  // Add back to index with new identity
   indexManager.update(normalizedUsername, item, folder, location)
   invalidateCacheListSync(normalizedUsername)
   invalidateGlobalCacheStats()
 
-  // 3. Post-link processing: Update ID3 tags and cover
   await batchUpdateMetadata([newFilename], normalizedUsername, location, folder)
 
   return {
@@ -517,7 +505,6 @@ export const getIndexItemByFilename = (filename: string, username: string, reque
   return null
 }
 
-// [新增] 更新索引中指定文件的 hasEmbedLyric 状态（由 embedLyric 接口成功写入后调用）
 export const setIndexEmbedLyric = (
   filename: string,
   username: string,
@@ -559,13 +546,11 @@ export const getSubDirectories = (username: string | undefined, folder: 'cache' 
   }
 
   for (const location of getCacheLocations()) {
-    // 1. Get from index
     const items = indexManager.getAll(normalizedUsername, folder, location)
     items.forEach(item => {
       if (item.subPath) dirs.add(item.subPath)
     })
 
-    // 2. Scan physical tree (to include empty folders)
     const root = getCacheDir(normalizedUsername, folder === 'music', location, false)
     scanDirs(root, root)
   }
@@ -684,7 +669,6 @@ export const categorizeFiles = async (filenames: string[], targetSubPath: string
           }
         }
 
-        // Update index
         matchedItem.filename = newFilename
         matchedItem.subPath = targetSubPath
         matchedItem.lyricFilename = newLyricFilename

@@ -20,7 +20,6 @@ import { hashPassword, isPasswordHash } from './utils/passwordHash'
 import { revokeSessionsForConfigChange } from './server/auth'
 import { beginDataRequest, endDataRequest } from './server/dataOperationLock'
 
-// Declare Env Params Type
 type ENV_PARAMS_Type = typeof ENV_PARAMS
 type ENV_PARAMS_Value_Type = ENV_PARAMS_Type[number]
 
@@ -147,7 +146,6 @@ const saveConfigToFile = async () => {
     } finally {
       if (fs.existsSync(tempPath)) fs.rmSync(tempPath, { force: true })
     }
-    // console.log('Current memory config saved to config.js')
   } catch (err) {
     console.error('Failed to save config.js:', err)
     throw err
@@ -224,7 +222,6 @@ const margeConfig = (p: string, preserveUsers = false) => {
   return true
 }
 
-//加载环境变量
 const p1 = path.join(__dirname, '../config.js')
 const rootConfigLoaded = !fs.existsSync(p1) || margeConfig(p1)
 const dataConfigPath = envParams.CONFIG_PATH || path.join(dataPath, 'config.js')
@@ -480,17 +477,11 @@ initLogger()
  * Get port from environment and store in Express.
  */
 
-// const port = normalizePort(envParams.PORT ?? '9527')
-// const bindIP = envParams.BIND_IP ?? '127.0.0.1'
-
-// 初始化全局事件总线
-// 初始化 SQLite 原生数据库 (WAL 模式)
 const { initDatabase, closeDb } = await import('@/database')
 initDatabase()
 const { initializeUsersFromDatabase } = await import('@/user/data')
 await initializeUsersFromDatabase(getConfig().users)
 
-// 初始化 Web 服务
 const { startServer, stopServer } = await import('@/server')
 const { shutdownDownloadQueue } = await import('@/server/serverDownloadQueue')
 fatalShutdown = async () => {
@@ -581,7 +572,6 @@ if (fs.existsSync(rootConfigPath)) {
   attachConfigWatcher()
 }
 
-// 优雅停机处理 (Graceful Shutdown)
 let isShuttingDown = false
 const gracefulShutdown = async (signal: string) => {
   if (isShuttingDown) return

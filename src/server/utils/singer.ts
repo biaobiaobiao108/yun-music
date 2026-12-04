@@ -60,7 +60,6 @@ export async function getSingerDetail(
       const sdk = getBuiltinSource(source)
       if (!sdk?.extendSearch?.searchSinger) continue
 
-      // 1. 搜索歌手
       const searchResult = await sdk.extendSearch.searchSinger(singerName, 1, 5)
       const singerList = searchResult?.list || []
       if (singerList.length === 0) continue
@@ -72,7 +71,6 @@ export async function getSingerDetail(
       const mid = String(matched.mid || matched.id)
       if (!mid) continue
 
-      // 2. 调用通用的 extendDetail.getArtistDetail 获取简介和头像
       let desc = matched.alias?.[0] || ''
       let pic = matched.picUrl || matched.img || matched.avatar || ''
 

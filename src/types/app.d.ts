@@ -14,7 +14,6 @@ declare global {
     lastProcessSample?: { cpu: NodeJS.CpuUsage; time: number }
   }
 
-  // var envParams: LX.EnvParams
   var lx: Lx
 }
 

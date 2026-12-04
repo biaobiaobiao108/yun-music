@@ -4,7 +4,6 @@
     outline: 0;
 }
 
-/* Custom scrollbar */
 :root {
     --space-1: 0.25rem;
     --space-2: 0.5rem;
@@ -2827,7 +2826,6 @@ body > .flex.flex-1.overflow-hidden.relative {
     }
 }
 
-/* Floating overlay scrollbars */
 * {
     scrollbar-width: thin;
     scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
@@ -2856,7 +2854,6 @@ body > .flex.flex-1.overflow-hidden.relative {
     background: rgba(0, 0, 0, 0.4);
 }
 
-/* Glassmorphism utilities */
 .glass {
     background: rgba(255, 255, 255, 0.7);
     backdrop-filter: none;
@@ -2869,7 +2866,6 @@ body > .flex.flex-1.overflow-hidden.relative {
     color: var(--c-600);
 }
 
-/* Lyric View Styles */
 .mask-image-gradient {
     mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
     -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
@@ -3243,7 +3239,6 @@ body > .flex.flex-1.overflow-hidden.relative {
     gap: 0 !important;
 }
 
-/* Karaoke Word Styles */
 .lyric-line .word-item {
     position: relative;
     display: inline-block;
@@ -3287,7 +3282,6 @@ body > .flex.flex-1.overflow-hidden.relative {
 /* 对于支持逐字的歌词的翻译/罗马音，现在改为逐字点亮 */
 .lyric-line.has-words.active .extended {
     color: #9ca3af;
-    /* gray-400 */
     background: none;
     -webkit-text-fill-color: initial;
     background-clip: initial;
@@ -3318,7 +3312,6 @@ body > .flex.flex-1.overflow-hidden.relative {
 /* Scroll target - 用户滚动时对准的歌词 */
 .lyric-line.scroll-target {
     color: #f97316;
-    /* orange-500 */
     opacity: 1;
     filter: blur(0px);
     transform: scale(1.04);
@@ -3540,8 +3533,6 @@ aside {
     visibility: visible !important;
 }
 
-/* 菜单选中项样式 */
-/* Sleep Timer Styles */
 .timer-preset-btn {
     padding: 0.75rem 1rem;
     background-color: #f9fafb;
@@ -3602,7 +3593,6 @@ aside {
     animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Lyric Font Size Variable */
 :root {
     --lyric-font-size: 1.25rem;
 }
@@ -3975,7 +3965,6 @@ aside {
     }
 }
 
-/* ── 通用控件基础样式 (Filter Tag, Select, Custom Trigger) ── */
 .lm-filter-tag,
 .lm-select,
 .cs-trigger {
@@ -4037,7 +4026,6 @@ aside {
     outline-offset: -1px;
 }
 
-/* ── 多选筛选标签组特有样式 ── */
 .lm-filter-tags {
     display: flex;
     flex-wrap: wrap;
@@ -4068,7 +4056,6 @@ aside {
     border-color: var(--c-600);
 }
 
-/* ── 统一风格的单选 select 特有样式 ── */
 .lm-select {
     appearance: none;
     -webkit-appearance: none;
@@ -4083,7 +4070,6 @@ aside {
     min-height: 26px;
 }
 
-/* ── 自定义下拉组件基础样式 ── */
 .cs-wrapper {
     display: inline-block;
     vertical-align: middle;
@@ -4247,7 +4233,6 @@ aside {
     color: var(--c-600, var(--c-500));
 }
 
-/* 暗色模式微调 */
 :root[data-appearance="dark"] .cs-dropdown,
 .dark .cs-dropdown {
     background: var(--bg-panel);
@@ -4307,7 +4292,6 @@ aside {
     color: var(--c-500) !important;
 }
 
-/* ── 搜索框布尔运算符标签 (方框浅色字符) ── */
 .lm-op-tag {
     display: inline-flex;
     align-items: center;
@@ -4345,7 +4329,6 @@ aside {
     max-width: 100%;
 }
 
-/* ── 搜索框语法错误红框高亮 ── */
 .lm-search-input-error {
     border-color: #ef4444 !important;
     box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35) !important;
@@ -4360,7 +4343,6 @@ aside {
    NetEase Cloud Music Modern Experience Styles
    ========================================================================== */
 
-/* ── 歌词右侧微调悬浮胶囊条 (Vertical Lyric Offset Floating Capsule) ── */
 .lyric-offset-capsule {
     position: absolute;
     right: 8px;
@@ -4468,7 +4450,6 @@ aside {
     font-weight: 700;
 }
 
-/* ── 歌单卡片播放量与浮动播放按钮 ── */
 .netease-playcount {
     position: absolute;
     top: 8px;
@@ -4490,7 +4471,6 @@ aside {
     z-index: 10;
 }
 
-/* ── 音质徽章 (SQ / Hi-Res) ── */
 .badge-quality-sq {
     display: inline-flex;
     align-items: center;
@@ -4661,7 +4641,6 @@ aside {
     }
 }
 
-/* ── 顶栏网易云胶囊搜索框与按钮 ── */
 .netease-search-capsule {
     background: color-mix(in srgb, var(--bg-item-hover) 85%, transparent);
     transition:
@@ -4681,7 +4660,6 @@ aside {
         0 4px 14px rgba(0, 0, 0, 0.08);
 }
 
-/* ── 侧边栏网易云导航条目 ── */
 #main-sidebar nav {
     min-inline-size: 0;
     overflow-x: clip;
@@ -4740,7 +4718,6 @@ aside {
     color: var(--c-400, #f87171) !important;
 }
 
-/* ── 播放列表曲目数角标 ── */
 .queue-badge {
     position: absolute;
     top: 2px;
@@ -4760,7 +4737,6 @@ aside {
     pointer-events: none;
 }
 
-/* ── 顶栏深浅色模式切换按钮 ── */
 .header-appearance-toggle {
     width: 32px;
     height: 32px;
@@ -4786,7 +4762,6 @@ aside {
     transform: rotate(18deg);
 }
 
-/* ── 顶栏沉浸式时间显示 ── */
 .header-clock-immersive {
     display: inline-block;
     line-height: 1;

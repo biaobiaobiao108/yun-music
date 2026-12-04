@@ -43,12 +43,10 @@ export async function handleValidate(ctx: HttpContext): Promise<Response> {
 
     const metadata = extractMetadata(script)
 
-    // 尝试加载验证
     const result = await loadUserApi(temporaryApiInfo('temp_validation', script, metadata))
 
     try {
       if (result.success) {
-        // 检查是否注册了任何源
         const api = result.apiInstance
         const sources = api?.info?.sources || {}
         const sourcesCount = Object.keys(sources).length
@@ -78,7 +76,6 @@ export async function handleValidate(ctx: HttpContext): Promise<Response> {
   }
 }
 
-// 辅助函数：获取脚本信息（元数据和支持的源）
 async function getScriptInfo(scriptContent: string) {
   const metadata = extractMetadata(scriptContent)
 
@@ -101,21 +98,18 @@ async function getScriptInfo(scriptContent: string) {
   return { metadata, supportedSources }
 }
 
-// 上传脚本
 export async function handleUpload(ctx: HttpContext): Promise<Response> {
   try {
     requireAdmin(ctx)
     const body = await readBody(ctx)
     const { filename, content, username } = JSON.parse(body)
 
-    // 确定 owner 用于后续标识
     const targetOwner = getRequestedOwner(ctx, username)
 
     if (typeof content !== 'string' || Buffer.byteLength(content, 'utf8') > 5 * 1024 * 1024) {
       throw new Error('Script content is missing or too large')
     }
 
-    // 获取脚本信息
     const { metadata, supportedSources } = await getScriptInfo(content)
 
     let id = ''
@@ -124,7 +118,6 @@ export async function handleUpload(ctx: HttpContext): Promise<Response> {
       const metaPath = path.join(sourcesDir, 'sources.json')
       if (!fs.existsSync(sourcesDir)) fs.mkdirSync(sourcesDir, { recursive: true })
 
-      // 生成唯一ID（可读的文件名）
       id = generateId(metadata.name, filename)
       assertSafePathSegment(id, 'source filename')
       const scriptPath = path.join(sourcesDir, id)
@@ -214,7 +207,6 @@ async function downloadRemoteCustomSource(rawUrl: string): Promise<string> {
   return download(url)
 }
 
-// 从远程URL导入脚本
 export async function handleImport(ctx: HttpContext): Promise<Response> {
   try {
     requireAdmin(ctx)
@@ -230,7 +222,6 @@ export async function handleImport(ctx: HttpContext): Promise<Response> {
     const content = await downloadRemoteCustomSource(sourceUrl)
     const { metadata, supportedSources } = await getScriptInfo(content)
 
-    // 生成唯一ID（可读的文件名）
     const displayName = metadata.name || filename || 'unknown_source'
     let id = ''
     await withSourceMutationLock(targetOwner, async () => {

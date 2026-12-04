@@ -6,10 +6,8 @@
 
 :root {
     color-scheme: light;
-    /* Base Transition */
     --theme-transition: var(--app-motion) ease;
 
-    /* Warm Lacquer surfaces */
     --bg-main: var(--app-bg, #faf9f7);
     --bg-panel: var(--app-surface-solid, #ffffff);
     --bg-item-hover: var(--app-surface-soft, #f0ede6);
@@ -25,7 +23,6 @@
 
     --shadow-main: 0 10px 30px 0 rgb(0 0 0 / 0.06), 0 2px 5px 0 rgb(0 0 0 / 0.03);
 
-    /* Default NetEase Red Brand Colors */
     --c-50: #fff1f2;
     --c-100: #ffe4e6;
     --c-200: #fecdd3;

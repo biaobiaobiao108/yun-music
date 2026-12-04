@@ -44,7 +44,6 @@ async function loadSourcesFromDir(dirPath: string, owner: string, stats: { loade
         }
       } catch (e) {}
     }
-    // =========================================================================
 
     for (const source of sources) {
       if (!source.enabled) {
@@ -126,7 +125,6 @@ async function loadSourcesFromDir(dirPath: string, owner: string, stats: { loade
   }
 }
 
-// 文件监控相关
 let fsWatcher: fs.FSWatcher | null = null
 const lastReloadMap = new Map<string, number>() // 记录每个用户的最后加载时间
 let reloadChain: Promise<void> = Promise.resolve()
@@ -152,7 +150,6 @@ const clearReloadRelatedCaches = async (owner?: string) => {
   }
 }
 
-// 启动文件监控
 function startWatcher(sourceRoot: string) {
   if (fsWatcher) return
 
@@ -165,7 +162,6 @@ function startWatcher(sourceRoot: string) {
     fsWatcher = fs.watch(sourceRoot, { recursive: true }, (eventType, filename) => {
       if (!filename) return
 
-      // 仅关注 .js 和 sources.json 文件的变化
       if (!filename.endsWith('.js') && !filename.endsWith('sources.json')) {
         return
       }
@@ -175,12 +171,10 @@ function startWatcher(sourceRoot: string) {
       const parts = (filename as string).split(path.sep)
       let username = parts[0]
 
-      // 如果是 _open 目录，对应 'open' 用户
       if (username === '_open') {
         username = 'open'
       }
 
-      // 简单的防抖处理
       if (debounceMap.has(username)) {
         clearTimeout(debounceMap.get(username)!)
       }
@@ -206,7 +200,6 @@ function startWatcher(sourceRoot: string) {
       ) // 2秒防抖，等待文件写入完成
     })
 
-    // 进程退出时关闭监听
     process.on('exit', () => {
       if (fsWatcher) fsWatcher.close()
     })
@@ -223,16 +216,14 @@ async function initUserApisInternal(targetUser?: string) {
   const sourceRoot = path.join(dataPath, 'users', 'source')
   const stats = { loadedCount: 0 }
 
-  // 更新最后加载时间
   if (targetUser) {
     lastReloadMap.set(targetUser, Date.now())
   } else {
-    // 全局加载
+    // 全局加载不更新单个用户的重载时间。
   }
 
   console.log(`[UserApi] ========================================`)
 
-  // 如果根目录不存在，无需加载
   if (!fs.existsSync(sourceRoot)) {
     await disposeLoadedApis(targetUser)
     await clearReloadRelatedCaches(targetUser)
@@ -242,14 +233,12 @@ async function initUserApisInternal(targetUser?: string) {
     return
   }
 
-  // 尝试启动监控 (只会在第一次调用且无 watcher 时启动)
   if (!fsWatcher) {
     startWatcher(sourceRoot)
   }
 
   if (targetUser) {
     console.log(`[UserApi] 重新加载用户源: ${targetUser}`)
-    // 清理该用户的旧源和状态
     await disposeLoadedApis(targetUser)
     await clearReloadRelatedCaches(targetUser)
     const statusPrefix = getApiKey(targetUser, '')
@@ -259,7 +248,6 @@ async function initUserApisInternal(targetUser?: string) {
       }
     }
 
-    // 加载该用户的源
     let dirName = targetUser
 
     // 特殊处理：如果是 'open'，对应目录是 '_open'
@@ -278,13 +266,11 @@ async function initUserApisInternal(targetUser?: string) {
     apiStatus.clear()
     lastReloadMap.clear()
 
-    // 扫描 sourceRoot 下的所有子目录
     try {
       const entries = fs.readdirSync(sourceRoot, { withFileTypes: true })
       for (const entry of entries) {
         if (entry.isDirectory()) {
           let owner = entry.name
-          // 如果目录是 _open，owner 为 'open'
           if (entry.name === '_open') {
             owner = 'open'
           }
@@ -319,5 +305,3 @@ export const reloadUserCustomSources = async (oldOwner: string, newOwner?: strin
   }
   if (newOwner) await initUserApis(newOwner)
 }
-
-// 获取所有已加载的 API

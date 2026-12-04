@@ -23,7 +23,6 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
   const openSources: CustomSourceEntry[] = []
   const userSources: CustomSourceEntry[] = []
 
-  // 1. 读取 Open 源
   const openSourcesDir = getSourceDir('open') // -> .../_open
   const openMetaPath = path.join(openSourcesDir, 'sources.json')
 
@@ -40,7 +39,6 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
     }
   }
 
-  // 2. 读取 User 源 (如果有)
   if (username && username !== 'default') {
     const userSourcesDir = getSourceDir(username)
     const userMetaPath = path.join(userSourcesDir, 'sources.json')
@@ -71,11 +69,9 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
 
   allSources.push(...userSources)
 
-  // 补充运行时状态
   const allowRemoteUpdate = verifyAdminAuth(ctx.request)
   const enrichedSources = allSources.map((source: CustomSourceEntry) => {
     const safeSource = sanitizeSourceForClient(source, allowRemoteUpdate)
-    // 合并运行时状态
     const status = getApiStatus(String(safeSource.owner || ''), String(safeSource.id || ''))
     if (status) {
       safeSource.status = status.status
@@ -86,7 +82,6 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
     return safeSource
   })
 
-  // ===== 自定义合并后的排序逻辑 =====
   let targetOwner: string
   try {
     targetOwner = username && username !== 'default' ? assertSafePathSegment(username, 'username') : 'open'
@@ -141,8 +136,6 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
   return ctx.json(enrichedSources)
 }
 
-// 启用/禁用
-// 启用/禁用
 export async function handleToggle(ctx: HttpContext): Promise<Response> {
   try {
     requireAdmin(ctx)
@@ -156,7 +149,6 @@ export async function handleToggle(ctx: HttpContext): Promise<Response> {
 
     const targetOwner = getRequestedOwner(ctx, username)
 
-    // 检查权限限制
     if (targetOwner === 'open') {
       if (!verifyAdminAuth(ctx.request)) {
         return ctx.json({ success: false, error: '公共源状态切换已受限，仅管理员可操作。' }, 403)
@@ -222,7 +214,6 @@ export async function handleReorder(ctx: HttpContext): Promise<Response> {
 
     const targetOwner = getRequestedOwner(ctx, username)
 
-    // 检查权限限制 (公开源排序)
     if (targetOwner === 'open') {
       if (!verifyAdminAuth(ctx.request)) {
         return ctx.json({ success: false, error: '公共源排序已受限，仅管理员可操作。' }, 403)
@@ -272,7 +263,6 @@ export async function handleReorder(ctx: HttpContext): Promise<Response> {
   }
 }
 
-// 删除
 export async function handleDelete(ctx: HttpContext): Promise<Response> {
   try {
     requireAdmin(ctx)
@@ -289,7 +279,6 @@ export async function handleDelete(ctx: HttpContext): Promise<Response> {
     const hasExplicitOwner = Boolean(explicitOwner)
     let targetOwner = getRequestedOwner(ctx, requestedOwner)
 
-    // 检查权限限制
     if (targetOwner === 'open') {
       if (!verifyAdminAuth(ctx.request)) {
         return ctx.json({ success: false, error: '公共源删除已受限，仅管理员可操作。' }, 403)
@@ -300,7 +289,6 @@ export async function handleDelete(ctx: HttpContext): Promise<Response> {
       let sourcesDir = getSourceDir(targetOwner)
       let metaPath = path.join(sourcesDir, 'sources.json')
 
-      // 尝试定位源
       let found = false
       let sources = []
 
@@ -376,7 +364,6 @@ export async function handleDelete(ctx: HttpContext): Promise<Response> {
         }
       }
 
-      // 重新初始化
       await initUserApis(targetOwner)
 
       return ctx.json({ success: true, id: targetId, owner: targetOwner })

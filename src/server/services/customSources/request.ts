@@ -4,7 +4,6 @@ import { getApiKey } from './registry'
 export function decontextify(obj: any, seen = new WeakMap<object, any>()): any {
   if (obj === null || obj === undefined) return obj
 
-  // 非对象直接返回
   if (typeof obj !== 'object') return obj
   if (seen.has(obj)) return seen.get(obj)
 
@@ -45,7 +44,6 @@ export function decontextify(obj: any, seen = new WeakMap<object, any>()): any {
     }
   } catch (e) {}
 
-  // 处理数组
   if (Array.isArray(obj)) {
     try {
       const copy: any[] = []
@@ -86,7 +84,6 @@ export function decontextify(obj: any, seen = new WeakMap<object, any>()): any {
   }
 }
 
-// 用户API信息接口
 interface UserApiInfo {
   id: string
   name: string
@@ -101,14 +98,12 @@ interface UserApiInfo {
   persist?: boolean
 }
 
-// API 初始化状态追踪 map<id, status>
 const apiStatus = new Map<string, { status: 'success' | 'failed'; error?: string }>()
 
 export function getApiStatus(owner: string, id: string) {
   return apiStatus.get(getApiKey(owner, id))
 }
 
-// 从脚本注释中提取元数据
 export function extractMetadata(script: string): Partial<UserApiInfo> {
   const meta: any = {}
 
@@ -117,23 +112,18 @@ export function extractMetadata(script: string): Partial<UserApiInfo> {
   if (commentMatch) {
     const comment = commentMatch[1]
 
-    // @name
     const nameMatch = comment.match(/@name\s+(.+)/)
     if (nameMatch) meta.name = nameMatch[1].trim()
 
-    // @description
     const descMatch = comment.match(/@description\s+(.+)/)
     if (descMatch) meta.description = descMatch[1].trim()
 
-    // @version
     const verMatch = comment.match(/@version\s+(.+)/)
     if (verMatch) meta.version = verMatch[1].trim()
 
-    // @author
     const authorMatch = comment.match(/@author\s+(.+)/)
     if (authorMatch) meta.author = authorMatch[1].trim()
 
-    // @repository or @homepage
     const repoMatch = comment.match(/@(?:repository|homepage)\s+(.+)/)
     if (repoMatch) meta.homepage = repoMatch[1].trim()
   }
@@ -141,7 +131,6 @@ export function extractMetadata(script: string): Partial<UserApiInfo> {
   return meta
 }
 
-// 创建 lx.request 包装器（基于 Bun 原生 fetch）
 type CleanupRegistration = (cleanup: () => void) => () => void
 type PendingRequestRegistration = (abort: () => void) => () => void
 type SandboxCallback = (...args: any[]) => any
@@ -306,5 +295,3 @@ export function createLxRequest(
     }
   }
 }
-
-// 加载自定义源脚本

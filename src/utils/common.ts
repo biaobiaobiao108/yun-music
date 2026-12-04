@@ -1,5 +1,3 @@
-// 非业务工具方法
-
 /**
  * 获取两个数之间的随机整数，大于等于min，小于max
  * @param {*} min
@@ -21,7 +19,6 @@ export const sizeFormate = (size: number): string => {
  * @returns 时间对象或空字符串
  */
 export const toDateObj = (date: any): Date | '' => {
-  // console.log(date)
   if (!date) return ''
   switch (typeof date) {
     case 'string':
@@ -45,7 +42,6 @@ const numFix = (n: number): string => (n < 10 ? `0${n}` : n.toString())
  * @param format Y-M-D h:m:s Y年 M月 D日 h时 m分 s秒
  */
 export const dateFormat = (_date: any, format = 'Y-M-D h:m:s') => {
-  // console.log(date)
   const date = toDateObj(_date)
   if (!date) return ''
   return format
@@ -89,7 +85,6 @@ export const decodeName = (str: string | null = '') => {
 
 export const isUrl = (path: string) => /https?:\/\//.test(path)
 
-// 解析URL参数为对象
 export const parseUrlParams = (str: string): Record<string, string> => {
   const params: Record<string, string> = {}
   if (typeof str !== 'string') return params

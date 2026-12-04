@@ -25,11 +25,9 @@ const normalizeUserApiTimerDelay = (delay: unknown, fallback = 0): number => {
 type SandboxCallback = (...args: any[]) => any
 
 export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
-  // 从脚本中提取元数据
   const metadata = extractMetadata(apiInfo.script)
   const fullApiInfo = { ...apiInfo, ...metadata }
 
-  // 创建事件处理映射
   const eventHandlers = new Map<string, SandboxCallback>()
   const unloadHandlers = new Set<SandboxCallback>()
   const cleanupHandlers = new Set<() => void>()
@@ -156,16 +154,13 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     eventHandlers.clear()
   }
 
-  // ========== 关键修改：提前创建 initPromise ==========
   let initResolve: (() => void) | null = null
   let initReject: ((err: Error) => void) | null = null
   const initPromise = new Promise<void>((resolve, reject) => {
     initResolve = resolve
     initReject = reject
   })
-  // ==================================================
 
-  // lx 环境数据准备
   const lxDataInside = {
     version: '2.0.0',
     env: 'desktop',
@@ -185,7 +180,6 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     },
   }
 
-  // 构建 lx 工具集
   const lxUtils = {
     buffer: {
       from: (d: any, e: any) => Buffer.from(decontextify(d), decontextify(e)),
@@ -221,7 +215,6 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     },
   }
 
-  // 核心 lx 对象
   const lxObject = {
     ...lxDataInside,
     utils: lxUtils,
@@ -241,7 +234,6 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     ),
     send: (eventName: string, data: any) => {
       const dData = decontextify(data)
-      // console.log(`[UserApi-${fullApiInfo.name}] send:`, eventName)
       if (eventName === 'inited') {
         if (dData && dData.sources) {
           registeredSources = dData.sources
@@ -255,7 +247,6 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     },
     on: (eventName: string, handler: SandboxCallback) => {
       if (disposed) throw new Error('自定义源已卸载')
-      // console.log(`[UserApi-${fullApiInfo.name}] on:`, eventName)
       if (eventName === 'request') {
         eventHandlers.set(eventName, handler)
       } else if (eventName === 'unload') {
@@ -268,14 +259,9 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     },
   }
 
-  // SECURITY BOUNDARY, stated plainly: node:vm is NOT a security boundary.
-  // Everything injected below (console, Buffer, timers, lx.*) is a host-realm
-  // function, so a script can reach `globalThis.constructor` and run arbitrary
-  // code as this process. codeGeneration.strings=false only blocks eval/new
-  // Function *inside* the context. Loading a custom source therefore means
-  // handing that script full control of the server; the container runs as a
-  // non-root user (Dockerfile) purely to limit the damage. Do not add a new
-  // native capability here expecting the context to hide it.
+  // node:vm is not a security boundary: injected host functions let scripts
+  // execute arbitrary code as this process. codeGeneration.strings=false only
+  // blocks eval/new Function inside the context; custom sources must be trusted.
   sandbox = {
     console: {
       log: (...args: any[]) => console.log(`[CustomSource:${fullApiInfo.name}]`, ...decontextify(args)),
@@ -342,7 +328,6 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
       if (initTimeout) clearTimeout(initTimeout)
     }
 
-    // 保存加载 of the API
     const apiInstance = {
       info: { ...fullApiInfo, sources: registeredSources },
       handlers: eventHandlers,
@@ -449,5 +434,3 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     return { success: false, apiInstance: null, error: error.message }
   }
 }
-
-// 调用自定义源的 getMusicUrl

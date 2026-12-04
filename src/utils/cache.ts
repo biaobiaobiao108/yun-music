@@ -6,7 +6,6 @@ const cache = {
     max: 2048,
     ttl: 1000 * 60 * 60 * 24 * 2,
     maxBytes: memoryCacheBudgets.general,
-    // updateAgeOnGet: true,
   }),
 
   get<T = any>(key: string) {

@@ -3,7 +3,6 @@ import { networkInterfaces } from 'node:os'
 export const getAddress = (): string[] => {
   const nets = networkInterfaces()
   const results: string[] = []
-  // console.log(nets)
 
   for (const interfaceInfos of Object.values(nets)) {
     if (!interfaceInfos) continue

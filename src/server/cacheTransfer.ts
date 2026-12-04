@@ -99,11 +99,9 @@ export const switchFolder = async (
       const srcExists = fs.existsSync(sourcePath)
 
       if (srcExists) {
-        // Ensure target directory exists (including any nested subfolders)
         const targetPathDir = path.dirname(targetPath)
         if (!fs.existsSync(targetPathDir)) fs.mkdirSync(targetPathDir, { recursive: true, mode: 0o700 })
 
-        // Check collision in target folder
         if (fs.existsSync(targetPath)) {
           const targetItem = itemsByFolder.get(`${sourceLocation}:${targetFolder}`)?.get(filename)
           const sameIndexedSong =
@@ -163,7 +161,6 @@ export const switchFolder = async (
           }
         }
 
-        // Move audio file
         try {
           moveFileNoOverwriteSync(sourcePath, targetPath)
           cacheChanged = true
@@ -215,7 +212,6 @@ export const switchFolder = async (
           item.lyricSize = 0
         }
 
-        // Update Index
         indexManager.remove(normalizedUsername, item.id, sourceFolder, item.quality, sourceLocation)
         itemsByFolder.get(`${sourceLocation}:${sourceFolder}`)?.delete(filename)
         item.folder = targetFolder
@@ -402,7 +398,6 @@ export const switchBaseLocation = async (filenames: string[], username: string |
 
   const folders: Array<'cache' | 'music'> = ['cache', 'music']
 
-  // Helper to get dir for a specific location
   const getLocalDir = (folder: string, loc: string) => {
     return getCacheDir(normalizedUsername, folder === 'music', loc)
   }
@@ -411,7 +406,6 @@ export const switchBaseLocation = async (filenames: string[], username: string |
     let sourceFolder: 'cache' | 'music' | null = null
     let item: CacheItem | null = null
 
-    // Find folder in SOURCE location
     for (const folder of folders) {
       const items = indexManager.getAll(normalizedUsername, folder, sourceLoc)
       const found = items.find(i => i.filename === filename)
@@ -472,18 +466,15 @@ export const switchBaseLocation = async (filenames: string[], username: string |
         const targetPathDir = path.dirname(targetPath)
         if (!fs.existsSync(targetPathDir)) fs.mkdirSync(targetPathDir, { recursive: true, mode: 0o700 })
 
-        // Check collision in target location
         if (fs.existsSync(targetPath)) {
           console.log(`[FileCache] Base move conflict: ${filename} already exists at ${targetLoc}, skipping.`)
           failCount++
           continue
         }
 
-        // Move audio file
         moveFileNoOverwriteSync(sourcePath, targetPath)
         movedAudio = true
 
-        // Move lyrics
         if (shouldMoveLyric && sourceLrcPath && targetLrcPath) {
           const targetLrcDir = path.dirname(targetLrcPath)
           if (!fs.existsSync(targetLrcDir)) fs.mkdirSync(targetLrcDir, { recursive: true, mode: 0o700 })
@@ -491,9 +482,7 @@ export const switchBaseLocation = async (filenames: string[], username: string |
           movedLyric = true
         }
 
-        // Update Indices
         indexManager.remove(normalizedUsername, item.id, sourceFolder, item.quality, sourceLoc)
-        // item is now in the other location's index
         indexManager.update(normalizedUsername, item, sourceFolder, targetLoc)
 
         successCount++

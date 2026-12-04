@@ -79,13 +79,11 @@ export const initDatabase = (customDbPath?: string): Database => {
     throw new Error('检测到旧版同步数据库，请先执行 bun run reset:instance')
   }
 
-  // 启用 WAL 模式和外键支持
   db.run('PRAGMA journal_mode = WAL;')
   db.run('PRAGMA synchronous = NORMAL;')
   db.run('PRAGMA busy_timeout = 5000;')
   db.run('PRAGMA foreign_keys = ON;')
 
-  // 1. 系统元信息表
   db.run(`
     CREATE TABLE IF NOT EXISTS system_info (
       key TEXT PRIMARY KEY,
@@ -93,7 +91,6 @@ export const initDatabase = (customDbPath?: string): Database => {
     );
   `)
 
-  // 2. 用户账户表
   db.run(`
     CREATE TABLE IF NOT EXISTS users (
       name TEXT PRIMARY KEY,
@@ -103,7 +100,6 @@ export const initDatabase = (customDbPath?: string): Database => {
       updated_at INTEGER NOT NULL
     );
   `)
-  // 3. 用户设置与偏好表 (扩展配置、音效、曲库等)
   db.run(`
     CREATE TABLE IF NOT EXISTS user_settings (
       user_name TEXT NOT NULL,
@@ -165,7 +161,6 @@ export const initDatabase = (customDbPath?: string): Database => {
   db.run('CREATE INDEX IF NOT EXISTS idx_login_failures_lookup ON login_failures(ip, failed_at);')
   db.run('CREATE INDEX IF NOT EXISTS idx_login_failures_failed_at ON login_failures(failed_at);')
 
-  // 8. 缓存与下载元数据索引表
   db.run(`
     CREATE TABLE IF NOT EXISTS cache_index (
       location TEXT NOT NULL,

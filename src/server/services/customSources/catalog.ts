@@ -120,17 +120,13 @@ export async function callUserApiGetMusicUrl(
   let lastError: Error | null = null
   const sourceRoot = getSourceRoot()
 
-  // 查找支持该 source 的 API
-  // 收集所有支持该 source 的 API，并根据权限过滤
   let candidates: any[] = []
   const { userStates, userApiIds } = readUserSourceOverrides(sourceRoot, clientUsername)
 
-  // 按 loadedApis 收集所有可用候选源（权限过滤，不强制任何顺序）
   for (const [, api] of loadedApis) {
     if (!api.info.sources || !api.info.sources[source]) continue
 
     if (api.info.owner === 'open') {
-      // 计算公开源对当前用户的有效启用状态
       let isEnabled = api.info.enabled
       if (clientUsername && clientUsername !== 'default' && userStates[api.info.id]) {
         if (typeof userStates[api.info.id].enabled === 'boolean') {
@@ -174,7 +170,6 @@ export async function callUserApiGetMusicUrl(
       })
     }
   }
-  // =========================================
 
   if (enableAutoSwitchApiSource === false && candidates.length > 1) {
     candidates = [candidates[0]]
@@ -241,7 +236,6 @@ export async function callUserApiGetMusicUrl(
       }
     }
   } else {
-    // 多个源，轮流尝试
     for (const api of candidates) {
       if (signal?.aborted) {
         throw new DOMException('Aborted', 'AbortError')

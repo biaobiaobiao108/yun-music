@@ -424,12 +424,8 @@ export const saveLyricCache = (songInfo: any, lyricsObj: any, username?: string,
       } catch (_) {}
     }
 
-    // Update the exact indexed audio item when the audio file is already
-    // present. Lyrics can also be cached before the audio download starts,
-    // in which case audioResult.path is intentionally absent and there is
-    // no index row to update. Do not pass that undefined path to
-    // path.relative(): Node reports it as “The \"to\" property must be of
-    // type string”, even though the lyric file was written successfully.
+    // Lyrics can be cached before audio exists; without an audio path there is
+    // no index row to update, and path.relative() cannot accept undefined.
     if (audioResult.exists && typeof audioResult.path === 'string' && audioResult.folder) {
       try {
         // Prefer the item that owns the resolved audio path because an

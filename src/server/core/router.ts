@@ -49,13 +49,11 @@ export class Router {
     let normalizedPrefix = prefix.replace(/\/+$/, '')
     if (normalizedPrefix === '/') normalizedPrefix = ''
 
-    // 复制子路由中间件并附上前缀
     for (const mw of subRouter.middlewares) {
       const combined = `${normalizedPrefix}${mw.prefix}`
       this.middlewares.push({ prefix: combined, middleware: mw.middleware })
     }
 
-    // 复制子路由规则并附上前缀
     for (const route of subRouter.routes) {
       const combined = route.pattern === '/' ? normalizedPrefix || '/' : `${normalizedPrefix}${route.pattern}`
       this.routes.push({
@@ -182,13 +180,11 @@ export class Router {
   async handle(request: Request, options?: ContextOptions): Promise<Response> {
     const ctx = new HttpContext(request, options)
 
-    // 收集适用于当前路径的中间件
     const applicableMiddlewares = this.middlewares.filter(mw => {
       if (!mw.prefix || mw.prefix === '/') return true
       return ctx.pathname === mw.prefix || ctx.pathname.startsWith(`${mw.prefix}/`)
     })
 
-    // 执行中间件洋葱模型
     let index = -1
     const dispatch = async (i: number): Promise<Response> => {
       if (i <= index) throw new Error('next() called multiple times')
@@ -198,7 +194,6 @@ export class Router {
         return await entry.middleware(ctx, () => dispatch(i + 1))
       }
 
-      // 所有中间件执行完毕，匹配路由
       for (const route of this.getRouteCandidates(ctx.method)) {
         if (this.matchRoute(route, ctx.method, ctx.pathname)) {
           try {
@@ -212,7 +207,6 @@ export class Router {
         }
       }
 
-      // 未命中路由，调用 404 或回退处理器
       const fallback = await this.notFoundHandler(ctx)
       if (fallback === null) return null as any
       if (fallback instanceof Response) return fallback

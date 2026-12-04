@@ -16,7 +16,6 @@ export const getCacheLocations = () => [
   currentCacheLocation === CACHE_ROOTS.DATA ? CACHE_ROOTS.ROOT : CACHE_ROOTS.DATA,
 ]
 
-// --- Cache Index Manager ---
 const CACHE_INDEX_MEMORY_TTL_MS = 1_000
 const CACHE_INDEX_MEMORY_MAX = 4_096
 

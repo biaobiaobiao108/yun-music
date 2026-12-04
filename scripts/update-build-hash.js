@@ -92,7 +92,6 @@ const finalHash = new Bun.CryptoHasher('md5')
   .digest('hex')
   .substring(0, 7)
 
-// Update config.js using Bun native I/O
 const configPath = path.join(targetDir, 'public', 'js', 'config.js')
 const configFile = Bun.file(configPath)
 let configContent = `// 此文件中仅版本号为静态写死值

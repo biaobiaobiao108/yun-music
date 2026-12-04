@@ -110,7 +110,6 @@ async function build() {
     if (fs.existsSync(stalePath)) fs.rmSync(stalePath, { recursive: true, force: true })
   }
 
-  // 1. Build Admin Panel
   const adminChunkDir = path.join(publicRoot, 'js/chunks')
   const adminResult = await Bun.build({
     entrypoints: [adminEntry],
@@ -139,7 +138,6 @@ async function build() {
   )
   if (!adminOutput) throw new Error('Admin entry output was not generated')
 
-  // 2. Build Music Player
   const playerOutdir = publicMusicRoot
   const playerChunkDir = path.join(playerOutdir, 'js/chunks')
   for (const filename of ['songlist_manager.js', 'download_manager.js']) {

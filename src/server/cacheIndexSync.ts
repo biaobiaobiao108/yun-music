@@ -369,7 +369,6 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         await new Promise(resolve => setImmediate(resolve))
       }
 
-      // Remove deleted files from index
       for (const key of existingKeysInIndex) {
         const staleItem = index.get(key)
         if (staleItem) {

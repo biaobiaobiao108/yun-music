@@ -4,7 +4,6 @@ import { verifyAdminAuth } from '../../auth'
 import { verifyUserAuth } from '../auth'
 import { assertSafePathSegment } from '@/utils/pathSecurity'
 
-// 读取请求体
 export async function readBody(ctx: HttpContext): Promise<string> {
   // Custom-source payloads contain scripts and metadata only. Keep the
   // request envelope bounded as well as the script field itself.

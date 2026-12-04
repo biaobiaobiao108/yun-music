@@ -13,7 +13,6 @@ const createLogConfig = (logPath: string) => {
         filename: path.join(logPath, 'access.log'),
         maxLogSize: 1024 * 1024 * 10,
         category: 'access',
-        // compress: true,
         keepFileExt: true,
         numBackups: 10,
       },
