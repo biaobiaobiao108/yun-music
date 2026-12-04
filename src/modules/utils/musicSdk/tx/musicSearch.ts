@@ -9,8 +9,6 @@ export default {
   musicSearch(str: any, page: any, limit: any, retryNum: any = 0, signal?: AbortSignal): Promise<any> {
     if (signal?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'))
     if (retryNum > 5) return Promise.reject(new Error('搜索失败'))
-    // searchRequest = httpFetch(`https://c.y.qq.com/soso/fcgi-bin/client_search_cp?ct=24&qqmusic_ver=1298&new_json=1&remoteplace=sizer.yqq.song_next&searchid=49252838123499591&t=0&aggr=1&cr=1&catZhida=1&lossless=0&flag_qc=0&p=${page}&n=${limit}&w=${encodeURIComponent(str)}&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq&needNewCode=0`)
-    // const searchRequest = httpFetch(`https://shc.y.qq.com/soso/fcgi-bin/client_search_cp?ct=24&qqmusic_ver=1298&remoteplace=txt.yqq.top&aggr=1&cr=1&catZhida=1&lossless=0&flag_qc=0&p=${page}&n=${limit}&w=${encodeURIComponent(str)}&cv=4747474&ct=24&format=json&inCharset=utf-8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&uin=0&hostUin=0&loginUin=0`)
     const searchRequest = httpFetch('https://u.y.qq.com/cgi-bin/musicu.fcg', {
       method: 'post',
       headers: {
@@ -66,7 +64,6 @@ export default {
       },
       signal,
     })
-    // searchRequest = httpFetch(`http://ioscdn.kugou.com/api/v3/search/song?keyword=${encodeURIComponent(str)}&page=${page}&pagesize=${this.limit}&showtype=10&plat=2&version=7910&tag=1&correct=1&privilege=1&sver=5`)
     return searchRequest.promise.then(({ body }: any) => {
       if (signal?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'))
       if (!body || body.code != this.successCode || !body.req || body.req.code != this.successCode) {
@@ -76,14 +73,12 @@ export default {
     })
   },
   handleResult(rawList: any) {
-    // console.log(rawList)
     const list: any[] = []
     rawList.forEach((item: any) => {
       if (!item.file?.media_mid) return
 
       const file = item.file
       const { types, _types } = buildQualitys(file)
-      // types.reverse()
       let albumId = ''
       let albumName = ''
       if (item.album) {
@@ -113,7 +108,6 @@ export default {
         typeUrl: {},
       })
     })
-    // console.log(list)
     return list
   },
   search(str: any, page: any = 1, limit: any, signal?: AbortSignal): Promise<any> {

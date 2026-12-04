@@ -82,7 +82,6 @@ export const createRootRouter = (): Router => {
   root.use('/api/data', playerApiAuthMiddleware)
   root.use('/api/custom-source/list', playerApiAuthMiddleware)
 
-  // 1. Web 业务领域路由挂载
   root.mount('/', createAuthRouter())
   root.mount('/', createSystemRouter())
   root.mount('/', createUserRouter())
@@ -90,7 +89,7 @@ export const createRootRouter = (): Router => {
   root.mount('/', createMusicRouter())
   root.mount('/', createCacheRouter())
 
-  // 2. 静态资源与前端托管（必须挂在最后，作为兜底匹配）
+  // 静态路由必须最后挂载，作为兜底匹配。
   root.mount('/', createStaticRouter())
 
   return root

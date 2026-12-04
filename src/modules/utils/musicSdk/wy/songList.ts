@@ -25,10 +25,6 @@ export default {
       name: '最热',
       id: 'hot',
     },
-    // {
-    //   name: '最新',
-    //   id: 'new',
-    // },
   ],
   regExps: {
     listDetailLink: /^.+(?:\?|&)id=(\d+)(?:&.*$|#.*$|$)/,
@@ -56,7 +52,6 @@ export default {
       } else {
         id = await this.handleParseId(id)
       }
-      // console.log(id)
     }
     return { id, cookie }
   },
@@ -128,7 +123,6 @@ export default {
     }
   },
   filterListDetail({ playlist: { tracks }, privileges }: any): any[] {
-    // console.log(tracks, privileges)
     const list: any[] = []
     tracks.forEach((item: any, index: any) => {
       let privilege = privileges[index]
@@ -190,7 +184,6 @@ export default {
     })
     releaseRequestWhenSettled(this, '_requestObj_list')
     return this._requestObj_list.promise.then(({ body }: any) => {
-      // console.log(body)
       if (body.code !== this.successCode) return this.getList(sortId, tagId, page, signal, ++tryNum)
       return {
         list: this.filterList(body.playlists),
@@ -202,7 +195,6 @@ export default {
     })
   },
   filterList(rawData: any) {
-    // console.log(rawData)
     return rawData.map((item: any) => ({
       play_count: formatPlayCount(item.playCount),
       id: String(item.id),
@@ -226,7 +218,6 @@ export default {
     })
     releaseRequestWhenSettled(this, '_requestObj_tags')
     return this._requestObj_tags.promise.then(({ body }: any) => {
-      // console.log(JSON.stringify(body))
       if (body.code !== this.successCode) return this.getTag(signal, ++tryNum)
       return this.filterTagInfo(body)
     })
@@ -265,7 +256,6 @@ export default {
     })
     releaseRequestWhenSettled(this, '_requestObj_hotTags')
     return this._requestObj_hotTags.promise.then(({ body }: any) => {
-      // console.log(JSON.stringify(body))
       if (body.code !== this.successCode) return this.getHotTag(signal, ++tryNum)
       return this.filterHotTagInfo(body.tags)
     })
@@ -304,7 +294,6 @@ export default {
       signal,
     ).promise.then(({ body }: any) => {
       if (body.code != this.successCode) throw new Error('filed')
-      // console.log(body)
       return {
         list: this.filterList(body.result.playlists),
         limit,
@@ -314,7 +303,3 @@ export default {
     })
   },
 }
-
-// getList
-// getTags
-// getListDetail

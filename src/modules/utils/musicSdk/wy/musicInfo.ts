@@ -17,7 +17,6 @@ export default (songmid: any) => {
     }),
   })
   requestObj.promise = requestObj.promise.then(({ body }: any) => {
-    // console.log(body)
     if (body.code !== 200 || !body.songs.length) return Promise.reject(new Error('获取歌曲信息失败'))
     return body.songs[0]
   })

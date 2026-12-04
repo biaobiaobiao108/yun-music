@@ -51,7 +51,6 @@ function validatePlayHistoryItems(value: unknown): Record<string, unknown>[] {
 export const createUserLibraryRouter = (): Router => {
   const router = new Router()
 
-  // 1. 读取用户歌单数据 (GET /api/user/list)
   router.get('/api/user/list', async ctx => {
     const username = resolveTargetUsername(ctx, false)
     if (!username) {
@@ -122,7 +121,6 @@ export const createUserLibraryRouter = (): Router => {
     }
   })
 
-  // 2. 覆盖保存用户歌单数据 (POST /api/user/list)
   router.post('/api/user/list/compare-and-swap', async ctx => {
     const username = resolveTargetUsername(ctx, false)
     if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
@@ -306,15 +304,11 @@ export const createUserLibraryRouter = (): Router => {
     }
   }
 
-  // 3. 用户曲库：歌手与专辑 (GET & POST)
   router.get('/api/user/library/artists', readMediaLibrary('artist'))
   router.post('/api/user/library/artists', saveMediaLibrary('artist'))
   router.get('/api/user/library/albums', readMediaLibrary('album'))
   router.post('/api/user/library/albums', saveMediaLibrary('album'))
 
-  // 4. 用户设置 (GET & POST /api/user/settings)
-
-  // 6. 歌单与歌曲批量修改 (POST /api/music/user/list/*)
   router.post('/api/music/user/list/remove', async ctx => {
     const username = verifyUserAuth(ctx)
     if (!username) return ctx.fail(401, '需要用户认证，请先登录')

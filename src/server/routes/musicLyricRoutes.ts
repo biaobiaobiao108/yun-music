@@ -11,7 +11,6 @@ import { awaitCancelableRequest, MAX_MUSIC_JSON_BODY_BYTES } from './musicRouteS
 export const createMusicLyricRouter = (): Router => {
   const router = new Router()
 
-  // 10. 在线歌词查询 API (POST & GET)
   router.post('/api/music/lyric', async ctx => {
     try {
       let { songInfo } = await ctx.bodyJson<{ songInfo?: any }>(MAX_MUSIC_JSON_BODY_BYTES)

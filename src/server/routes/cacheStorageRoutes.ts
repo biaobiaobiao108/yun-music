@@ -13,7 +13,6 @@ export const createCacheStorageRouter = (): Router => {
   const router = new Router()
   let cacheConfigWrite = Promise.resolve()
 
-  // 1. 缓存基础配置与索引同步
   router.post('/api/music/cache/config', async ctx => {
     // 缓存位置与命名规则是全局设置，不能由普通用户改变整个实例的
     // 存储路径或后续文件命名策略。
@@ -145,8 +144,7 @@ export const createCacheStorageRouter = (): Router => {
     }
   })
 
-  // 4. 播放触达记录：仅由播放器在 audio.play() 成功后调用，供缓存上限
-  // 按最近播放时间做 LRU 清理。请求目标由 user 查询参数限定在当前用户
+  // 仅在 audio.play() 成功后记录播放，供缓存 LRU 清理使用。请求目标由 user 限定在当前用户
   // 或公共空间，不能跨用户写入播放记录。
   router.post('/api/music/cache/playback', async ctx => {
     const username = getCacheRequestUsername(ctx)
@@ -168,7 +166,6 @@ export const createCacheStorageRouter = (): Router => {
     }
   })
 
-  // 9. 缓存统计与清理
   router.get('/api/music/cache/stats', ctx => {
     const username = getCacheRequestUsername(ctx)
     if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')

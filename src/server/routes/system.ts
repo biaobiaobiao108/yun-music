@@ -55,7 +55,6 @@ import {
 export const createSystemRouter = (): Router => {
   const router = new Router()
 
-  // 1. 服务运行统计 (CPU/内存/状态)
   router.get('/api/stats', ctx => {
     if (!verifyAdminAuth(ctx.request)) {
       return ctx.fail(401, '登录状态已失效，请重新登录')
@@ -170,7 +169,6 @@ export const createSystemRouter = (): Router => {
     return ctx.json(status)
   })
 
-  // 2. 日志读取
   router.get('/api/logs', async ctx => {
     if (!verifyAdminAuth(ctx.request)) {
       return ctx.fail(401, '登录状态已失效，请重新登录')
@@ -201,7 +199,6 @@ export const createSystemRouter = (): Router => {
     }
   })
 
-  // 3. 配置读取与更新 (GET & POST)
   router.get('/api/config', ctx => {
     if (!verifyAdminAuth(ctx.request)) {
       return ctx.fail(401, '登录状态已失效，请重新登录')
@@ -252,7 +249,6 @@ export const createSystemRouter = (): Router => {
     }
   })
 
-  // 4. 重启与热重载
   router.post('/api/admin/reload', async ctx => {
     if (!verifyAdminAuth(ctx.request)) {
       return ctx.fail(401, '登录状态已失效，请重新登录')
@@ -271,7 +267,6 @@ export const createSystemRouter = (): Router => {
     return ctx.json({ success: true, message: '服务器正在重启，请稍后刷新页面' })
   })
 
-  // 5. 本地备份下载
   router.get('/api/backup/download', async ctx => {
     if (!verifyAdminAuth(ctx.request)) return ctx.fail(401, '登录状态已失效，请重新登录')
     try {
@@ -292,8 +287,8 @@ export const createSystemRouter = (): Router => {
     }
   })
 
-  // 6. 本地备份还原。上传内容只进入临时目录，完成路径/类型校验后才替换
-  // 用户数据和 SQLite；恢复后撤销所有会话，避免备份中的旧凭证重新生效。
+  // 上传内容先经临时目录完成路径和类型校验，再替换用户数据和 SQLite；
+  // 恢复后撤销所有会话，避免备份中的旧凭证重新生效。
   router.post('/api/backup/upload', async ctx => {
     if (!verifyAdminAuth(ctx.request)) return ctx.fail(401, '登录状态已失效，请重新登录')
     const rawContentType = ctx.headers.get('content-type') || ''

@@ -114,7 +114,6 @@ export const createCacheQueueRouter = (): Router => {
   const router = new Router()
   const MAX_PROGRESS_IDS = 60
 
-  // 3. 缓存命中检查
   router.get('/api/music/cache/check', ctx => {
     const name = ctx.query.get('name')
     const singer = ctx.query.get('singer')
@@ -149,7 +148,6 @@ export const createCacheQueueRouter = (): Router => {
     return ctx.json(result)
   })
 
-  // 5. 服务端持久化下载队列与实时事件流
   router.get('/api/music/cache/events', ctx => {
     const username = getCacheRequestUsername(ctx)
     if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
@@ -252,7 +250,6 @@ export const createCacheQueueRouter = (): Router => {
     }
   })
 
-  // 5. 触发下载
   router.post('/api/music/cache/download', async ctx => {
     const target = resolveCacheTarget(ctx, { publicWrite: true })
     if (!target.ok) return target.error
@@ -357,7 +354,6 @@ export const createCacheQueueRouter = (): Router => {
     }
   })
 
-  // 6. 停止下载任务
   router.post('/api/music/cache/stop', async ctx => {
     const target = resolveCacheTarget(ctx, { publicWrite: true })
     if (!target.ok) return target.error

@@ -94,7 +94,6 @@ export default {
     },
   ] as Array<{ id: string; name: string; bangid: string | number }>,
   listDetailRequest(id: any, period: any, limit: any, signal?: AbortSignal) {
-    // console.log(id, period, limit)
     return httpFetch('https://u.y.qq.com/cgi-bin/musicu.fcg', {
       method: 'post',
       headers: {
@@ -143,10 +142,8 @@ export default {
     return requestDataObj.promise
   },
   filterData(rawList: any) {
-    // console.log(rawList)
     return rawList.map((item: any) => {
       const { types, _types } = buildQualitys(item.file)
-      // types.reverse()
       return {
         singer: formatSingerName(item.singer, 'name'),
         name: item.title,
@@ -190,7 +187,6 @@ export default {
     })
   },
   filterBoardsData(rawList: any) {
-    // console.log(rawList)
     const list: any[] = []
     for (const board of rawList) {
       // 排除 MV榜

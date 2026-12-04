@@ -126,7 +126,6 @@ export default {
   getList(sortId: any, tagId: any, page: any, signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
     this._requestObj_list = httpFetch(this.getListUrl(sortId, tagId, page), { signal })
-    // console.log(this.getListUrl(sortId, tagId, page))
     releaseRequestWhenSettled(this, '_requestObj_list')
     return this._requestObj_list.promise.then(({ body }: any) => {
       if (body.code !== this.successCode) return this.getList(sortId, tagId, page, signal, ++tryNum)
@@ -143,7 +142,6 @@ export default {
         name: item.title,
         time: item.modify_time ? dateFormat(item.modify_time * 1000, 'Y-M-D') : '',
         img: item.cover_url_medium,
-        // grade: item.favorcnt / 10,
         total: item.song_ids?.length,
         desc: decodeName(item.desc).replace(/<br>/g, '\n'),
         source: 'tx',
@@ -155,16 +153,13 @@ export default {
     }
   },
   filterList2({ content }: any, page: any) {
-    // console.log(content.v_item)
     return {
       list: content.v_item.map(({ basic }: any) => ({
         play_count: formatPlayCount(basic.play_cnt),
         id: String(basic.tid),
         author: basic.creator.nick,
         name: basic.title,
-        // time: basic.publish_time,
         img: basic.cover.medium_url || basic.cover.default_url,
-        // grade: basic.favorcnt / 10,
         desc: decodeName(basic.desc).replace(/<br>/g, '\n'),
         source: 'tx',
       })),
@@ -192,7 +187,6 @@ export default {
         if (!result) throw new Error('failed')
       }
       id = result[1]
-      // console.log(id)
     }
     return id
   },
@@ -233,10 +227,8 @@ export default {
     }
   },
   filterListDetail(rawList: any) {
-    // console.log(rawList)
     return rawList.map((item: any) => {
       const { types, _types } = buildQualitys(item.file)
-      // types.reverse()
       return {
         singer: formatSingerName(item.singer, 'name'),
         name: item.title,
@@ -289,7 +281,6 @@ export default {
       },
     ).promise.then(({ body }: any) => {
       if (body.code != 0) return this.search(text, page, limit, signal, ++retryNum)
-      // console.log(body.data.list)
       return {
         list: body.data.list.map((item: any) => {
           return {
@@ -299,7 +290,6 @@ export default {
             name: decodeName(item.dissname),
             time: dateFormat(item.createtime, 'Y-M-D'),
             img: item.imgurl,
-            // grade: item.favorcnt / 10,
             total: item.song_count,
             desc: decodeName(decodeName(item.introduction)).replace(/<br>/g, '\n'),
             source: 'tx',
@@ -312,7 +302,3 @@ export default {
     })
   },
 }
-
-// getList
-// getTags
-// getListDetail

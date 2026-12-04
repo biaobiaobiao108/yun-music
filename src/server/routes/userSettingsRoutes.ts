@@ -81,7 +81,6 @@ function readSettingsRecord(username: string): Record<string, unknown> {
 export const createUserSettingsRouter = (): Router => {
   const router = new Router()
 
-  // 4. 用户设置 (GET & POST /api/user/settings)
   router.get('/api/user/settings', ctx => {
     const resolvedUsername = resolveSettingsUsername(ctx)
     if (resolvedUsername instanceof Response) return resolvedUsername
@@ -158,7 +157,6 @@ export const createUserSettingsRouter = (): Router => {
     }
   })
 
-  // 5. 音效配置 (GET & POST /api/user/sound-effects)
   router.get('/api/user/sound-effects', ctx => {
     const username = resolveTargetUsername(ctx, false)
     if (!username) return ctx.fail(401, '登录状态已失效，请重新登录')
@@ -207,7 +205,6 @@ export const createUserSettingsRouter = (): Router => {
     }
   })
 
-  // 7. 管理员读取用户歌单数据
   router.get('/api/data', async ctx => {
     const userParam = ctx.query.get('user')
     if (!userParam) return ctx.fail(400, '缺少必要参数：user')
@@ -224,7 +221,6 @@ export const createUserSettingsRouter = (): Router => {
     }
   })
 
-  // 8. 歌单与歌曲精准修改 (POST /api/data/*)
   router.post('/api/data/delete-playlist', async ctx => {
     if (!verifyAdminAuth(ctx.request)) return ctx.fail(401, '登录状态已失效，请重新登录')
     try {

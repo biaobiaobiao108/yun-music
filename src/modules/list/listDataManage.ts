@@ -163,7 +163,6 @@ export class ListDataManage {
     source,
     sourceListId,
     icon,
-    // meta,
     locationUpdateTime,
   }: LX.List.UserListInfo & { meta?: { id?: string } }) => {
     let targetList
@@ -172,9 +171,6 @@ export class ListDataManage {
       case LIST_IDS.LOVE:
         break
       case LIST_IDS.TEMP:
-      //   tempList.meta = meta ?? {}
-      // break
-      // falls through
       default:
         targetList = this.userLists.find(l => l.id == id)
         if (!targetList) return
@@ -191,16 +187,11 @@ export class ListDataManage {
     const index = this.userLists.findIndex(l => l.id == id)
     if (index < 0) return
     this.userLists.splice(index, 1)
-    // removeMusicList(id)
   }
 
   private readonly overwriteUserList = (lists: LX.List.UserListInfo[]) => {
     this.userLists.splice(0, this.userLists.length, ...lists)
   }
-
-  // const sendMyListUpdateEvent = (ids: string[]) => {
-  //   window.app_event.myListUpdate(ids)
-  // }
 
   listDataOverwrite = async ({
     defaultList,
@@ -235,8 +226,6 @@ export class ListDataManage {
     }
     const newIds = [LIST_IDS.DEFAULT, LIST_IDS.LOVE, ...userList.map(l => l.id)]
     if (tempList) newIds.push(LIST_IDS.TEMP)
-    // void overwriteListPosition(newIds)
-    // void overwriteListUpdateInfo(newIds)
     return updatedListIds
   }
 
@@ -278,8 +267,6 @@ export class ListDataManage {
     const changedIds = []
     for (const id of ids) {
       this.removeUserList(id)
-      // removeListPosition(id)
-      // removeListUpdateInfo(id)
       if (!this.allMusicList.has(id)) continue
       this.removeMusicList(id)
       changedIds.push(id)
@@ -299,11 +286,8 @@ export class ListDataManage {
     await this.ensureInitialized()
     const newUserLists = [...this.userLists]
 
-    // console.log(position, ids)
-
     const updateLists: LX.List.UserListInfo[] = []
 
-    // const targetItem = list[position]
     const map = new Map<string, LX.List.UserListInfo>()
     for (const item of newUserLists) map.set(item.id, item)
     for (const id of ids) {
@@ -388,7 +372,6 @@ export class ListDataManage {
       const index = targetList.findIndex(l => l.id == musicInfo.id)
       if (index < 0) continue
       const info: LX.Music.MusicInfo = { ...targetList[index] }
-      // console.log(musicInfo)
       Object.assign(info, {
         name: musicInfo.name,
         singer: musicInfo.singer,

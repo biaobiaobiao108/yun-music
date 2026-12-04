@@ -92,7 +92,6 @@ export const serveStaticFile = async (ctx: HttpContext, filePath: string): Promi
 export const createStaticRouter = (): Router => {
   const router = new Router()
 
-  // 1. 动态前端运行时配置注入 (/js/config.js)
   router.get('/js/config.js', async ctx => {
     const staticRoot = getStaticPath() ?? path.join(process.cwd(), 'public')
     const staticConfigPath = path.join(staticRoot, 'js', 'config.js')
@@ -140,7 +139,6 @@ export const createStaticRouter = (): Router => {
     })
   })
 
-  // 2. 通用静态资源分发与管理后台 / 播放器路径路由处理器
   router.all('/*', async ctx => {
     // 忽略 API 请求，交由后续 API 路由处理
     if (ctx.pathname.startsWith('/api/') || ctx.pathname.startsWith('/rest/')) {

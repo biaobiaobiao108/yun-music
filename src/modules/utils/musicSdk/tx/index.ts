@@ -27,7 +27,6 @@ const tx: MusicPlatform = {
     return apis('tx').getMusicUrl(songInfo, type)
   },
   getLyric(songInfo: MusicSong) {
-    // let singer = songInfo.singer.indexOf('、') > -1 ? songInfo.singer.split('、')[0] : songInfo.singer
     return lyric.getLyric(songInfo)
   },
   async getPic(songInfo: MusicSong) {

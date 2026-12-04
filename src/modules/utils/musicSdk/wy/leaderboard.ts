@@ -137,11 +137,9 @@ export default {
   },
 
   filterBoardsData(rawList: any) {
-    // console.log(rawList)
     const list: any[] = []
     for (const board of rawList) {
       // 排除 MV榜
-      // if (board.id == 201) continue
       list.push({
         id: 'wy__' + board.id,
         name: board.name,
@@ -180,7 +178,6 @@ export default {
   },
   async getList(bangid: any, page: any, signal?: AbortSignal, retryNum: any = 0): Promise<any> {
     if (++retryNum > 6) return Promise.reject(new Error('try max num'))
-    // console.log(bangid)
     let resp
     try {
       resp = await this.getData(bangid, signal)
@@ -193,7 +190,6 @@ export default {
       }
     }
     if (resp.statusCode !== 200 || resp.body.code !== 200) return this.getList(bangid, page, signal, retryNum)
-    // console.log(resp.body)
     let musicDetail
     try {
       musicDetail = await musicDetailApi.getList(
@@ -209,7 +205,6 @@ export default {
         return this.getList(bangid, page, signal, retryNum)
       }
     }
-    // console.log(musicDetail)
     return {
       total: musicDetail.list.length,
       list: musicDetail.list,

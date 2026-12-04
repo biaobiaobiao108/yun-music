@@ -13,7 +13,6 @@ export default {
     return arr.join('、')
   },
   filterList({ songs, privileges }: any) {
-    // console.log(songs, privileges)
     const list: any[] = []
     songs.forEach((item: any, index: any) => {
       let privilege = privileges[index]
@@ -56,7 +55,6 @@ export default {
         })
       }
     })
-    // console.log(list)
     return list
   },
   async getList(ids: any = [], signal?: AbortSignal, retryNum: any = 0) {
@@ -77,7 +75,6 @@ export default {
     })
     const { body, statusCode } = await requestObj.promise
     if (statusCode != 200 || body.code !== 200) throw new Error('获取歌曲详情失败')
-    // console.log(body)
     return { source: 'wy', list: this.filterList(body) }
   },
 }

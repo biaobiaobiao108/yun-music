@@ -9,7 +9,6 @@ const SEARCH_TYPES = new Set(['song', 'singer', 'album', 'playlist'])
 export const createMusicLookupRouter = (): Router => {
   const router = new Router()
 
-  // 1. 音乐搜索 API
   router.get('/api/music/search', async ctx => {
     const name = ctx.query.get('name') || ''
     const source = ctx.query.get('source') || 'wy'
@@ -86,7 +85,6 @@ export const createMusicLookupRouter = (): Router => {
     }
   })
 
-  // 2. 搜索提示 (TipSearch) API
   router.get('/api/music/tipSearch', async ctx => {
     const name = ctx.query.get('name') || ''
     const source = ctx.query.get('source') || 'wy'
@@ -104,7 +102,6 @@ export const createMusicLookupRouter = (): Router => {
     }
   })
 
-  // 3. 歌手详情 API
   router.get('/api/music/artistDetail', async ctx => {
     const id = ctx.query.get('id')
     const source = ctx.query.get('source') || 'wy'
@@ -121,7 +118,6 @@ export const createMusicLookupRouter = (): Router => {
     }
   })
 
-  // 4. 歌手专辑列表 API
   router.get('/api/music/artistAlbums', async ctx => {
     const id = ctx.query.get('id')
     const source = ctx.query.get('source') || 'wy'
@@ -140,7 +136,6 @@ export const createMusicLookupRouter = (): Router => {
     }
   })
 
-  // 5. 歌手歌曲列表 API
   router.get('/api/music/artistSongs', async ctx => {
     const id = ctx.query.get('id')
     const source = ctx.query.get('source') || 'wy'
@@ -190,7 +185,6 @@ export const createMusicLookupRouter = (): Router => {
     }
   })
 
-  // 6. 专辑歌曲 API
   router.get('/api/music/albumSongs', async ctx => {
     const id = ctx.query.get('id')
     const source = ctx.query.get('source') || 'wy'

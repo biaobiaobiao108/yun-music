@@ -74,7 +74,6 @@ const saveUsers = async (options: { purgeDataFor?: readonly string[]; pendingCle
 export const createUserAccountRouter = (): Router => {
   const router = new Router()
 
-  // 0. 用户账户管理 (GET / POST / PUT / DELETE /api/users)
   router.get('/api/users', ctx => {
     if (!verifyAdminAuth(ctx.request)) return ctx.fail(401, '登录状态已失效，请重新登录')
     const users = (getConfig().users || []).map((u: any) => ({

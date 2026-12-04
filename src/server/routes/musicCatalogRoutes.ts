@@ -7,7 +7,6 @@ import { boundedInt, normalizeSongListId, MAX_MUSIC_JSON_BODY_BYTES } from './mu
 export const createMusicCatalogRouter = (): Router => {
   const router = new Router()
 
-  // 11. 热搜 API
   router.get('/api/music/hotSearch', async ctx => {
     const source = ctx.query.get('source') || 'wy'
     try {
@@ -24,7 +23,6 @@ export const createMusicCatalogRouter = (): Router => {
     }
   })
 
-  // 12. 歌单分类标签 API
   router.get('/api/music/songList/tags', async ctx => {
     const source = ctx.query.get('source') || 'wy'
     try {
@@ -41,7 +39,6 @@ export const createMusicCatalogRouter = (): Router => {
     }
   })
 
-  // 13. 歌单列表 API
   router.get('/api/music/songList/list', async ctx => {
     const source = ctx.query.get('source') || 'wy'
     const tagId = ctx.query.get('tagId') || ''
@@ -60,7 +57,6 @@ export const createMusicCatalogRouter = (): Router => {
     }
   })
 
-  // 14. 歌单详情 API
   router.get('/api/music/songList/detail', async ctx => {
     const source = ctx.query.get('source') || 'wy'
     const rawId = ctx.query.get('id')
@@ -85,7 +81,6 @@ export const createMusicCatalogRouter = (): Router => {
     }
   })
 
-  // 15. 歌单搜索 API
   router.get('/api/music/songList/search', async ctx => {
     const source = ctx.query.get('source') || 'wy'
     const text = ctx.query.get('text')
@@ -105,7 +100,6 @@ export const createMusicCatalogRouter = (): Router => {
     }
   })
 
-  // 16. 用户歌单 API
   router.get('/api/music/songList/userPlaylist', async ctx => {
     const source = ctx.query.get('source') || 'tx'
     const uid = ctx.query.get('uid')
@@ -124,7 +118,6 @@ export const createMusicCatalogRouter = (): Router => {
     }
   })
 
-  // 17. 排行榜列表 API
   router.get('/api/music/leaderboard/boards', async ctx => {
     const source = ctx.query.get('source') || 'wy'
     try {
@@ -140,7 +133,6 @@ export const createMusicCatalogRouter = (): Router => {
     }
   })
 
-  // 18. 排行榜内歌曲列表 API
   router.get('/api/music/leaderboard/list', async ctx => {
     const source = ctx.query.get('source') || 'wy'
     const bangid = ctx.query.get('bangid')
@@ -166,7 +158,6 @@ export const createMusicCatalogRouter = (): Router => {
     }
   })
 
-  // 19. 歌曲评论 API
   router.post('/api/music/comment', async ctx => {
     try {
       const request = await ctx.bodyJson<{

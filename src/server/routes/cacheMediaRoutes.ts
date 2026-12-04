@@ -12,7 +12,6 @@ import { getId3AudioOffset, hasAdtsHeader } from '../cacheMetadata'
 export const createCacheMediaRouter = (): Router => {
   const router = new Router()
 
-  // 8. 分发缓存文件（基于 Bun.file 零拷贝高性能分发）
   router.get('/api/music/cache/file/*', async ctx => {
     const parts = ctx.pathname.replace('/api/music/cache/file/', '').split('/')
     let reqUsername = '_open'

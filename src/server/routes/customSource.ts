@@ -8,7 +8,6 @@ import * as customSourceHandlers from './customSourceHandlers'
 export const createCustomSourceRouter = (): Router => {
   const router = new Router()
 
-  // 1. 源脚本校验（自定义源现在统一由管理员管理）
   router.post('/api/custom-source/validate', ctx => {
     return customSourceHandlers.handleValidate(ctx)
   })
@@ -33,7 +32,6 @@ export const createCustomSourceRouter = (): Router => {
     return await next()
   })
 
-  // 2. 导入与上传
   router.post('/api/custom-source/import', ctx => {
     return customSourceHandlers.handleImport(ctx)
   })
@@ -46,7 +44,6 @@ export const createCustomSourceRouter = (): Router => {
     return customSourceHandlers.handleUpload(ctx)
   })
 
-  // 3. 列表查询
   router.get('/api/custom-source/list', ctx => {
     const requested = ctx.query.get('username') || ''
     const isAdmin = verifyAdminAuth(ctx.request)
@@ -66,22 +63,18 @@ export const createCustomSourceRouter = (): Router => {
     return customSourceHandlers.handleList(ctx, username)
   })
 
-  // 4. 启用/禁用切换
   router.post('/api/custom-source/toggle', ctx => {
     return customSourceHandlers.handleToggle(ctx)
   })
 
-  // 5. 删除
   router.post('/api/custom-source/delete', ctx => {
     return customSourceHandlers.handleDelete(ctx)
   })
 
-  // 6. 重排序
   router.post('/api/custom-source/reorder', ctx => {
     return customSourceHandlers.handleReorder(ctx)
   })
 
-  // 7. 管理员在公共源和账户专属源之间转移归属
   router.post('/api/custom-source/assign', ctx => {
     return customSourceHandlers.handleAssign(ctx)
   })

@@ -14,7 +14,6 @@ import { MAX_MUSIC_JSON_BODY_BYTES } from './musicRouteShared'
 export const createMusicPlaybackRouter = (): Router => {
   const router = new Router()
 
-  // 7. 音乐播放 URL 解析 API
   router.post('/api/music/url', async ctx => {
     const urlStartedAt = performance.now()
     const verifiedUsername = verifyUserAuth(ctx) || 'open'
@@ -150,7 +149,6 @@ export const createMusicPlaybackRouter = (): Router => {
     }
   })
 
-  // 8. 音质真实文件大小 API
   router.post('/api/music/quality/size', async ctx => {
     const verifiedUsername = verifyUserAuth(ctx) || 'open'
 

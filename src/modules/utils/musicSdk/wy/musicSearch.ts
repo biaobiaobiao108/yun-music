@@ -6,13 +6,6 @@ import { buildQualitys } from './quality'
 export default {
   limit: 30,
   musicSearch(str: any, page: any, limit: any, signal?: AbortSignal): Promise<any> {
-    // const searchRequest = eapiRequest('/api/cloudsearch/pc', {
-    //   s: str,
-    //   type: 1, // 1: 单曲, 10: 专辑, 100: 歌手, 1000: 歌单, 1002: 用户, 1004: MV, 1006: 歌词, 1009: 电台, 1014: 视频
-    //   limit,
-    //   total: page == 1,
-    //   offset: limit * (page - 1),
-    // })
     const searchRequest = eapiRequest(
       '/api/search/song/list/page',
       {

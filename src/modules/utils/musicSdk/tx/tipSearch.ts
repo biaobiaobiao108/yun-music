@@ -2,9 +2,6 @@ import { httpFetch } from '../../request'
 import { releaseRequestWhenSettled } from '../requestLifecycle'
 
 export default {
-  // regExps: {
-  //   relWord: /RELWORD=(.+)/,
-  // },
   requestObj: null as any,
   tipSearch(str: any, signal?: AbortSignal) {
     this.requestObj = httpFetch(
