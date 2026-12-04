@@ -4,10 +4,6 @@ import { formatSingerName } from '../utils'
 import { buildQualitys } from './quality'
 
 export default {
-  /**
-   * 获取歌手信息
-   * @param {*} id
-   */
   getInfo(id: any) {
     return weapiRequest('/artist/head/info/get', { id }).promise.then(({ body }: any) => {
       if (!body || body.code != 200) throw new Error('get singer info faild.')
@@ -28,12 +24,6 @@ export default {
       }
     })
   },
-  /**
-   * 获取歌手歌曲列表
-   * @param {*} id
-   * @param {*} page
-   * @param {*} limit
-   */
   getSongList(id: any, page: any = 1, limit: any = 100) {
     if (page === 1) page = 0
     return weapiRequest('/v1/artist/songs', {
@@ -55,12 +45,6 @@ export default {
       }
     })
   },
-  /**
-   * 获取歌手专辑列表
-   * @param {*} id
-   * @param {*} page
-   * @param {*} limit
-   */
   getAlbumList(id: any, page: any = 1, limit: any = 10) {
     if (page === 1) page = 0
     return weapiRequest(`/artist/albums/${id}`, {

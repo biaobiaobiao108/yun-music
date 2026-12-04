@@ -5,7 +5,6 @@ import { createCacheQueueRouter } from './cacheQueueRoutes'
 import { createCacheStorageRouter } from './cacheStorageRoutes'
 import { createCacheTagRouter } from './cacheTagRoutes'
 
-/** 注册本地音乐缓存、下载队列、文件分发与标签处理路由 */
 export const createCacheRouter = (): Router => {
   const router = new Router()
   router.mount('/', createCacheStorageRouter())

@@ -33,12 +33,6 @@ export const filterMusicInfoItem = (item: any) => {
   }
 }
 
-/**
- * 创建一个适用于TX的Http请求
- * @param {*} url
- * @param {*} options
- * @param {*} retryNum
- */
 const createMusicuFetch = async (data: any, options: any = {}, signal?: AbortSignal, retryNum: any = 0) => {
   if (retryNum > 2) throw new Error('try max num')
 
@@ -73,10 +67,6 @@ const createMusicuFetch = async (data: any, options: any = {}, signal?: AbortSig
 }
 
 export default {
-  /**
-   * 获取歌手信息
-   * @param {*} id
-   */
   getInfo(id: any, signal?: AbortSignal) {
     return createMusicuFetch(
       {
@@ -112,10 +102,6 @@ export default {
       }
     })
   },
-  /**
-   * 获取歌手完整介绍 (Bio)
-   * @param {string} id 歌手 MID
-   */
   getDesc(id: any, signal?: AbortSignal) {
     return httpFetch(
       `https://c.y.qq.com/splcloud/fcgi-bin/fcg_get_singer_desc.fcg?singermid=${id}&format=xml&utf8=1&outCharset=utf-8`,
@@ -135,12 +121,6 @@ export default {
         return ''
       })
   },
-  /**
-   * 获取歌手专辑列表
-   * @param {*} id
-   * @param {*} page
-   * @param {*} limit
-   */
   getAlbumList(id: any, page: any = 1, limit: any = 10, _order: any = 'hot', signal?: AbortSignal) {
     return createMusicuFetch(
       {
@@ -170,12 +150,6 @@ export default {
       }
     })
   },
-  /**
-   * 获取歌手歌曲列表
-   * @param {*} id
-   * @param {*} page
-   * @param {*} limit
-   */
   async getSongList(id: any, page: any = 1, limit: any = 100, order: any = 'hot', signal?: AbortSignal) {
     return createMusicuFetch(
       {

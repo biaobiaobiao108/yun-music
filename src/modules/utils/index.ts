@@ -7,7 +7,6 @@ export const sizeFormate = (size: number): string => {
 
 const numFix = (n: number): string => (n < 10 ? `0${n}` : n.toString())
 
-// Basic HTML entity decode for Node.js
 export const decodeName = (str: string): string => {
   if (!str) return ''
   const entities: Record<string, string> = {
@@ -21,9 +20,6 @@ export const decodeName = (str: string): string => {
   return str.replace(/&[a-zA-Z]+;/g, match => entities[match] || match)
 }
 
-/**
- * 格式化播放时间
- */
 export const formatPlayTime = (time: number): string => {
   const m = Math.trunc(time / 60)
   const s = Math.trunc(time % 60)
@@ -42,9 +38,6 @@ export const dateFormat = (_date: Date | string | number, format = 'Y-M-D h:m:s'
     .replace('s', numFix(date.getSeconds()))
 }
 
-/**
- * 格式化相对时间
- */
 export const dateFormat2 = (time: number): string => {
   const differ = Math.trunc((Date.now() - time) / 1000)
   if (differ < 60) {

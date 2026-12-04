@@ -152,7 +152,6 @@ export const createMusicLookupRouter = (): Router => {
       if (requestedPage !== null || requestedLimit !== null) {
         const page = boundedInt(requestedPage, 1, 1, 1000)
         const limit = boundedInt(requestedLimit, 40, 1, 100)
-        // Legacy default marker: const limit = boundedInt(requestedLimit, 50, 1, 100)
         const data = await sourceApi.extendDetail.getArtistSongs(id, page, limit, order, ctx.request.signal)
         const list = Array.isArray(data?.list) ? data.list : []
         return ctx.json({

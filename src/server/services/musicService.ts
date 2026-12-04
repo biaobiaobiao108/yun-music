@@ -14,10 +14,6 @@ import { getDb } from '@/database'
 import { memoryMaintenance } from '../memoryMaintenance'
 import { isResourceBudgetBusy } from '../resourceBudget'
 
-/**
- * 初始化服务端所有音乐子系统
- * 包括：SDK/自定义源、文件缓存设置、歌词嵌入钩子、持久化下载队列与重制队列
- */
 export const initMusicServices = async (): Promise<void> => {
   // 综合评估系统繁忙状态（包含原生后处理、媒体缓冲流与活跃下载任务），避免在重型 I/O 高峰误触发 GC
   memoryMaintenance.setBusyCheck(
@@ -26,7 +22,6 @@ export const initMusicServices = async (): Promise<void> => {
       isResourceBudgetBusy() ||
       serverDownloadQueue.getActiveTaskCount() > 0,
   )
-  // 1. 初始化文件缓存设置
   {
     const serverCacheLocation = getConfig().serverCacheLocation
     if (typeof serverCacheLocation === 'string' && serverCacheLocation) {
@@ -79,7 +74,7 @@ export const initMusicServices = async (): Promise<void> => {
     }
   }
 
-  // 2. 注入歌词获取钩子：用于服务器缓存时自动嵌入 USLT 标签
+  // Injected into cache writes to embed USLT lyrics.
   fileCache.setLyricFetcher(async (songInfo: any, signal?: AbortSignal) => {
     try {
       const source = songInfo.source
@@ -117,7 +112,6 @@ export const initMusicServices = async (): Promise<void> => {
     }
   })
 
-  // 3. 初始化 Music SDK
   try {
     await musicSdk.init()
     startupLog.info('musicSdk initialized')
@@ -125,7 +119,6 @@ export const initMusicServices = async (): Promise<void> => {
     startupLog.error('musicSdk init failed:', err)
   }
 
-  // 4. 初始化自定义用户源
   try {
     startupLog.info('Initializing custom user APIs...')
     await initUserApis()
@@ -134,7 +127,6 @@ export const initMusicServices = async (): Promise<void> => {
     startupLog.error('Failed to initialize user APIs:', err.message)
   }
 
-  // 5. 绑定服务端后台下载队列解析器
   serverDownloadQueue.initialize(async (task, signal) => {
     const songInfo = normalizeSongInfo(task.songInfo)
     const apiUsername = task.username === '_open' ? 'open' : task.username

@@ -62,7 +62,6 @@ export function generateId(name?: string, fallbackFilename?: string): string {
     // 忽略解码错误（例如包含不合法的 % 字符）
   }
 
-  // 如果是路径，只取最后一部分
   let base = path.basename(input)
   if (base.toLowerCase().endsWith('.js')) base = base.slice(0, -3)
   const clean = base.replace(/[\\/:*?"<>|]/g, '_').trim()

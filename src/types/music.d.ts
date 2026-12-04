@@ -15,15 +15,15 @@ declare namespace LX {
     >
 
     interface MusicInfoMetaBase {
-      songId: string | number // 歌曲ID，local为文件路径
-      albumName: string // 歌曲专辑名称
-      picUrl?: string | null // 歌曲图片链接
+      songId: string | number // local songs use the file path
+      albumName: string
+      picUrl?: string | null
     }
 
     interface MusicInfoMeta_online extends MusicInfoMetaBase {
       qualitys: MusicQualityType[]
       _qualitys: _MusicQualityType
-      albumId?: string | number // 歌曲专辑ID
+      albumId?: string | number
     }
 
     interface MusicInfoMeta_local extends MusicInfoMetaBase {
@@ -33,10 +33,10 @@ declare namespace LX {
 
     interface MusicInfoBase<S = LX.Source> {
       id: string
-      name: string // 歌曲名
-      singer: string // 艺术家名
-      source: S // 源
-      interval: string | null // 格式化后的歌曲时长，例：03:55
+      name: string
+      singer: string
+      source: S
+      interval: string | null // formatted, e.g. 03:55
       meta: MusicInfoMetaBase
     }
 
@@ -49,9 +49,9 @@ declare namespace LX {
     }
 
     interface MusicInfoMeta_tx extends MusicInfoMeta_online {
-      strMediaMid: string // 歌曲strMediaMid
-      id?: number // 歌曲songId
-      albumMid?: string // 歌曲albumMid
+      strMediaMid: string
+      id?: number // songId
+      albumMid?: string
     }
     interface MusicInfo_tx extends MusicInfoBase<'tx'> {
       meta: MusicInfoMeta_tx
@@ -73,13 +73,10 @@ declare namespace LX {
     type PersistedMusicInfo = MusicInfo | UnsupportedMusicInfo
 
     interface LyricInfo {
-      // 歌曲歌词
+      // lyric: original; tlyric: translation; rlyric: romanization; lxlyric: word-timed.
       lyric: string
-      // 翻译歌词
       tlyric?: string | null
-      // 罗马音歌词
       rlyric?: string | null
-      // 逐字歌词
       lxlyric?: string | null
     }
 

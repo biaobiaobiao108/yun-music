@@ -2516,13 +2516,7 @@ body {
     }
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
-   Admin-aligned player shell
-
-   Keep the existing player DOM and behavior, but give the page the same
-   separated-card composition as the admin console: a padded canvas, a
-   floating navigation card, one shared main card, and a floating play bar.
-   ────────────────────────────────────────────────────────────────────────── */
+/* Admin-aligned player shell: padded canvas, navigation card, main card, floating play bar. */
 :root {
     --player-shell-gap: 1rem;
     --player-footer-reserved-height: 4.75rem;
@@ -2885,7 +2879,6 @@ body > .flex.flex-1.overflow-hidden.relative {
     scrollbar-width: none;
 }
 
-/* 彻底消除侧边抽屉在隐藏状态下的阴影与边缘线残留 */
 #queue-drawer.translate-x-full,
 #cache-drawer.translate-x-full,
 #download-drawer.translate-x-full {
@@ -3187,7 +3180,6 @@ body > .flex.flex-1.overflow-hidden.relative {
     opacity: 0.45;
     filter: blur(0.4px);
     transform-origin: left center;
-    /* Wrapping constraints */
     width: fit-content;
     max-width: 100%;
     padding: 0.6em 2rem 0.6em 1.5rem;
@@ -3234,7 +3226,7 @@ body > .flex.flex-1.overflow-hidden.relative {
     transform: scale(1.08);
 }
 
-/* 当歌词居中展示时，移除封面留下的间距占位 */
+/* Centered lyrics reclaim the cover's gap. */
 #player-detail-container.has-centered-lyrics {
     gap: 0 !important;
 }
@@ -3279,7 +3271,7 @@ body > .flex.flex-1.overflow-hidden.relative {
     color: var(--c-500);
 }
 
-/* 对于支持逐字的歌词的翻译/罗马音，现在改为逐字点亮 */
+/* Word-timed translations light up per character. */
 .lyric-line.has-words.active .extended {
     color: #9ca3af;
     background: none;
@@ -3599,7 +3591,6 @@ aside {
 
 .lyric-line .font-lrc {
     font-size: 1.1em !important;
-    /* 基础字号略微放大 */
     line-height: 1.4;
     display: block;
 }
@@ -3608,12 +3599,10 @@ aside {
     font-size: 0.75em !important;
     line-height: 1.4;
     margin-top: 0.4em;
-    /* 翻译与原文的间距：随字号缩放 */
     display: block;
     opacity: 0.8;
 }
 
-/* 隐藏滚动条但保留滚动能力 */
 .hide-scrollbar {
     -ms-overflow-style: none;
     /* IE and Edge */
@@ -3924,7 +3913,7 @@ aside {
         padding-bottom: 0.4rem !important;
     }
 
-    /* 迷你播放器改为横向布局 */
+    /* Mini player uses a horizontal layout. */
     #sidebar-song-info:not(.hidden) {
         display: flex !important;
         flex-direction: row !important;
@@ -4339,9 +4328,7 @@ aside {
     box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.4) !important;
 }
 
-/* ==========================================================================
-   NetEase Cloud Music Modern Experience Styles
-   ========================================================================== */
+/* NetEase Cloud Music modern experience. */
 
 .lyric-offset-capsule {
     position: absolute;
@@ -5349,13 +5336,7 @@ dialog.runtime-input-dialog #modal-input {
     }
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
-   Player follow-up polish
-
-   The shell is intentionally one clipped card. Inner list views stay flat so
-   the header and content read as one surface, while list spacing and footer
-   controls keep their own bounded scroll regions.
-   ────────────────────────────────────────────────────────────────────────── */
+/* One clipped shell card; inner list views stay flat and own their scroll regions. */
 
 /* Restore the pre-refactor selected treatment for navigation and injected
    option items. Focus rings remain the keyboard-only affordance. */
@@ -5650,13 +5631,7 @@ dialog.runtime-input-dialog #modal-input {
     }
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
-   Final player shell alignment
-
-   The shell itself reaches the bottom edge.  Only the view content reserves
-   space for the floating player, so pagination remains reachable while the
-   sidebar and main card keep one continuous bottom edge.
-   ────────────────────────────────────────────────────────────────────────── */
+/* The shell reaches the bottom; only view content reserves space for the floating player. */
 :root {
     --player-sidebar-width: 15rem;
 }

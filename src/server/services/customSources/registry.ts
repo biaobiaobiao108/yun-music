@@ -1,6 +1,5 @@
 import type { UserApiInfo } from './metadata'
 
-// 加载的 API 实例
 export const loadedApis = new Map<string, any>()
 export const apiStatus = new Map<string, { status: 'success' | 'failed'; error?: string }>()
 

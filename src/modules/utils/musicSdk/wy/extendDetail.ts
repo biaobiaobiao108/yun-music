@@ -3,10 +3,6 @@ import { formatSingerName } from '../utils'
 import musicDetail from './musicDetail'
 
 export default {
-  /**
-   * 获取歌手详情
-   * @param {*} id 歌手 ID
-   */
   getArtistDetail(id: any, signal?: AbortSignal) {
     return weapiRequest('/artist/head/info/get', { id }, signal).promise.then(({ body }: any) => {
       if (!body || body.code !== 200) throw new Error('Get artist detail failed')
@@ -24,10 +20,6 @@ export default {
     })
   },
 
-  /**
-   * 获取歌手歌曲
-   * @param {*} id 歌手 ID
-   */
   getArtistSongs(id: any, page: any = 1, limit: any = 100, order: any = 'hot', signal?: AbortSignal) {
     return weapiRequest(
       '/v1/artist/songs',
@@ -50,10 +42,6 @@ export default {
     })
   },
 
-  /**
-   * 获取歌手专辑列表
-   * @param {*} id 歌手 ID
-   */
   getArtistAlbums(id: any, page: any = 1, limit: any = 50, signal?: AbortSignal) {
     return weapiRequest(
       `/artist/albums/${id}`,
@@ -80,17 +68,12 @@ export default {
     })
   },
 
-  /**
-   * 获取专辑歌曲
-   * @param {*} id 专辑 ID
-   */
   getAlbumSongs(id: any, signal?: AbortSignal) {
     return weapiRequest(`/v1/album/${id}`, {}, signal).promise.then(({ body }: any) => {
       if (!body || (body.code !== 200 && body.code !== 502)) {
         throw new Error(`Get album songs failed: ${body ? body.code : 'No body'}`)
       }
 
-      // Handle common error codes
       if (body.code === 502) {
         return {
           list: [],
@@ -101,7 +84,6 @@ export default {
 
       const songs = body.songs || []
 
-      // Log for debugging if empty
       if (songs.length === 0) {
         console.warn(`[WY SDK] Album ${id} returned no songs. Body code: ${body.code}`)
       }

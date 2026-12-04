@@ -2,11 +2,6 @@ const fs = require('fs')
 const path = require('path')
 const os = require('os')
 
-/**
- * 自动下载 Chromaprint fpcalc 二进制文件 (基于 Bun 现代化网络与文件 I/O)
- * 目标目录: /public/music/bin/
- */
-
 const TARGET_DIR = path.join(__dirname, '../public/music/bin')
 const GITHUB_RELEASES_URL = 'https://github.com/acoustid/chromaprint/releases/latest'
 
@@ -24,7 +19,6 @@ const PLATFORMS = [
   { id: 'macos', platform: 'darwin', arch: 'any', fileNamePart: 'macos-universal.tar.gz', target: 'fpcalc-macos' },
 ]
 
-// 获取最新版本号 (利用原生 fetch 自动跟随重定向)
 async function getLatestVersion() {
   const res = await fetch(GITHUB_RELEASES_URL, { redirect: 'follow' })
   const finalUrl = res.url || ''
@@ -36,7 +30,6 @@ async function getLatestVersion() {
   return 'v1.5.1'
 }
 
-// 下载文件 (利用原生 fetch 与 Bun.write 零拷贝写盘)
 async function downloadFile(url, dest) {
   const res = await fetch(url, { redirect: 'follow' })
   if (!res.ok) {
@@ -103,7 +96,6 @@ async function downloadPlatform(platformInfo, version, customTargetName) {
     throw new Error(`在解压后的文件中未找到 ${binaryBaseName}`)
   }
 
-  // 清理
   if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath)
   if (fs.existsSync(tempDir)) fs.rmSync(tempDir, { recursive: true, force: true })
 }

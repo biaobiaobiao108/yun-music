@@ -1,8 +1,3 @@
-/**
- * 获取两个数之间的随机整数，大于等于min，小于max
- * @param {*} min
- * @param {*} max
- */
 export const getRandom = (min: number, max: number): number => Math.floor(Math.random() * (max - min)) + min
 
 export const sizeFormate = (size: number): string => {
@@ -13,11 +8,6 @@ export const sizeFormate = (size: number): string => {
   return `${(size / Math.pow(1024, Math.floor(number))).toFixed(2)} ${units[number]}`
 }
 
-/**
- * 将字符串、时间戳等格式转成时间对象
- * @param date 时间
- * @returns 时间对象或空字符串
- */
 export const toDateObj = (date: any): Date | '' => {
   if (!date) return ''
   switch (typeof date) {
@@ -36,11 +26,7 @@ export const toDateObj = (date: any): Date | '' => {
 }
 
 const numFix = (n: number): string => (n < 10 ? `0${n}` : n.toString())
-/**
- * 时间格式化
- * @param _date 时间
- * @param format Y-M-D h:m:s Y年 M月 D日 h时 m分 s秒
- */
+/** `format` accepts the Y-M-D h:m:s placeholders. */
 export const dateFormat = (_date: any, format = 'Y-M-D h:m:s') => {
   const date = toDateObj(_date)
   if (!date) return ''
@@ -96,12 +82,6 @@ export const parseUrlParams = (str: string): Record<string, string> => {
   return params
 }
 
-/**
- * 生成节流函数
- * @param fn 回调
- * @param delay 延迟
- * @returns
- */
 export function throttle<Args extends any[]>(fn: (...args: Args) => void | Promise<void>, delay = 100) {
   let timer: NodeJS.Timeout | null = null
   let _args: Args
@@ -115,12 +95,6 @@ export function throttle<Args extends any[]>(fn: (...args: Args) => void | Promi
   }
 }
 
-/**
- * 生成防抖函数
- * @param fn 回调
- * @param delay 延迟
- * @returns
- */
 export function debounce<Args extends any[]>(fn: (...args: Args) => void | Promise<void>, delay = 100) {
   let timer: NodeJS.Timeout | null = null
   let _args: Args
@@ -138,23 +112,17 @@ const fileNameRxp = /[\\/:*?#"<>|]/g
 export const filterFileName = (name: string): string => name.replace(fileNameRxp, '')
 
 // https://blog.csdn.net/xcxy2015/article/details/77164126#comments
-/**
- *
- * @param a
- * @param b
- */
 export const similar = (a: string, b: string) => {
   if (!a || !b) return 0
   if (a.length > b.length) {
-    // 保证 a <= b
     const t = b
     b = a
     a = t
   }
   const al = a.length
   const bl = b.length
-  const mp = [] // 一个表
-  let i, j, ai, lt, tmp // ai：字符串a的第i个字符。 lt：左上角的值。 tmp：暂存新的值。
+  const mp = [] // Levenshtein DP row
+  let i, j, ai, lt, tmp // ai: current char; lt: previous diagonal; tmp: next cell
   for (i = 0; i <= bl; i++) mp[i] = i
   for (i = 1; i <= al; i++) {
     ai = a.charAt(i - 1)
@@ -169,11 +137,6 @@ export const similar = (a: string, b: string) => {
   return 1 - mp[bl] / bl
 }
 
-/**
- * 排序字符串
- * @param arr
- * @param data
- */
 export const sortInsert = <T>(arr: Array<{ num: number; data: T }>, data: { num: number; data: T }) => {
   const key = data.num
   let left = 0

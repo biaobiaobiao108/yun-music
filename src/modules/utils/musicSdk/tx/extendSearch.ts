@@ -42,12 +42,6 @@ async function search(str: string, type: number, page: number, limit: number, si
 }
 
 export default {
-  /**
-   * 搜索歌手
-   * @param {string} str 搜索关键词
-   * @param {number} page 页码
-   * @param {number} limit 每页数量
-   */
   searchSinger(str: any, page: any = 1, limit: any = 20, signal?: AbortSignal) {
     return search(str, 1, page, limit, signal).then(data => {
       const singerData = data.body.singer
@@ -63,12 +57,6 @@ export default {
     })
   },
 
-  /**
-   * 搜索专辑
-   * @param {string} str 搜索关键词
-   * @param {number} page 页码
-   * @param {number} limit 每页数量
-   */
   searchAlbum(str: any, page: any = 1, limit: any = 20, signal?: AbortSignal) {
     return search(str, 2, page, limit, signal).then(data => {
       const albumData = data.body.album
@@ -84,10 +72,6 @@ export default {
     })
   },
 
-  /**
-   * 格式化歌手搜索结果
-   * @param {Array} rawList
-   */
   handleSingerResult(rawList: any) {
     if (!rawList || !rawList.length) return []
     return rawList.map((item: any) => {
@@ -103,10 +87,6 @@ export default {
     })
   },
 
-  /**
-   * 格式化专辑搜索结果
-   * @param {Array} rawList
-   */
   handleAlbumResult(rawList: any) {
     if (!rawList || !rawList.length) return []
     return rawList.map((item: any) => {

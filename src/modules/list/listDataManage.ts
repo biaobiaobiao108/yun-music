@@ -302,10 +302,6 @@ export class ListDataManage {
     this.setUserLists(newUserLists)
   }
 
-  /**
-   * 获取列表内的歌曲
-   * @param listId
-   */
   getListMusics = async (listId: string): Promise<LX.Music.MusicInfo[]> => {
     await this.ensureInitialized()
     if (!listId || !this.allMusicList.has(listId)) return []

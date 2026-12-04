@@ -3,27 +3,17 @@ import os from 'os'
 import fs from 'fs'
 import { execFile } from 'node:child_process'
 
-/**
- * AcoustID 歌曲识别工具类
- */
-
-// AcoustID 配置
 const API_KEY = 'Ti0HHLDf9O'
 const API_URL = 'https://api.acoustid.org/v2/lookup'
 
-/**
- * 获取 fpcalc 二进制路径
- */
 function getFpcalcPath(): string | null {
-  // 1. 检查 PATH 中是否已存在 (例如 Linux/Docker 环境下安装了 chromaprint)
+  // Prefer a system install (e.g. chromaprint in Docker).
   const globalPath = Bun.which('fpcalc')
   if (globalPath) return globalPath
 
-  // 2. 检查本地打包目录
-  const platform = os.platform() // win32, linux, darwin
-  const arch = os.arch() // x64, arm64
+  const platform = os.platform()
+  const arch = os.arch()
 
-  // 构造可能的平台特定文件名
   let platformBinaryName = ''
   if (platform === 'win32') {
     platformBinaryName = `fpcalc-win-${arch === 'arm64' ? 'arm64' : 'x64'}.exe`
@@ -37,13 +27,12 @@ function getFpcalcPath(): string | null {
 
   const binDir = path.join(process.cwd(), 'public/music/bin')
 
-  // 优先匹配带平台的名称
+  // Prefer the platform-specific binary, then the generic fallback.
   if (platformBinaryName) {
     const platformPath = path.join(binDir, platformBinaryName)
     if (fs.existsSync(platformPath)) return platformPath
   }
 
-  // 次优先匹配通用名称 (兼容旧版或手动放置)
   const genericName = platform === 'win32' ? 'fpcalc.exe' : 'fpcalc'
   const genericPath = path.join(binDir, genericName)
   if (fs.existsSync(genericPath)) return genericPath
@@ -51,9 +40,6 @@ function getFpcalcPath(): string | null {
   return null
 }
 
-/**
- * 提取音频指纹
- */
 export async function getFingerprint(filePath: string): Promise<{ fingerprint: string; duration: number }> {
   const fpcalcPath = getFpcalcPath()
   if (!fpcalcPath) {
@@ -88,9 +74,6 @@ export async function getFingerprint(filePath: string): Promise<{ fingerprint: s
   }
 }
 
-/**
- * 查询 AcoustID
- */
 export async function lookupSong(fingerprint: string, duration: number): Promise<any> {
   const params = new URLSearchParams({
     format: 'json',
@@ -117,9 +100,6 @@ export async function lookupSong(fingerprint: string, duration: number): Promise
   }
 }
 
-/**
- * 识别本地歌曲并返回格式化的结果
- */
 export async function identifyLocalSong(filePath: string) {
   const { fingerprint, duration } = await getFingerprint(filePath)
   const data = await lookupSong(fingerprint, duration)
@@ -128,7 +108,6 @@ export async function identifyLocalSong(filePath: string) {
     return []
   }
 
-  // 转换成统一格式
   const formattedResults = data.results
     .map((result: any) => {
       if (!result.recordings || result.recordings.length === 0) {
@@ -148,6 +127,5 @@ export async function identifyLocalSong(filePath: string) {
     })
     .filter(Boolean)
 
-  // 按得分排序
   return formattedResults.sort((a: any, b: any) => b.score - a.score)
 }

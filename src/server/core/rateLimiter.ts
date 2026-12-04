@@ -1,17 +1,17 @@
 export type RateLimitVerdict = { allowed: boolean; retryAfter: number }
 
 export type TokenBucketLimiter = {
-  /** 消耗一个额度；`now` 可注入，便于测试时间推进 */
+  /** `now` is injectable so tests can advance time. */
   consume: (key: string, now?: number) => RateLimitVerdict
   size: () => number
   reset: () => void
 }
 
 export type TokenBucketOptions = {
-  /** 窗口内允许的请求数，同时也是桶容量（允许同等规模的突发） */
+  /** Request count per window, and the burst capacity of the bucket. */
   limit: number
   windowMs: number
-  /** 键（客户端）数量上限，超出后按最久未使用淘汰 */
+  /** Client-key cap; least recently used keys are evicted first. */
   maxClients?: number
 }
 

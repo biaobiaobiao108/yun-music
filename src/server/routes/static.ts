@@ -66,7 +66,6 @@ export const serveStaticFile = async (ctx: HttpContext, filePath: string): Promi
     ...(isImmutableAsset ? {} : { Pragma: 'no-cache', Expires: '0' }),
   }
 
-  // 304 缓存协商
   const ifNoneMatch = ctx.headers.get('if-none-match')
   const ifModifiedSince = ctx.headers.get('if-modified-since')
   const notModified =
@@ -140,7 +139,6 @@ export const createStaticRouter = (): Router => {
   })
 
   router.all('/*', async ctx => {
-    // 忽略 API 请求，交由后续 API 路由处理
     if (ctx.pathname.startsWith('/api/') || ctx.pathname.startsWith('/rest/')) {
       return null
     }
@@ -210,7 +208,6 @@ export const createStaticRouter = (): Router => {
         isLoginScript ||
         isLegacyPlayerAsset
 
-      // 播放器鉴权检查
       if (!isLoginPage && !isPublicAsset && !canAccessPlayer(ctx.request, ctx.cookies)) {
         return ctx.redirect(`${normalizedPrefix}/login`, 302)
       }

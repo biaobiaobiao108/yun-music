@@ -83,9 +83,6 @@ export {
   setLyricFetcher,
 } from './cacheLyrics'
 
-/**
- * Sync disk files with index database
- */
 export const getCacheList = async (username?: string) => {
   const normalizedUsername = normalizeCacheUsername(username)
 
@@ -114,16 +111,13 @@ export const getCacheList = async (username?: string) => {
       albumId: item.albumId,
       img: item.img,
       interval: item.interval,
-      type: item.quality, // Compatibility
-      types: {}, // To be filled if needed
+      type: item.quality, // legacy quality alias
+      types: {},
     },
     hasLyric: item.hasLyric || !!item.lyricFilename,
   }))
 }
 
-/**
- * Get cache list across all users and the public library
- */
 const getCacheListUsernames = () => {
   const usernames = new Set<string>(['_open'])
   const configuredUsers = getConfig().users || []
@@ -184,9 +178,6 @@ export const getAllCacheList = async () => {
   return allItems
 }
 
-/**
- * Batch rename existing files to the current naming pattern
- */
 export const batchRenameCacheFiles = async (username: string | undefined) => {
   const normalizedUsername = normalizeCacheUsername(username)
   const folders: Array<'cache' | 'music'> = ['cache', 'music']
@@ -288,9 +279,6 @@ export const batchRenameCacheFiles = async (username: string | undefined) => {
   return { success: true, successCount, failCount, skipCount }
 }
 
-/**
- * Batch update ID3 metadata (title, artist, album, cover) from index to physical files
- */
 export const batchUpdateMetadata = async (
   filenames: string[],
   username: string | undefined,
@@ -401,9 +389,6 @@ export const batchUpdateMetadata = async (
   return { successCount, failCount }
 }
 
-/**
- * Link an unindexed local file to a specific online song identity
- */
 export const linkLocalFile = async (
   oldFilename: string,
   songInfo: any,
@@ -558,9 +543,6 @@ export const getSubDirectories = (username: string | undefined, folder: 'cache' 
   return Array.from(dirs).sort()
 }
 
-/**
- * [New] Create a subdirectory
- */
 export const createSubDirectory = (username: string | undefined, folder: 'cache' | 'music', subPath: string) => {
   const root = getCacheDir(username, folder === 'music')
   if (typeof subPath !== 'string' || subPath.length > 512) throw new Error('Invalid subdirectory')
@@ -572,9 +554,6 @@ export const createSubDirectory = (username: string | undefined, folder: 'cache'
   return false
 }
 
-/**
- * [New] Categorize multiple files into a subdirectory
- */
 export const categorizeFiles = async (filenames: string[], targetSubPath: string, username: string | undefined) => {
   const normalizedUsername = normalizeCacheUsername(username)
   const folder = 'music' // Categorization is primarily for music folder

@@ -38,9 +38,6 @@ const playerApiAuthMiddleware: Middleware = async (ctx, next) => {
   return ctx.fail(401, '播放器登录状态已失效，请重新登录')
 }
 
-/**
- * 组装所有业务领域子路由，生成顶级全局路由器
- */
 export const createRootRouter = (): Router => {
   const root = new Router()
 
@@ -59,7 +56,6 @@ export const createRootRouter = (): Router => {
     root.all(path, ctx => ctx.fail(410, '该外部协议已移除'))
   }
 
-  // 全局中间件
   root.use(securityHeadersMiddleware)
   root.use(corsMiddleware)
   root.use(accessLogMiddleware)

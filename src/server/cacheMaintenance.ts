@@ -486,6 +486,3 @@ const runCheckAndCleanupCache = async (normalizedUsername: string) => {
   }
   console.log(`[FileCache] Cleaned up ${deletedCount} least-recently-played cache entries for ${normalizedUsername}`)
 }
-/**
- * Switch files between 'cache' and 'music' folders
- */

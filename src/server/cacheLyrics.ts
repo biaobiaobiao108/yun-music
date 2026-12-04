@@ -12,8 +12,8 @@ import { withCachePostProcess } from './cachePostProcess'
 import { detectAudioContainer, embedLyricsIntoFile, getMetadataUnsupportedMessage } from './cacheMetadata'
 import { getMusicTagNative, type MusicTagger } from './musicTagNative'
 
-// [新增] 歌词获取钩子：由 server.ts 在启动时注入，避免 fileCache 直接依赖 musicSdk
-// 调用时会通过 /api/music/lyric 接口逻辑（先查本地 .lrc 缓存，再去源站）获取歌词文本
+// Injected by server.ts to avoid a direct fileCache -> musicSdk dependency.
+// The hook follows the /api/music/lyric path: local .lrc first, then the source.
 type LyricFetcher = (songInfo: any, signal?: AbortSignal) => Promise<string | null>
 let _lyricFetcher: LyricFetcher | null = null
 export const setLyricFetcher = (fn: LyricFetcher) => {
@@ -288,8 +288,7 @@ export const checkLyricCache = async (songInfo: any, username?: string): Promise
     }
   }
 
-  // [Fix] Index-based name+singer fallback for the simple naming pattern
-  // When the lrc filename does not contain a song ID, match by name + singer from the index
+  // When the lrc filename has no song ID, match the index by name + singer.
   if (songInfo.name && songInfo.singer) {
     const targetName = String(songInfo.name).toLowerCase()
     const targetSinger = String(songInfo.singer).toLowerCase()
@@ -361,12 +360,11 @@ export const saveLyricCache = (songInfo: any, lyricsObj: any, username?: string,
     }
 
     if (audioResult.exists && audioResult.path) {
-      // If audio exists, save lyric in the same folder
       dir = path.dirname(audioResult.path)
       quality = audioResult.quality || quality
       baseName = path.basename(audioResult.path, path.extname(audioResult.path))
     } else {
-      // Audio not found with requested quality, try finding any cached audio for this song
+      // Retry with any cached quality for this song.
       for (const folder of preferredFolders) {
         const cachedAny = indexManager.get(normalizedUsername, id, folder)
         if (!cachedAny?.filename) continue
@@ -388,7 +386,6 @@ export const saveLyricCache = (songInfo: any, lyricsObj: any, username?: string,
       }
 
       if (!audioResult.exists) {
-        // Audio not found, fallback to target dir
         dir = ensureCacheDir(username, isOnlyDownload)
         if (songInfo.quality && songInfo.quality !== 'unknown') {
           baseName = getFileName(songInfo, songInfo.quality, isOnlyDownload, username)

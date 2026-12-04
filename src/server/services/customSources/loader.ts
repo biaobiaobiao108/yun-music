@@ -78,15 +78,15 @@ async function loadSourcesFromDir(dirPath: string, owner: string, stats: { loade
           homepage: metadata.homepage || '',
           script,
           sources: {},
-          enabled: source.enabled, // 传递原本的开关状态
-          owner: owner, // 设置 owner
+          enabled: source.enabled,
+          owner: owner,
         })
 
         if (result.success) {
           stats.loadedCount++
           apiStatus.set(getApiKey(owner, source.id), { status: 'success' })
 
-          // [Self-Healing] 检查并修复 supportedSources
+          // Repair supportedSources when the script metadata changed.
           const runtimeSources = Object.keys(result.apiInstance.info.sources).sort()
           const storedSources = (source.supportedSources || []).sort()
 
@@ -208,8 +208,6 @@ function startWatcher(sourceRoot: string) {
   }
 }
 
-// 从文件系统加载所有已启用的自定义源
-// 路径变更：DATA_PATH/users/source/{username} 和 DATA_PATH/users/source/_open
 async function initUserApisInternal(targetUser?: string) {
   if (targetUser && targetUser !== 'open') assertSafePathSegment(targetUser, 'username')
   const dataPath = getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data')

@@ -21,7 +21,6 @@ export const MAX_USER_SETTING_BODY_BYTES = 2 * 1024 * 1024
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
-/** 辅助获取请求的目标用户空间名称 */
 export const resolveTargetUsername = (ctx: HttpContext, _requireAuth = true): string | null => {
   const config = (getConfig() ?? {}) as any
   const reqUsername = ctx.query.get('user') || ''

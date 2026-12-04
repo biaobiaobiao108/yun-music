@@ -134,20 +134,20 @@ export async function callUserApiGetMusicUrl(
         }
       }
       if (!isEnabled) continue
-      if (userApiIds.has(api.info.id)) continue // 被同名私有版本覆盖，跳过
+      if (userApiIds.has(api.info.id)) continue // overridden by a private source
       candidates.push(api)
     } else if (clientUsername && api.info.owner === clientUsername) {
       if (!api.info.enabled) continue
       candidates.push(api)
-      userApiIds.add(api.info.id) // 兜底：确保后续不重复添加公开同名源
+      userApiIds.add(api.info.id) // prevent adding the public source later
     }
   }
 
-  // === 按 order.json 对候选列表排序（基于 mtime 缓存） ===
+  // Order candidates by order.json (cached by mtime).
   if (candidates.length > 1) {
     let orderData: string[] = []
 
-    // 优先读用户自己的排序（admin/order.json），再回退到公开源排序（_open/order.json）
+    // Prefer the user's order, then the public order.
     const orderCandidates =
       clientUsername && clientUsername !== 'default'
         ? [resolveInside(sourceRoot, clientUsername, 'order.json'), resolveInside(sourceRoot, '_open', 'order.json')]
@@ -183,9 +183,7 @@ export async function callUserApiGetMusicUrl(
     throw new Error(errMsg)
   }
 
-  // 逻辑分歧：
-  // 1. 如果只有一个源支持 -> 重试 3 次
-  // 2. 如果有多个源支持 -> 每个源试一次 (轮询)
+  // One supporting source retries three times; multiple sources take turns.
 
   const attempts: any[] = []
 

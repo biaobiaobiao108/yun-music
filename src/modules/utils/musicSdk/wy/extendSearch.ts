@@ -2,13 +2,6 @@ import { eapiRequest } from './utils/index'
 import { formatSingerName } from '../utils'
 
 export default {
-  /**
-   * 搜索歌手
-   * @param {*} str 搜索关键词
-   * @param {*} page 页码
-   * @param {*} limit 每页数量
-   * @param {*} retryNum 重试次数
-   */
   searchSinger(str: any, page: any = 1, limit: any = 20, signal?: AbortSignal, retryNum: any = 0): Promise<any> {
     if (++retryNum > 3) return Promise.reject(new Error('try max num'))
     const searchRequest = eapiRequest(
@@ -35,13 +28,6 @@ export default {
     })
   },
 
-  /**
-   * 搜索专辑
-   * @param {*} str 搜索关键词
-   * @param {*} page 页码
-   * @param {*} limit 每页数量
-   * @param {*} retryNum 重试次数
-   */
   searchAlbum(str: any, page: any = 1, limit: any = 20, signal?: AbortSignal, retryNum: any = 0): Promise<any> {
     if (++retryNum > 3) return Promise.reject(new Error('try max num'))
     const searchRequest = eapiRequest(
@@ -68,13 +54,6 @@ export default {
     })
   },
 
-  /**
-   * 搜索歌单
-   * @param {*} str 搜索关键词
-   * @param {*} page 页码
-   * @param {*} limit 每页数量
-   * @param {*} retryNum 重试次数
-   */
   searchPlaylist(str: any, page: any = 1, limit: any = 20, signal?: AbortSignal, retryNum: any = 0): Promise<any> {
     if (++retryNum > 3) return Promise.reject(new Error('try max num'))
     const searchRequest = eapiRequest(
@@ -101,10 +80,6 @@ export default {
     })
   },
 
-  /**
-   * 处理搜索歌手结果格式
-   * @param {*} rawList 原始结果列表
-   */
   handleSingerResult(rawList: any) {
     if (!rawList) return []
     return rawList.map((item: any) => ({
@@ -117,10 +92,6 @@ export default {
     }))
   },
 
-  /**
-   * 处理搜索专辑结果格式
-   * @param {*} rawList 原始结果列表
-   */
   handleAlbumResult(rawList: any) {
     if (!rawList) return []
     return rawList.map((item: any) => ({
@@ -135,10 +106,6 @@ export default {
     }))
   },
 
-  /**
-   * 处理搜索歌单结果格式
-   * @param {*} rawList 原始结果列表
-   */
   handlePlaylistResult(rawList: any) {
     if (!rawList) return []
     return rawList.map((item: any) => ({

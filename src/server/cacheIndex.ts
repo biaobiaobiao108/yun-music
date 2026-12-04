@@ -3,10 +3,9 @@ import { getDb } from '@/database'
 import { NativeLruCache } from '@/utils/nativeLru'
 import { memoryCacheBudgets } from './resourceBudget'
 
-// Define the two possible cache roots
 export const CACHE_ROOTS = {
-  DATA: 'data', // inside getDataPath() (application data)
-  ROOT: 'root', // relative to process.cwd() (local instance storage)
+  DATA: 'data', // under DATA_PATH
+  ROOT: 'root', // under process.cwd()
 }
 
 export let currentCacheLocation = CACHE_ROOTS.ROOT
@@ -34,8 +33,8 @@ export interface CacheItem {
   sourceName?: string
   quality: string
   filename: string
-  folder: string // 'cache' or 'music'
-  subPath?: string // [New] Relative path within the folder (e.g. 'Pop/2024')
+  folder: string
+  subPath?: string
   mtime: number
   size: number
   /** External lyric file size, kept outside the hot JSON aggregation path. */
@@ -315,7 +314,7 @@ class CacheIndexManager {
         }
       }
 
-      // Fallback: 非精确模式下获取同 ID 的任意质量
+      // Non-exact lookup: any quality for the same ID.
       const row = db
         .query<{ data: string; lyric_size: number }, [string, string, string, string]>(
           'SELECT data, lyric_size FROM cache_index WHERE location = ? AND user_name = ? AND folder = ? AND song_id = ? LIMIT 1',

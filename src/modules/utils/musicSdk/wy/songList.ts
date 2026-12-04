@@ -56,7 +56,6 @@ export default {
     return { id, cookie }
   },
   async getListDetail(rawId: any, page: any = 1, limit: any = 50, signal?: AbortSignal, tryNum: any = 0): Promise<any> {
-    // 获取歌曲列表内的音乐
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
 
     const pageNumber = Math.max(1, Number(page) || 1)
@@ -168,7 +167,6 @@ export default {
     return list
   },
 
-  // 获取列表数据
   getList(sortId: any, tagId: any, page: any, signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
     this._requestObj_list = httpFetch('https://music.163.com/weapi/playlist/list', {
@@ -209,7 +207,6 @@ export default {
     }))
   },
 
-  // 获取标签
   getTag(signal?: AbortSignal, tryNum: any = 0) {
     this._requestObj_tags = httpFetch('https://music.163.com/weapi/playlist/catalogue', {
       method: 'post',
@@ -246,7 +243,6 @@ export default {
     return list
   },
 
-  // 获取热门标签
   getHotTag(signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
     this._requestObj_hotTags = httpFetch('https://music.163.com/weapi/playlist/hottags', {

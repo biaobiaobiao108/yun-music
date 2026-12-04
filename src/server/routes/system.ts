@@ -71,8 +71,7 @@ export const createSystemRouter = (): Router => {
     return ctx.json(stats)
   })
 
-  // 1.1 SQLite 存储状态与显式压缩。VACUUM 可能短暂占用额外磁盘空间，
-  // 因此只允许管理员按需执行，不在普通请求或启动时自动触发。
+  // VACUUM needs temporary disk space, so it stays an explicit admin action.
   router.get('/api/admin/database/stats', ctx => {
     if (!verifyAdminAuth(ctx.request)) {
       return ctx.fail(401, '登录状态已失效，请重新登录')
@@ -91,7 +90,6 @@ export const createSystemRouter = (): Router => {
     }
   })
 
-  // 1.2 详细系统状态 /api/status
   router.get('/api/status', ctx => {
     if (!verifyAdminAuth(ctx.request)) {
       return ctx.fail(401, '登录状态已失效，请重新登录')

@@ -473,10 +473,6 @@ for (const user of getConfig().users) {
 
 initLogger()
 
-/**
- * Get port from environment and store in Express.
- */
-
 const { initDatabase, closeDb } = await import('@/database')
 initDatabase()
 const { initializeUsersFromDatabase } = await import('@/user/data')
@@ -492,7 +488,7 @@ fatalShutdown = async () => {
   }
 }
 
-// [新增] 确保数据目录下的 _open 及 _open/library 目录存在 (用于公共受限资源 & 公开收藏)
+// Public read-only resources and favorites live under _open/library.
 const openDir = path.join(getUserPath(), '_open')
 const openLibDir = path.join(openDir, 'library')
 if (!fs.existsSync(openDir)) {
@@ -507,7 +503,7 @@ await saveConfigToFile()
 
 await startServer(getConfig().port, getConfig().bindIP)
 
-// 监控 config.js 变动以实现热重载 (由于 nodemon 已忽略该文件)
+// Watch external config.js edits and reload through the same validation path.
 const rootConfigPath = process.env.CONFIG_PATH || path.join(getDataPath(), 'config.js')
 let configWatcher: fs.FSWatcher | null = null
 let configDebounceTimer: NodeJS.Timeout | null = null

@@ -72,8 +72,6 @@ export default {
     return `https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&new_format=1&disstid=${id}&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0`
   },
 
-  // http://nplserver.kuwo.cn/pl.svc?op=getlistinfo&pid=2849349915&pn=0&rn=100&encode=utf8&keyset=pl2012&identity=kuwo&pcmp4=1&vipver=MUSIC_9.0.5.0_W1&newver=1
-  // 获取标签
   getTag(signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
     this._requestObj_tags = httpFetch(this.tagsUrl, { signal })
@@ -83,7 +81,6 @@ export default {
       return this.filterTagInfo(body.tags.data.v_group)
     })
   },
-  // 获取标签
   getHotTag(signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
     this._requestObj_hotTags = httpFetch(this.hotTagUrl, { signal })
@@ -122,7 +119,6 @@ export default {
     }))
   },
 
-  // 获取列表数据
   getList(sortId: any, tagId: any, page: any, signal?: AbortSignal, tryNum: any = 0) {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
     this._requestObj_list = httpFetch(this.getListUrl(sortId, tagId, page), { signal })
@@ -190,7 +186,6 @@ export default {
     }
     return id
   },
-  // 获取歌曲列表内的音乐
   async getListDetail(id: any, page: any = 1, limit: any = 50, signal?: AbortSignal, tryNum: any = 0): Promise<any> {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
 

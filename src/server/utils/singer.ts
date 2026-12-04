@@ -1,9 +1,4 @@
 import { getConfig } from '@/runtime/appContext'
-/**
- * 歌手信息助手
- * 支持从 TX (QQ音乐) 和 WY (网易云音乐) 源获取歌手详细信息
- */
-
 import { getBuiltinSource } from '@/modules/utils/musicSdk'
 import { NativeLruCache } from '@/utils/nativeLru'
 import { memoryCacheBudgets } from '../resourceBudget'
@@ -24,27 +19,16 @@ const singerCache = new NativeLruCache<string, SingerDetail>({
 
 export const getSingerCacheStats = () => singerCache.getStats()
 
-/**
- * 根据歌手名称检索其在指定源或最优源的 MID
- */
 export async function getSingerMid(singerName: string, sourcePriority?: Array<'tx' | 'wy'>): Promise<string | null> {
   const detail = await getSingerDetail(singerName, sourcePriority)
   return detail?.mid || null
 }
 
-/**
- * 获取歌手照片链接
- */
 export async function getSingerPic(singerName: string, sourcePriority?: Array<'tx' | 'wy'>): Promise<string | null> {
   const detail = await getSingerDetail(singerName, sourcePriority)
   return detail?.pic || null
 }
 
-/**
- * 获取歌手详细信息
- * @param singerName 歌手名
- * @param sourcePriority 优选顺序，默认从全局配置获取
- */
 export async function getSingerDetail(
   singerName: string,
   sourcePriority?: Array<'tx' | 'wy'>,
@@ -54,7 +38,6 @@ export async function getSingerDetail(
   const cached = singerCache.get(cacheKey)
   if (cached) return cached
 
-  // 尝试每一个平台
   for (const source of priority) {
     try {
       const sdk = getBuiltinSource(source)
@@ -64,7 +47,7 @@ export async function getSingerDetail(
       const singerList = searchResult?.list || []
       if (singerList.length === 0) continue
 
-      // 寻找名字对应最紧密的歌手
+      // Prefer an exact name match, then the first result.
       let matched = singerList.find((s: any) => s.name === singerName)
       if (!matched) matched = singerList[0]
 
@@ -82,7 +65,7 @@ export async function getSingerDetail(
         }
       }
 
-      // 兜底补全头像 (TX 特有规则)
+      // TX can derive a singer avatar from the MID.
       if (!pic && source === 'tx' && mid) {
         pic = `https://y.gtimg.cn/music/photo_new/T001R500x500M000${mid}.jpg`
       }

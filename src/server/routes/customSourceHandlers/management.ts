@@ -23,7 +23,7 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
   const openSources: CustomSourceEntry[] = []
   const userSources: CustomSourceEntry[] = []
 
-  const openSourcesDir = getSourceDir('open') // -> .../_open
+  const openSourcesDir = getSourceDir('open')
   const openMetaPath = path.join(openSourcesDir, 'sources.json')
 
   if (fs.existsSync(openMetaPath)) {
@@ -92,7 +92,7 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
   let order: string[] = []
 
   if (!fs.existsSync(orderPath) && targetOwner !== 'open') {
-    // 未保存私有排序则尝试获取公开排序
+    // Fall back to the public order when the user has not saved one.
     orderPath = path.join(getSourceDir('open'), 'order.json')
   }
 
@@ -107,12 +107,12 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
   if (order.length > 0) {
     const idToIndex = new Map(order.map((id, index) => [id, index]))
     enrichedSources.sort((a, b) => {
-      // 永远保持“已启用”在前的分组逻辑
+      // Enabled sources always come first.
       if (a.enabled !== b.enabled) {
         return a.enabled ? -1 : 1
       }
 
-      // 同组内根据保存的绝对顺序排序
+      // Within each group, use the saved absolute order.
       const sourceIdA = String(a.id || '')
       const sourceIdB = String(b.id || '')
       const indexA = idToIndex.has(sourceIdA) ? idToIndex.get(sourceIdA)! : 999999
@@ -124,7 +124,6 @@ export async function handleList(ctx: HttpContext, username: string): Promise<Re
       return 0
     })
   } else {
-    // 默认让启用的在前，禁用的在后
     enrichedSources.sort((a, b) => {
       if (a.enabled !== b.enabled) {
         return a.enabled ? -1 : 1
@@ -196,7 +195,6 @@ export async function handleToggle(ctx: HttpContext): Promise<Response> {
   }
 }
 
-// 拖拽排序，更新 sources.json 中源的顺序
 export async function handleReorder(ctx: HttpContext): Promise<Response> {
   try {
     requireAdmin(ctx)
@@ -229,7 +227,7 @@ export async function handleReorder(ctx: HttpContext): Promise<Response> {
         fs.mkdirSync(sourcesDir, { recursive: true })
       }
 
-      // 保存混合列表的绝对顺序到 order.json（用于 handleList 展示排序）
+      // Persist the merged order used by handleList.
       writeJsonFileAtomic(orderPath, sourceIds)
 
       if (fs.existsSync(metaPath)) {
@@ -252,7 +250,7 @@ export async function handleReorder(ctx: HttpContext): Promise<Response> {
         writeJsonFileAtomic(metaPath, newSources)
       }
 
-      // 重新加载 API，使新顺序立即生效于解析优先级
+      // Reload so the new order takes effect immediately.
       await initUserApis(targetOwner)
 
       return ctx.json({ success: true })

@@ -196,9 +196,6 @@ const setIndexCoverState = (
   return null
 }
 
-/**
- * Get cover image for a cached file
- */
 export const getCacheCover = async (
   filename: string,
   username?: string,
@@ -215,7 +212,7 @@ export const getCacheCover = async (
   for (const loc of locations) {
     for (const folder of roots) {
       const dir = getCacheDir(normalizedUsername, folder === 'music', loc, false)
-      const filePath = resolveCacheRelativePath(dir, filename) // [Fix] Allow subfolders safely
+      const filePath = resolveCacheRelativePath(dir, filename)
 
       if (filePath && fs.existsSync(filePath)) {
         let stats: Stats | undefined
@@ -258,7 +255,7 @@ export const getCacheCover = async (
             return { data, mime: detectImageMime(data) || mime }
           }
         } catch (e) {
-          // console.error(`[Cache] Error reading tags for cover: ${filename}`, e)
+          // Embedded cover is optional; fall through to remote artwork.
         }
 
         const item = roots
@@ -278,7 +275,3 @@ export const getCacheCover = async (
   }
   return null
 }
-
-/**
- * Remove a specific cache file
- */

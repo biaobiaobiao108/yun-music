@@ -359,7 +359,3 @@ export async function handleUpdate(ctx: HttpContext): Promise<Response> {
     return ctx.json({ success: false, error: message }, 500)
   }
 }
-
-// 获取列表
-// 如果提供了 username，返回 open + username 的源
-// 如果没提供，只返回 open 的源

@@ -28,13 +28,6 @@ const forwardedParameter = (header: string | null, name: string): string | null 
   return (match?.[1] || match?.[2] || '').trim() || null
 }
 
-/**
- * 计算浏览器实际看到的请求 origin。
- *
- * TLS 通常在反向代理处终止，Bun 收到的连接本身仍然是 HTTP；
- * 因此需要使用标准转发头还原公网协议与主机，避免把同站请求误判成跨域。
- * 代理必须覆盖这些请求头，而不是把客户端传入值继续透传到后端。
- */
 const normalizeAddress = (value: string): string => value.replace(/^\[|\]$/g, '').toLowerCase()
 
 const normalizeForwardedAddress = (value: string | undefined): string | null => {
@@ -66,11 +59,9 @@ const MAX_BUFFERED_REQUEST_BODY_BYTES = 128 * 1024 * 1024
 const BUFFERED_BODY_OVERHEAD_FACTOR = 2
 let bufferedRequestBodyBudgetBytes = 0
 
-/** Validate configuration values that are later passed to Headers.get(). */
 export const isValidHttpHeaderName = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 256 && HTTP_TOKEN_PATTERN.test(value)
 
-/** Normalize a trusted-proxy allowlist and reject non-IP entries early. */
 export const normalizeTrustedProxyAddresses = (value: unknown): string[] => {
   const values = Array.isArray(value)
     ? value
@@ -101,6 +92,10 @@ const isTrustedProxyAddress = (socketAddress: string): boolean => {
   return configured.some(address => normalizeAddress(String(address)) === normalizedSocket)
 }
 
+/**
+ * TLS usually terminates at the reverse proxy, so restore the public protocol
+ * and host from standard forwarding headers before checking same-origin CORS.
+ */
 export const resolveRequestOrigin = (
   request: Request,
   internalUrl: URL,
@@ -138,13 +133,9 @@ export const resolveRequestOrigin = (
 }
 
 /**
- * 在未配置可信代理地址时，为浏览器请求安全地兼容 HTTPS 反代。
- *
- * 浏览器会发送真实的 Origin，但不会允许网页脚本自行设置
- * X-Forwarded-Proto / X-Forwarded-Host。只有当基于标准 Host 与协议计算出的 origin
- * 与浏览器声明的 Origin 完全一致时才采用它；跨站 Origin 仍然走内部
- * origin，随后由 CORS 中间件拒绝。未在受信任名单时不采信客户端伪造的
- * X-Forwarded-Host。
+ * Without a trusted proxy, accept forwarded origin only when it exactly matches
+ * the browser Origin. Cross-site origins still receive the internal origin and
+ * are rejected by CORS, so a spoofed X-Forwarded-Host has no effect.
  */
 const resolveContextRequestOrigin = (request: Request, internalUrl: URL, trustedProxy: boolean): string => {
   if (trustedProxy) return resolveRequestOrigin(request, internalUrl, true, true)
@@ -156,10 +147,7 @@ const resolveContextRequestOrigin = (request: Request, internalUrl: URL, trusted
   return browserOrigin === forwardedOrigin ? forwardedOrigin : internalUrl.origin
 }
 
-/**
- * 面向用户的错误文案：保留服务端已写好的中文原因，
- * 英文/技术性异常（如 SDK、fs、fetch 抛出的原文）统一替换为中文兜底文案。
- */
+/** Preserve Chinese server messages; replace technical/source errors with fallback. */
 export const toUserMessage = (err: unknown, fallback: string): string => {
   const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
   return /[\u4e00-\u9fa5]/.test(raw) ? raw : fallback
@@ -192,30 +180,23 @@ export class HttpContext {
     const socketAddress = options?.remoteAddress || ''
     const trustedProxy = isTrustedProxyAddress(socketAddress)
     this.remoteAddress = this.resolveRemoteAddress(options?.remoteAddress)
-    // Client IP forwarding still requires a configured trusted proxy socket.
-    // Origin forwarding may additionally be accepted when it exactly matches
-    // the browser Origin, so Docker reverse proxies work without fixed IPs.
+    // Client IP forwarding requires a trusted proxy socket. Origin forwarding
+    // may also match the browser Origin, so Docker proxies need no fixed IPs.
     this.requestOrigin = resolveContextRequestOrigin(request, this.url, trustedProxy)
     this.isSecure = this.requestOrigin.startsWith('https://')
     const incomingRequestId = request.headers.get('x-request-id')?.trim() || ''
     this.requestId = /^[A-Za-z0-9._-]{1,64}$/.test(incomingRequestId) ? incomingRequestId : crypto.randomUUID()
   }
 
-  /**
-   * 解析客户端真实 IP。
-   * 仅在显式开启并配置了可信代理时才采信转发头，否则一律使用套接字地址，
-   * 避免反向代理后所有访客被合并成同一个 IP（会导致登录限流互相牵连）。
-   */
+  /** Trust forwarding headers only from a configured proxy; otherwise all visitors share one rate-limit bucket. */
   private resolveRemoteAddress(socketAddress?: string): string {
     if (getConfig()['proxy.enabled'] && isTrustedProxyAddress(socketAddress || '')) {
       const headerName = (getConfig()['proxy.header'] || 'x-forwarded-for').toLowerCase()
       const forwarded = this.headers.get(headerName)
       if (forwarded) {
         const forwardedValues = forwarded.split(',')
-        // A trusted reverse proxy commonly appends the peer address to an
-        // incoming chain. The rightmost value is supplied by that proxy, while
-        // the leftmost may be client-controlled. This also applies to custom
-        // single-value headers such as X-Real-IP when a proxy appends.
+        // A trusted proxy appends the peer address, so the rightmost value is
+        // authoritative; the leftmost may be client-controlled.
         const value = forwardedValues[forwardedValues.length - 1]
         const normalized = normalizeForwardedAddress(value?.trim())
         if (normalized) return normalized
@@ -224,7 +205,6 @@ export class HttpContext {
     return socketAddress || '127.0.0.1'
   }
 
-  /** Cookie 延迟解析 */
   get cookies(): Record<string, string> {
     if (this._cookies) return this._cookies
     const cookieHeader = this.headers.get('cookie')
@@ -247,7 +227,6 @@ export class HttpContext {
     return this._cookies
   }
 
-  /** 解析 JSON 请求体 */
   async bodyJson<T = unknown>(maxBytes = 20 * 1024 * 1024): Promise<T> {
     return this.withBodyBufferBudget(maxBytes, async () => {
       const body = new TextDecoder().decode(await this.readBodyBytes(maxBytes))
@@ -259,7 +238,6 @@ export class HttpContext {
     })
   }
 
-  /** 解析纯文本请求体 */
   async bodyText(maxBytes = 20 * 1024 * 1024): Promise<string> {
     return this.withBodyBufferBudget(maxBytes, async () => new TextDecoder().decode(await this.readBodyBytes(maxBytes)))
   }
@@ -339,7 +317,6 @@ export class HttpContext {
     return bytes
   }
 
-  /** 原生 FormData 解析 (用于大文件/表单上传，零第三方依赖) */
   async formData(maxBytes = 20 * 1024 * 1024): Promise<FormData> {
     // Request.formData() does not expose a size limit. Buffer the request
     // through the same bounded reader first, then let the platform parse the
@@ -357,10 +334,10 @@ export class HttpContext {
   }
 
   /**
-   * 将请求体直接流式写入文件，全程不把整个 body 放进内存。
-   * 用于备份还原这类百 MB 级上传：formData() 会在内存里同时持有
-   * “原始字节 + 解析副本 + Blob 副本”，在 256MiB 容器里足以 OOM。
-   * 返回实际写入的字节数；超限时抛错并留下部分文件，由调用方清理。
+   * Stream the body to disk without buffering it. Backup restores can reach
+   * hundreds of MB; formData() would retain the original, parsed and Blob
+   * copies at once and can OOM a small container. The caller cleans partial
+   * files after a size-limit error.
    */
   async writeBodyToFile(destPath: string, maxBytes: number): Promise<number> {
     if (!this.request.body) throw new Error('Request body is empty')
@@ -379,7 +356,6 @@ export class HttpContext {
     return total
   }
 
-  /** 构造 JSON 响应 */
   json(data: unknown, status = 200, headers?: HeadersInit): Response {
     return Response.json(data, {
       status,
@@ -387,16 +363,11 @@ export class HttpContext {
     })
   }
 
-  /**
-   * 构造统一的业务错误响应。
-   * 形状固定为 { code, message, success: false }：code 与 HTTP 状态码一致，
-   * message 为可直接展示给用户的中文文案。
-   */
+  /** Unified error shape: `code` mirrors the HTTP status and `message` is user-facing. */
   fail(status: number, message: string, extra?: Record<string, unknown>, headers?: HeadersInit): Response {
     return this.json({ code: status, message, success: false, ...extra }, status, headers)
   }
 
-  /** 构造文本响应 */
   text(content: string, status = 200, headers?: HeadersInit): Response {
     return new Response(content, {
       status,
@@ -407,7 +378,6 @@ export class HttpContext {
     })
   }
 
-  /** 构造 HTML 响应 */
   html(content: string, status = 200, headers?: HeadersInit): Response {
     return new Response(content, {
       status,
@@ -418,7 +388,6 @@ export class HttpContext {
     })
   }
 
-  /** 构造重定向响应 */
   redirect(url: string, status: 301 | 302 | 307 | 308 = 302): Response {
     return new Response(null, {
       status,
@@ -428,10 +397,7 @@ export class HttpContext {
     })
   }
 
-  /**
-   * 基于 Bun.file 原生零拷贝分发静态文件或音频流
-   * 自动支持 HTTP 206 Partial Content (Range requests) 与 mime 类型识别
-   */
+  /** Serve Bun.file with Range support and MIME detection. */
   file(filePath: string, options?: { status?: number; headers?: HeadersInit }): Response {
     const bunFile = Bun.file(path.resolve(filePath))
     return new Response(bunFile, {
@@ -440,7 +406,6 @@ export class HttpContext {
     })
   }
 
-  /** 构造空响应 (如 204 No Content) */
   empty(status = 204, headers?: HeadersInit): Response {
     return new Response(null, {
       status,

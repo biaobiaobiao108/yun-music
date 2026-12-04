@@ -5,7 +5,7 @@ export type RouteHandler = (ctx: HttpContext) => Response | null | void | Promis
 export type Middleware = (ctx: HttpContext, next: () => Promise<Response>) => Promise<Response>
 
 interface RouteEntry {
-  method: string // 'GET' | 'POST' | ... | '*'
+  method: string
   pattern: string
   isPrefix: boolean
   handler: RouteHandler
@@ -26,7 +26,6 @@ export class Router {
   private readonly routeCandidatesByMethod = new Map<string, RouteEntry[]>()
   private notFoundHandler: RouteHandler = ctx => ctx.fail(404, '接口不存在', { path: ctx.pathname })
 
-  /** 注册全局或带前缀的中间件 */
   use(middleware: Middleware): this
   use(prefix: string, middleware: Middleware): this
   use(prefixOrMiddleware: string | Middleware, maybeMiddleware?: Middleware): this {
@@ -44,7 +43,6 @@ export class Router {
     return this
   }
 
-  /** 挂载子路由 */
   mount(prefix: string, subRouter: Router): this {
     let normalizedPrefix = prefix.replace(/\/+$/, '')
     if (normalizedPrefix === '/') normalizedPrefix = ''
@@ -67,7 +65,6 @@ export class Router {
     return this
   }
 
-  /** 注册通用路由 */
   add(method: string, path: string, handler: RouteHandler): this {
     const isPrefix = path.endsWith('/*') || path.endsWith('*')
     const pattern = isPrefix ? path.replace(/\*+$/, '').replace(/\/+$/, '') : path
@@ -112,7 +109,6 @@ export class Router {
     return this
   }
 
-  /** 路由匹配判断 */
   private matchRoute(route: RouteEntry, method: string, pathname: string): boolean {
     // HEAD is GET without the response body; serving the GET handler keeps
     // probes and CDN checks from turning into 404s.
@@ -176,7 +172,6 @@ export class Router {
     return merged
   }
 
-  /** 处理单个 Request 并返回 Response */
   async handle(request: Request, options?: ContextOptions): Promise<Response> {
     const ctx = new HttpContext(request, options)
 

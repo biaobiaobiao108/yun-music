@@ -104,7 +104,6 @@ const reconcileCacheItemFromDisk = async (
   return true
 }
 
-// Ensure directory exists
 export const downloadAndCache = async (
   songInfo: any,
   url: string,
@@ -699,5 +698,3 @@ export const downloadAndCache = async (
     requestWithRedirect(safeUrl)
   })
 }
-
-// [新增] 根据文件名从索引中查找对应条目（跨 cache/music 两个目录）

@@ -121,7 +121,7 @@ export const initDatabase = (customDbPath?: string): Database => {
   )`)
   db.run('CREATE INDEX IF NOT EXISTS idx_play_history_events_time ON play_history_events(user_name, created_at DESC)')
 
-  // 4. 用户登录会话：仅保存会话 ID 的哈希，支持服务重启后恢复登录
+  // Only session ID hashes are stored; this survives restarts.
   db.run(`
     CREATE TABLE IF NOT EXISTS user_sessions (
       session_hash TEXT PRIMARY KEY,
@@ -133,7 +133,7 @@ export const initDatabase = (customDbPath?: string): Database => {
   db.run('CREATE INDEX IF NOT EXISTS idx_user_sessions_created_at ON user_sessions(created_at);')
   db.run('CREATE INDEX IF NOT EXISTS idx_user_sessions_user_name ON user_sessions(user_name);')
 
-  // 5. 播放器访问会话：仅保存会话 ID 的哈希，支持服务重启后恢复登录
+  // Only session ID hashes are stored.
   db.run(`
     CREATE TABLE IF NOT EXISTS player_sessions (
       session_hash TEXT PRIMARY KEY,
@@ -142,7 +142,7 @@ export const initDatabase = (customDbPath?: string): Database => {
   `)
   db.run('CREATE INDEX IF NOT EXISTS idx_player_sessions_created_at ON player_sessions(created_at);')
 
-  // 6. 管理后台会话：持久化哈希后支持多实例/重启恢复，明文会话 ID 不落盘
+  // Only session ID hashes are stored; plaintext IDs never reach disk.
   db.run(`
     CREATE TABLE IF NOT EXISTS admin_sessions (
       session_hash TEXT PRIMARY KEY,
@@ -151,7 +151,7 @@ export const initDatabase = (customDbPath?: string): Database => {
   `)
   db.run('CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires_at ON admin_sessions(expires_at);')
 
-  // 7. 登录失败记录：按 IP 共享限流状态，避免多实例各自计数
+  // Login failures are rate-limited by IP.
   db.run(`
     CREATE TABLE IF NOT EXISTS login_failures (
       ip TEXT NOT NULL,

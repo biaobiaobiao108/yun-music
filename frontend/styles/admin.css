@@ -229,8 +229,6 @@ body {
     outline-offset: -1px;
 }
 
-/* .login-box input focus consolidated with form-input:focus below */
-
 .btn-primary {
     width: 100%;
     padding: 0.875rem 1.5rem;
@@ -581,7 +579,7 @@ body {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: transparent !important; /* 移除底色块 */
+    background: transparent !important;
 }
 
 .stat-icon svg {
@@ -937,8 +935,6 @@ body {
     flex: 1;
 }
 
-/* btn-secondary removed from here as it is now defined globally at the top */
-
 .config-panels-layout {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
@@ -1214,8 +1210,6 @@ select.form-input,
     background-position: right 1rem center;
     background-size: 10px;
 }
-
-/* sort-select 完整定义在下方选择输入区块 */
 
 .select-input:hover,
 select.form-input:hover,
@@ -2118,10 +2112,6 @@ select.form-input option:checked {
     height: 16px !important;
 }
 
-/* 改进的响应式设计 */
-
-/* .users-table-header override removed to use unified style below */
-
 .border-emerald {
     border: 1px solid rgba(16, 185, 129, 0.3) !important;
 }
@@ -2210,8 +2200,6 @@ select.form-input option:checked {
     font-size: 0.75rem;
     color: var(--text-muted);
 }
-
-/* songs-table 相关样式已统一移至下方的「歌曲列表 UI 美化」区块 */
 
 .batch-actions {
     display: flex;
@@ -2365,8 +2353,6 @@ select.form-input option:checked {
     background: rgba(255, 255, 255, 0.1);
 }
 
-/* 歌曲表格列布局统一由下方「歌曲列表 UI 美化」区块管理 */
-
 .search-sort-bar {
     display: flex;
     gap: 1rem;
@@ -2460,8 +2446,6 @@ select.form-input option:checked {
     outline-offset: -1px;
     border-color: var(--accent-primary);
 }
-
-/* 文本截断已统一 */
 
 /* 响应式调整 - 搜索排序栏 */
 @media (max-width: 768px) {
@@ -2699,7 +2683,6 @@ select.form-input option:checked {
     transform: translateY(-1px);
 }
 
-/* 危险操作按钮样式已在 index.html 中定义为 btn-danger，统一圆角与交互 */
 .btn-danger {
     padding: 0.625rem 1.25rem;
     background: rgba(239, 68, 68, 0.1);
@@ -2823,8 +2806,7 @@ input:-webkit-autofill:active {
     height: 16px;
 }
 
-/* 调整歌曲表格的列宽 */
-/* 基本 grid 布局 - 适配不同列数 */
+/* Grid variants for different column sets. */
 /* 4 列布局 (Index, Name, Artist, Actions/Source/Playlist) */
 .songs-table-header,
 .song-row {
@@ -2846,7 +2828,6 @@ input:-webkit-autofill:active {
 /* 带复选框的布局 (Checkbox + 4/5列) */
 .songs-table-header.with-checkbox,
 .song-row.with-checkbox {
-    /* 假设是 checkbox + 4 列 */
     grid-template-columns: 40px 50px minmax(200px, 2.5fr) minmax(120px, 1.2fr) 100px;
 }
 
@@ -3379,7 +3360,7 @@ input:-webkit-autofill:active {
     .content-wrapper {
         flex: 1;
         overflow-y: auto;
-        padding: 0; /* 移除内边距，依靠 main-content 的 padding */
+        padding: 0; /* main-content supplies the inset */
         padding-bottom: 10rem !important;
         -webkit-overflow-scrolling: touch;
     }
@@ -3460,12 +3441,7 @@ input:-webkit-autofill:active {
         font-size: 0.85rem !important;
     }
 
-    /* 顶部栏图标精简 - 移除手机端隐藏 GitHub 图标的限制 */
-    /* .top-bar-actions a:last-child {
-        display: none !important;
-    } */
-
-    /* 配置中心强制单列 (修复卡片大小不一) */
+    /* 配置中心强制单列 */
     .config-panels-layout {
         display: grid !important;
         grid-template-columns: minmax(0, 1fr) !important;
@@ -3493,7 +3469,7 @@ input:-webkit-autofill:active {
         gap: 1rem;
     }
 
-    /* 用户/数据选择卡片优化 (修复图2/4) */
+    /* 用户/数据选择卡片 */
     .user-selection-grid {
         grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;
         gap: 0.75rem !important;
@@ -3524,7 +3500,7 @@ input:-webkit-autofill:active {
         border-radius: 24px 24px 0 0;
         border-top: 1px solid rgba(255, 255, 255, 0.1);
         display: flex !important;
-        flex-direction: column !important; /* 改为垂直布局 */
+        flex-direction: column !important;
         gap: 1rem !important;
         z-index: 900;
         box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
@@ -3554,7 +3530,7 @@ input:-webkit-autofill:active {
         margin-top: 2px;
     }
 
-    /* 仪表盘统计卡片修复 (解决图2文字挤压) */
+    /* 仪表盘统计卡片 */
     .stats-grid {
         grid-template-columns: 1fr !important;
         gap: 1.25rem !important;
@@ -3771,7 +3747,7 @@ input:-webkit-autofill:active {
         min-width: 0;
     }
 
-    /* 封面图：正常流，不再绝对定位 */
+    /* Mobile: the cover participates in normal flow. */
     .song-col-name .song-cover {
         position: static !important;
         transform: none !important;
@@ -3797,7 +3773,7 @@ input:-webkit-autofill:active {
         display: none !important;
     }
 
-    /* 歌手名：手机端改为在 info-wrapper 内显示 */
+    /* Mobile singer name lives inside info-wrapper. */
     .song-singer-mobile {
         display: block;
     }
@@ -4356,9 +4332,7 @@ select {
     }
 }
 
-/* -------------------------------------------------------------------------
-   Shared reference UI layer for the management console
-   ------------------------------------------------------------------------- */
+/* Shared reference UI layer for the management console. */
 html,
 body,
 #root {
@@ -5104,11 +5078,7 @@ textarea:focus-visible {
     }
 }
 
-/* -------------------------------------------------------------------------
-   React data workspace and final console polish
-   Keep this layer scoped to the React shell so the legacy feature styles can
-   remain available to non-React diagnostics without leaking into the app.
-   ------------------------------------------------------------------------- */
+/* React data workspace; scoped so legacy diagnostics keep their styles. */
 .admin-react-shell,
 .admin-react-shell * {
     box-sizing: border-box;

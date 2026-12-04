@@ -78,7 +78,7 @@ export const switchFolder = async (
       continue
     }
 
-    // [Constraint] Cannot move from music subfolder to cache
+    // Music subfolders cannot move back to cache.
     if (sourceFolder === 'music' && item.subPath && item.subPath !== '') {
       console.log(`[FileCache] Move blocked: ${filename} is in a subfolder and cannot move to cache.`)
       failCount++
@@ -546,7 +546,3 @@ export const switchBaseLocation = async (filenames: string[], username: string |
   if (successCount > 0) invalidateGlobalCacheStats()
   return { successCount, failCount, targetLoc }
 }
-
-/**
- * [New] Get all subdirectories in the music/cache folders
- */

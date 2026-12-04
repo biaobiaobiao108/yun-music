@@ -21,7 +21,6 @@ const withUpdatedHeaders = (response: Response, mutate: (headers: Headers) => vo
   }
 }
 
-/** 默认同源策略与跨域预检中间件 */
 export const corsMiddleware: Middleware = async (ctx, next) => {
   const origin = ctx.headers.get('origin')
   if (origin && origin !== ctx.requestOrigin) {
@@ -92,7 +91,6 @@ export const securityHeadersMiddleware: Middleware = async (ctx, next) => {
   })
 }
 
-/** 访问日志中间件 */
 export const accessLogMiddleware: Middleware = async (ctx, next) => {
   accessLog.info(`${ctx.method} ${ctx.pathname} from ${ctx.remoteAddress}`)
   return await next()
