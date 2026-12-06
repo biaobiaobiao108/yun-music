@@ -23,10 +23,40 @@ import { beginDataRequest, endDataRequest } from './dataOperationLock'
 import { isMissingPathError } from '@/utils/pathSecurity'
 
 const pendingCacheIndexSyncs = new Map<string, Promise<void>>()
+let cacheIndexSyncChain: Promise<void> = Promise.resolve()
+export type CacheSyncStatus = {
+  state: 'idle' | 'scanning' | 'done' | 'error'
+  startedAt?: number
+  finishedAt?: number
+  scannedFiles?: number
+  changedFiles?: number
+  deletedFiles?: number
+  error?: string
+}
+const cacheSyncStatus = new Map<string, CacheSyncStatus>()
+
+export const getCacheSyncStatus = (username?: string): CacheSyncStatus => {
+  const normalizedUsername = normalizeCacheUsername(username)
+  return cacheSyncStatus.get(normalizedUsername) ?? { state: 'idle' }
+}
 
 const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'music'> = ['cache', 'music']) => {
   const normalizedUsername = normalizeCacheUsername(username)
   let changed = false
+  let scannedFiles = 0
+  let changedFiles = 0
+  let deletedFiles = 0
+  const reportProgress = (force = false) => {
+    if (!force && scannedFiles % 250 !== 0) return
+    const current = cacheSyncStatus.get(normalizedUsername)
+    if (current?.state !== 'scanning') return
+    cacheSyncStatus.set(normalizedUsername, {
+      ...current,
+      scannedFiles,
+      changedFiles,
+      deletedFiles,
+    })
+  }
   for (const location of getCacheLocations()) {
     for (const folder of roots) {
       const index = indexManager.load(normalizedUsername, folder, location)
@@ -67,6 +97,8 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         return pending
       }
       for await (const discoveredPath of walkCacheFilesAsync(dir)) {
+        scannedFiles++
+        reportProgress()
         const file = path.relative(dir, discoveredPath).replace(/\\/g, '/')
         if (file === 'cache_index.json' || file === 'music_index.json') continue
         const fileExtension = path.extname(file)
@@ -359,14 +391,15 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         // `load()`. Write each changed item explicitly so disk discovery
         // repairs lyric/cover flags in the actual database.
         if (itemChanged && existing && fs.existsSync(filePath)) {
-          indexManager.update(normalizedUsername, existing, folder, location, true)
+          indexManager.update(normalizedUsername, existing, folder, location, true, false)
           if (oldKey && oldKey !== compositeKey && originalItemId && originalItemQuality) {
-            indexManager.remove(normalizedUsername, originalItemId, folder, originalItemQuality, location)
+            indexManager.remove(normalizedUsername, originalItemId, folder, originalItemQuality, location, false)
           }
           changed = true
+          changedFiles++
         }
 
-        await new Promise(resolve => setImmediate(resolve))
+        if (scannedFiles % 100 === 0) await new Promise(resolve => setImmediate(resolve))
       }
 
       for (const key of existingKeysInIndex) {
@@ -397,7 +430,12 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
             index.set(key, latestItem)
             continue
           }
-          if (indexManager.remove(normalizedUsername, staleItem.id, folder, staleItem.quality, location)) changed = true
+          const staleId = latestItem?.id ?? staleItem.id
+          const staleQuality = latestItem?.quality ?? staleItem.quality
+          if (indexManager.remove(normalizedUsername, staleId, folder, staleQuality, location, false)) {
+            changed = true
+            deletedFiles++
+          }
         }
         index.delete(key)
       }
@@ -408,7 +446,11 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
     syncState.lastSync = Date.now()
     cacheListSyncState.set(syncKey, syncState)
   }
-  if (changed) notifyCacheChanges(normalizedUsername)
+  reportProgress(true)
+  if (changed) {
+    indexManager.touchRevision(normalizedUsername)
+    notifyCacheChanges(normalizedUsername)
+  }
 }
 
 export const syncCacheIndex = async (username?: string, roots: Array<'cache' | 'music'> = ['cache', 'music']) => {
@@ -416,15 +458,41 @@ export const syncCacheIndex = async (username?: string, roots: Array<'cache' | '
   const syncKey = `${normalizedUsername}:${roots.toSorted().join(',')}`
   const pending = pendingCacheIndexSyncs.get(syncKey)
   if (pending) return pending
-  if (!beginDataRequest()) return
 
-  const sync = runCacheIndexSync(normalizedUsername, roots)
+  const startedAt = Date.now()
+  cacheSyncStatus.set(normalizedUsername, { state: 'scanning', startedAt })
+  const sync = cacheIndexSyncChain.then(async () => {
+    if (!beginDataRequest()) {
+      cacheSyncStatus.set(normalizedUsername, { state: 'idle' })
+      return
+    }
+    try {
+      await runCacheIndexSync(normalizedUsername, roots)
+      cacheSyncStatus.set(normalizedUsername, {
+        ...(cacheSyncStatus.get(normalizedUsername) ?? {}),
+        state: 'done',
+        startedAt,
+        finishedAt: Date.now(),
+      })
+    } catch (error) {
+      cacheSyncStatus.set(normalizedUsername, {
+        ...(cacheSyncStatus.get(normalizedUsername) ?? {}),
+        state: 'error',
+        startedAt,
+        finishedAt: Date.now(),
+        error: error instanceof Error ? error.message : '扫描失败',
+      })
+      throw error
+    } finally {
+      endDataRequest()
+    }
+  })
+  cacheIndexSyncChain = sync.catch(() => {})
   pendingCacheIndexSyncs.set(syncKey, sync)
   try {
     await sync
   } finally {
     if (pendingCacheIndexSyncs.get(syncKey) === sync) pendingCacheIndexSyncs.delete(syncKey)
-    endDataRequest()
   }
 }
 

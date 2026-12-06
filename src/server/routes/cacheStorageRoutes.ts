@@ -8,6 +8,7 @@ import { accessLog } from '@/utils/log4js'
 import { assertSafePathSegment } from '@/utils/pathSecurity'
 import { canReadPublicLocalMusic } from '../localMusicAccess'
 import { getCacheRequestUsername, noStoreFail, resolveCacheTarget } from './cacheRouteShared'
+import { createLocalPlaybackQueueSnapshot, getLocalPlaybackQueuePage } from '../localPlaybackQueue'
 
 export const createCacheStorageRouter = (): Router => {
   const router = new Router()
@@ -76,6 +77,14 @@ export const createCacheStorageRouter = (): Router => {
   })
 
   router.post('/api/music/cache/sync', async ctx => {
+    if (ctx.query.get('async') === '1') {
+      const username = getCacheRequestUsername(ctx)
+      if (!username) return ctx.fail(403, '无权访问此本地音乐目录')
+      void fileCache.syncCacheIndex(username).catch(error => {
+        console.error(`[FileCache] background sync failed for ${username}:`, error)
+      })
+      return ctx.json({ success: true, data: { state: 'started' } }, 202)
+    }
     const target = resolveCacheTarget(ctx, { publicWrite: true })
     if (!target.ok) return target.error
 
@@ -85,6 +94,59 @@ export const createCacheStorageRouter = (): Router => {
     } catch (e: any) {
       return ctx.fail(500, '同步缓存索引失败，请稍后重试')
     }
+  })
+
+  router.get('/api/music/cache/sync/status', ctx => {
+    const username = getCacheRequestUsername(ctx)
+    if (!username) return ctx.fail(403, '无权访问此本地音乐目录')
+    return ctx.json({ success: true, data: fileCache.getCacheSyncStatus(username) })
+  })
+
+  router.post('/api/music/cache/local/queue-snapshot', async ctx => {
+    const username = getCacheRequestUsername(ctx)
+    if (!username) return ctx.fail(403, '无权访问此本地音乐目录')
+    try {
+      const body = await ctx.bodyJson<{
+        folder?: string
+        query?: string
+        sort?: string
+        revision?: number
+      }>()
+      const folder = body.folder ?? 'all'
+      const sort = body.sort ?? 'default'
+      const revision = Number(body.revision)
+      if (
+        (folder !== 'all' && folder !== 'cache' && folder !== 'music') ||
+        !Number.isSafeInteger(revision) ||
+        revision < 0
+      ) {
+        return ctx.fail(400, '播放队列参数无效')
+      }
+      const result = createLocalPlaybackQueueSnapshot({
+        username,
+        folder,
+        query: String(body.query ?? '')
+          .trim()
+          .slice(0, 256),
+        sort,
+        revision,
+      })
+      if (!result.ok) return ctx.fail(409, '本地音乐已更新，请重新选择歌曲')
+      return ctx.json({ success: true, data: result.data })
+    } catch (error) {
+      return ctx.fail(400, toUserMessage(error, '创建播放队列失败'))
+    }
+  })
+
+  router.get('/api/music/cache/local/queue', ctx => {
+    const username = getCacheRequestUsername(ctx)
+    if (!username) return ctx.fail(403, '无权访问此本地音乐目录')
+    const token = ctx.query.get('token') ?? ''
+    const page = Number(ctx.query.get('page'))
+    if (!token || !Number.isSafeInteger(page) || page < 0) return ctx.fail(400, '播放队列参数无效')
+    const result = getLocalPlaybackQueuePage({ token, username, page })
+    if (!result.ok) return ctx.fail(409, '本地音乐已更新，请重新选择歌曲')
+    return ctx.json({ success: true, data: result.data })
   })
 
   router.get('/api/music/cache/subdirs', ctx => {
@@ -224,20 +286,30 @@ export const createCacheStorageRouter = (): Router => {
     const isAll = reqUsername === 'all' || reqUsername === '_all'
     const pageParam = ctx.query.get('page')
     if (pageParam !== null) {
-      if (!isAdmin) return ctx.fail(403, '权限不足：只有管理员可以分页查看存储文件')
       const page = Number(pageParam)
-      const folder = ctx.query.get('folder')
-      if (!Number.isSafeInteger(page) || page < 0 || (folder !== 'cache' && folder !== 'music')) {
+      const folderParam = ctx.query.get('folder') ?? 'all'
+      const pageSizeParam = ctx.query.get('pageSize')
+      const pageSize = pageSizeParam === null ? 100 : Number(pageSizeParam)
+      if (
+        !Number.isSafeInteger(page) ||
+        page < 0 ||
+        (folderParam !== 'all' && folderParam !== 'cache' && folderParam !== 'music') ||
+        !Number.isSafeInteger(pageSize) ||
+        pageSize < 1 ||
+        pageSize > 200
+      ) {
         return ctx.fail(400, '存储分页参数无效')
       }
-      const user = isAll ? undefined : isPublicAlias || !reqUsername ? '_open' : reqUsername
+      const user = isAll && isAdmin ? undefined : getCacheRequestUsername(ctx)
+      if (user === null) return noStoreFail(ctx, 403, '无权访问此本地音乐目录')
       try {
         if (user) assertSafePathSegment(user, 'user name')
         return ctx.json({
           success: true,
           ...fileCache.getCachePage(user, {
             page,
-            folder,
+            folder: folderParam,
+            pageSize,
             query: (ctx.query.get('query') ?? '').trim().slice(0, 256),
             sort: ctx.query.get('sort') ?? '',
           }),
@@ -353,15 +425,17 @@ export const createCacheStorageRouter = (): Router => {
       })
 
       let deletedCount = 0
+      const changedUsers = new Set<string>()
       const failures: Array<{ filename: string; folder?: fileCache.CacheFolder; message: string }> = []
       for (const item of deleteItems) {
         try {
           const itemUser = isAdmin && item.user ? assertSafePathSegment(item.user, 'user name') : username
           const result = item.location
-            ? fileCache.removeCacheFile(item.filename, itemUser, item.folder, item.location)
-            : fileCache.removeCacheFile(item.filename, itemUser, item.folder)
+            ? fileCache.removeCacheFile(item.filename, itemUser, item.folder, item.location, undefined, false)
+            : fileCache.removeCacheFile(item.filename, itemUser, item.folder, undefined, undefined, false)
           if (result.deleted) {
             deletedCount++
+            changedUsers.add(itemUser)
             accessLog.info(
               `music file deleted user=${itemUser} folder=${result.folder} filename=${JSON.stringify(item.filename)}`,
             )
@@ -374,6 +448,10 @@ export const createCacheStorageRouter = (): Router => {
             `music file delete rejected user=${item.user || username} folder=${item.folder || 'unspecified'} filename=${JSON.stringify(item.filename)} reason=${JSON.stringify(error?.message || 'Delete failed')}`,
           )
         }
+      }
+      for (const changedUser of changedUsers) {
+        fileCache.indexManager.touchRevision(changedUser)
+        fileCache.invalidateCacheListSync(changedUser)
       }
 
       const success = failures.length === 0
@@ -390,6 +468,86 @@ export const createCacheStorageRouter = (): Router => {
       )
     } catch (e: any) {
       return ctx.fail(400, toUserMessage(e, '请求参数不合法'))
+    }
+  })
+
+  router.post('/api/music/cache/remove-filter', async ctx => {
+    const target = resolveCacheTarget(ctx, { publicWrite: true })
+    if (!target.ok) return target.error
+    const username = target.username
+    try {
+      const body = await ctx.bodyJson<{
+        folder?: string
+        query?: string
+        sort?: string
+        exclude?: string[]
+        revision?: number
+      }>()
+      const folder = body.folder ?? 'all'
+      if (folder !== 'all' && folder !== 'cache' && folder !== 'music') return ctx.fail(400, '目录类型不合法')
+      const folderFilter: 'all' | 'cache' | 'music' = folder === 'cache' || folder === 'music' ? folder : 'all'
+      const query = String(body.query ?? '')
+        .trim()
+        .slice(0, 256)
+      const sort = String(body.sort ?? 'default')
+      const revision = body.revision === undefined ? undefined : Number(body.revision)
+      if (revision !== undefined && (!Number.isSafeInteger(revision) || revision < 0)) {
+        return ctx.fail(400, '批量删除参数无效')
+      }
+      const exclude = new Set(Array.isArray(body.exclude) ? body.exclude.map(String) : [])
+      let deletedCount = 0
+      let failedCount = 0
+      let processedCount = 0
+      const pageRequest = { folder: folderFilter, page: 0, pageSize: 200, query, sort }
+      const firstPage = fileCache.getCachePage(username, pageRequest)
+      if (revision !== undefined && firstPage.revision !== revision) {
+        return ctx.fail(409, '本地音乐已更新，请重新选择歌曲')
+      }
+      const initialTotal = firstPage.filtered
+      let page = firstPage
+      let changed = false
+      while (processedCount < initialTotal) {
+        const items = page.data.filter(item => {
+          const key = `${item.rawUsername}:${item.location}:${item.folder}:${item.filename}`
+          return !exclude.has(key)
+        })
+        if (!items.length) break
+        for (const item of items) {
+          if (processedCount >= initialTotal) break
+          const key = `${item.rawUsername}:${item.location}:${item.folder}:${item.filename}`
+          processedCount++
+          if (item.folder !== 'cache' && item.folder !== 'music') {
+            failedCount++
+            exclude.add(key)
+            continue
+          }
+          const result = fileCache.removeCacheFile(
+            String(item.filename),
+            username,
+            item.folder,
+            item.location,
+            item,
+            false,
+          )
+          if (result.deleted) {
+            deletedCount++
+            changed = true
+          } else {
+            failedCount++
+            exclude.add(key)
+          }
+          if (processedCount % 50 === 0) await new Promise(resolve => setImmediate(resolve))
+        }
+        if (processedCount >= initialTotal) break
+        page = fileCache.getCachePage(username, { ...pageRequest, page: 0 })
+      }
+      if (changed) {
+        fileCache.indexManager.touchRevision(username)
+        fileCache.invalidateCacheListSync(username)
+      }
+      return ctx.json({ success: failedCount === 0, deletedCount, failedCount })
+    } catch (error) {
+      return ctx.fail(400, toUserMessage(error, '批量删除失败'))
     }
   })
 

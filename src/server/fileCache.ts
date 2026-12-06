@@ -26,8 +26,8 @@ export { CACHE_ROOTS, getCacheLocation, getCacheLocations, indexManager, setCach
 export type { CacheFolder, CacheItem, CacheStatsSummary, DownloadProvenance, RemoveCacheFileResult } from './cacheIndex'
 export { detectDownloadSource, embedLyricsIntoFile, getAudioMetadataUnsupportedStatus } from './cacheMetadata'
 export { downloadCoverImage, getCacheCover, getCoverCacheDir } from './cacheCover'
-export { scheduleCacheIndexSync, syncCacheIndex } from './cacheIndexSync'
-export { subscribeCacheChanges } from './cacheEvents'
+export { getCacheSyncStatus, scheduleCacheIndexSync, syncCacheIndex } from './cacheIndexSync'
+export { invalidateCacheListSync, subscribeCacheChanges } from './cacheEvents'
 export {
   CACHE_NAMING_PATTERNS,
   getNamingPattern,
@@ -157,7 +157,6 @@ export const getCachePage = (username: string | undefined, request: CachePageReq
     try {
       const normalized = normalizeCacheUsername(user)
       safeUsers.push(normalized)
-      scheduleCacheIndexSync(normalized)
     } catch (error) {
       console.warn('[FileCache] 无法扫描存储目录:', error)
     }
@@ -176,6 +175,21 @@ export const getAllCacheList = async () => {
     }
   }
   return allItems
+}
+
+const findIndexedFile = (
+  username: string,
+  filename: string,
+  requestedLocation?: string,
+  requestedFolder?: CacheFolder,
+) => {
+  for (const location of requestedLocation ? [requestedLocation] : getCacheLocations()) {
+    for (const folder of requestedFolder ? [requestedFolder] : (['cache', 'music'] as const)) {
+      const item = indexManager.findByFilename(username, filename, folder, location)
+      if (item) return { item, folder, location }
+    }
+  }
+  return null
 }
 
 export const batchRenameCacheFiles = async (username: string | undefined) => {
@@ -289,14 +303,8 @@ export const batchUpdateMetadata = async (
   let successCount = 0
   let failCount = 0
 
-  const allItems = (requestedLocation ? [requestedLocation] : getCacheLocations()).flatMap(location =>
-    (requestedFolder ? [requestedFolder] : (['cache', 'music'] as const)).flatMap(folder =>
-      indexManager.getAll(normalizedUsername, folder, location).map(item => ({ item, location })),
-    ),
-  )
-
   for (const filename of filenames) {
-    const entry = allItems.find(candidate => candidate.item.filename === filename)
+    const entry = findIndexedFile(normalizedUsername, filename, requestedLocation, requestedFolder)
     if (!entry) {
       failCount++
       continue
@@ -400,9 +408,8 @@ export const linkLocalFile = async (
   const matches = (requestedLocation ? [requestedLocation] : getCacheLocations()).flatMap(location =>
     (['cache', 'music'] as const).flatMap(folder =>
       indexManager
-        .getAll(normalizedUsername, folder, location)
-        .filter(item => item.filename === oldFilename)
-        .map(item => ({ item, location })),
+        .findAllByFilename(normalizedUsername, oldFilename, folder, location)
+        .map(item => ({ item, folder, location })),
     ),
   )
   if (matches.length === 0) throw new Error('File not found in index')
@@ -482,8 +489,7 @@ export const getIndexItemByFilename = (filename: string, username: string, reque
   const locations = requestedLocation ? [requestedLocation] : getCacheLocations()
   for (const location of locations) {
     for (const folder of ['cache', 'music'] as const) {
-      const items = indexManager.getAll(normalizedUsername, folder, location)
-      const found = items.find((i: any) => i.filename === filename)
+      const found = indexManager.findByFilename(normalizedUsername, filename, folder, location)
       if (found) return { ...found, folder, location }
     }
   }
@@ -501,10 +507,9 @@ export const setIndexEmbedLyric = (
   const locations = requestedLocation ? [requestedLocation] : getCacheLocations()
   for (const location of locations) {
     for (const folder of ['cache', 'music'] as const) {
-      const items = indexManager.getAll(normalizedUsername, folder, location)
-      const found = items.find((i: any) => i.filename === filename)
+      const found = indexManager.findByFilename(normalizedUsername, filename, folder, location)
       if (found) {
-        ;(found as any).hasEmbedLyric = value
+        found.hasEmbedLyric = value
         if (metadata) Object.assign(found, metadata)
         indexManager.update(normalizedUsername, found, folder, location)
         return true
@@ -531,11 +536,6 @@ export const getSubDirectories = (username: string | undefined, folder: 'cache' 
   }
 
   for (const location of getCacheLocations()) {
-    const items = indexManager.getAll(normalizedUsername, folder, location)
-    items.forEach(item => {
-      if (item.subPath) dirs.add(item.subPath)
-    })
-
     const root = getCacheDir(normalizedUsername, folder === 'music', location, false)
     scanDirs(root, root)
   }
@@ -577,7 +577,7 @@ export const categorizeFiles = async (filenames: string[], targetSubPath: string
     let matchedLocation: string | null = null
     let matchedItem: CacheItem | undefined
     for (const location of locations) {
-      const candidateItem = indexManager.getAll(normalizedUsername, folder, location).find(i => i.filename === filename)
+      const candidateItem = indexManager.findByFilename(normalizedUsername, filename, folder, location)
       if (!candidateItem) continue
       const candidateRoot = getCacheDir(normalizedUsername, true, location, false)
       const candidatePath = resolveInside(candidateRoot, filename)

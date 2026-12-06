@@ -19,7 +19,7 @@ import {
   readMusicLibrary,
   readPlayHistory,
 } from '../src/database/musicLibrary'
-import { runDatabaseMigrations } from '../src/database/migrations'
+import { DATABASE_VERSION, runDatabaseMigrations } from '../src/database/migrations'
 
 let testDbPath = ''
 let testDataDir = ''
@@ -120,12 +120,16 @@ describe('Database (bun:sqlite) Structured Storage', () => {
       db.run(`PRAGMA user_version = ${version}`)
       closeDb()
       const upgraded = initDatabase(testDbPath)
-      expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(10)
+      expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(
+        DATABASE_VERSION,
+      )
       closeDb()
     }
 
     const initialized = initDatabase(testDbPath)
-    expect(initialized.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(10)
+    expect(initialized.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(
+      DATABASE_VERSION,
+    )
     initialized.run('PRAGMA user_version = 99')
     closeDb()
     expect(() => initDatabase(testDbPath)).toThrow('数据库版本不兼容')
@@ -194,7 +198,9 @@ describe('Database (bun:sqlite) Structured Storage', () => {
     closeDb()
 
     const upgraded = initDatabase(testDbPath)
-    expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(10)
+    expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(
+      DATABASE_VERSION,
+    )
     expect(upgraded.query('SELECT * FROM user_settings WHERE user_name = ?').all('alice')).toEqual([])
     const lists = upgraded
       .query<{ user_name: string; playlist_id: string; position: number; track_id: string }, [string]>(
@@ -298,7 +304,9 @@ describe('Database (bun:sqlite) Structured Storage', () => {
     closeDb()
 
     const upgraded = initDatabase(testDbPath)
-    expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(10)
+    expect(upgraded.query<{ user_version: number }, []>('PRAGMA user_version').get()?.user_version).toBe(
+      DATABASE_VERSION,
+    )
     expect(readMusicLibrary(upgraded, 'alice')).toEqual(listData as unknown as LX.List.ListData)
     expect(readMediaLibraryItems(upgraded, 'alice', 'artist')).toEqual([
       { id: 'v9-artist', name: 'V9 Artist', source: 'wy' },
@@ -683,6 +691,82 @@ describe('Database (bun:sqlite) Structured Storage', () => {
 
     expect(cacheRow).toBeDefined()
     expect(JSON.parse(cacheRow.data)).toEqual(cacheItem)
+  })
+
+  it('backfills cache query columns and rebuilds FTS from a version 10 cache index', () => {
+    closeDb()
+    const legacyPath = path.join(testDataDir, 'cache-index-v10.db')
+    const legacy = new Database(legacyPath, { create: true })
+    legacy.run(`
+      CREATE TABLE cache_index (
+        location TEXT NOT NULL,
+        user_name TEXT NOT NULL,
+        folder TEXT NOT NULL,
+        song_id TEXT NOT NULL,
+        quality TEXT NOT NULL,
+        data TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        audio_size INTEGER NOT NULL DEFAULT 0,
+        lyric_size INTEGER NOT NULL DEFAULT 0,
+        name_key TEXT NOT NULL DEFAULT '',
+        singer_key TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (location, user_name, folder, song_id, quality)
+      )
+    `)
+    legacy.run(
+      'INSERT INTO cache_index (location, user_name, folder, song_id, quality, data, updated_at, audio_size, name_key, singer_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        'root',
+        'alice',
+        'music',
+        'legacy-song',
+        'flac',
+        JSON.stringify({
+          id: 'legacy-song',
+          name: '旧日晴天',
+          singer: '测试歌手',
+          albumName: '旧日专辑',
+          source: 'wy',
+          quality: 'flac',
+          filename: 'album/old-sunny.flac',
+          folder: 'music',
+          mtime: 1234,
+          size: 10,
+          ext: 'flac',
+        }),
+        Date.now(),
+        10,
+        '旧日晴天',
+        '测试歌手',
+      ],
+    )
+    legacy.run('PRAGMA user_version = 10')
+    legacy.close()
+
+    const upgraded = initDatabase(legacyPath)
+    const columns = new Set(
+      upgraded
+        .query<{ name: string }, []>('PRAGMA table_info(cache_index)')
+        .all()
+        .map(column => column.name),
+    )
+    expect(columns).toContain('filename')
+    expect(columns).toContain('album_key')
+    expect(columns).toContain('mtime_ms')
+    expect(
+      upgraded
+        .query<{ filename: string; album_key: string; mtime_ms: number }, [string]>(
+          'SELECT filename, album_key, mtime_ms FROM cache_index WHERE song_id = ?',
+        )
+        .get('legacy-song'),
+    ).toEqual({ filename: 'album/old-sunny.flac', album_key: '旧日专辑', mtime_ms: 1234 })
+    expect(
+      upgraded
+        .query<{ count: number }, []>(
+          'SELECT COUNT(*) AS count FROM cache_index_fts WHERE cache_index_fts MATCH \'"旧日晴"\'',
+        )
+        .get()!.count,
+    ).toBe(1)
   })
 
   it('should report SQLite storage usage and compact free pages on demand', () => {

@@ -3,7 +3,8 @@ import { playerApi } from '../frontend/player/src/react/api'
 import { getSessionGeneration, setSessionScope } from '../frontend/player/src/react/session'
 import { usePlaybackStore } from '../frontend/player/src/react/store/playback'
 import { useMediaLibraryStore } from '../frontend/player/src/react/store/media_library'
-import type { Song } from '../frontend/player/src/react/types'
+import { localCacheSong } from '../frontend/player/src/react/local_cache'
+import { songKey, type Song } from '../frontend/player/src/react/types'
 
 const first: Song = { id: 'first', source: 'wy', name: '第一项' }
 const second: Song = { id: 'second', source: 'wy', name: '第二项' }
@@ -43,6 +44,182 @@ test('playing a song outside the supplied queue keeps the queue index consistent
   expect(state.currentSong).toBe(outside)
   expect(state.queue[state.currentIndex]).toBe(outside)
   expect(state.currentIndex).toBe(0)
+})
+
+test('appends and prepends local queue pages without losing the current position', async () => {
+  const cacheItem = (id: string) => ({
+    id,
+    name: id,
+    singer: '歌手',
+    albumName: '',
+    source: 'wy',
+    quality: 'flac',
+    filename: `${id}.flac`,
+    folder: 'music' as const,
+    location: 'root',
+    rawUsername: 'alice',
+    username: 'alice',
+    mtime: 1,
+    size: 1,
+    ext: 'flac',
+  })
+  const first = cacheItem('first')
+  const second = cacheItem('second')
+  const queue = [localCacheSong(first, 'alice')]
+  const remoteQueue = { token: 'queue-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, loading: false }
+  const page = spyOn(playerApi, 'localQueuePage').mockResolvedValue({
+    data: { data: [second], page: 1, pageSize: 1, total: 2, revision: 1 },
+  })
+  try {
+    usePlaybackStore.setState({
+      queue,
+      currentIndex: 0,
+      currentSong: queue[0],
+      mode: 'list',
+      remoteQueue,
+    })
+
+    usePlaybackStore.getState().next()
+    await Bun.sleep(1)
+
+    expect(page).toHaveBeenCalledWith('queue-token', 1)
+    expect(usePlaybackStore.getState().currentSong?.id).toBe('second')
+    expect(usePlaybackStore.getState().currentIndex).toBe(1)
+  } finally {
+    page.mockRestore()
+  }
+
+  const previousPage = spyOn(playerApi, 'localQueuePage').mockResolvedValue({
+    data: { data: [first], page: 0, pageSize: 1, total: 2, revision: 1 },
+  })
+  try {
+    const current = localCacheSong(second, 'alice')
+    usePlaybackStore.setState({
+      queue: [current],
+      currentIndex: 0,
+      currentSong: current,
+      mode: 'list',
+      remoteQueue: { ...remoteQueue, baseOffset: 1 },
+    })
+
+    usePlaybackStore.getState().previous()
+    await Bun.sleep(1)
+
+    expect(previousPage).toHaveBeenCalledWith('queue-token', 0)
+    expect(usePlaybackStore.getState().currentSong?.id).toBe('first')
+  } finally {
+    previousPage.mockRestore()
+  }
+})
+
+test('keeps duplicate local songs when appending remote queue pages', async () => {
+  const cacheItem = (filename: string) => ({
+    id: 'same-song',
+    name: 'Same Song',
+    singer: '歌手',
+    albumName: '',
+    source: 'wy',
+    quality: 'flac',
+    filename,
+    folder: 'music' as const,
+    location: 'root',
+    rawUsername: 'alice',
+    username: 'alice',
+    mtime: 1,
+    size: 1,
+    ext: 'flac',
+  })
+  const first = localCacheSong(cacheItem('first.flac'), 'alice')
+  const duplicate = localCacheSong(cacheItem('duplicate.flac'), 'alice')
+  const page = spyOn(playerApi, 'localQueuePage').mockResolvedValue({
+    data: { data: [cacheItem('duplicate.flac')], page: 1, pageSize: 1, total: 2, revision: 1 },
+  })
+  try {
+    usePlaybackStore.setState({
+      queue: [first],
+      currentIndex: 0,
+      currentSong: first,
+      mode: 'list',
+      remoteQueue: { token: 'queue-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, loading: false },
+    })
+
+    usePlaybackStore.getState().next()
+    await Bun.sleep(1)
+
+    expect(page).toHaveBeenCalledWith('queue-token', 1)
+    expect(usePlaybackStore.getState().queue.map(songKey)).toEqual([songKey(first), songKey(duplicate)])
+    expect(usePlaybackStore.getState().currentSong?.url).toContain('duplicate.flac')
+  } finally {
+    page.mockRestore()
+  }
+})
+
+test('random local playback can jump to a page outside the attached window', async () => {
+  const cacheItem = (id: string) => ({
+    id,
+    name: id,
+    singer: '歌手',
+    albumName: '',
+    source: 'wy',
+    quality: 'flac',
+    filename: `${id}.flac`,
+    folder: 'music' as const,
+    location: 'root',
+    rawUsername: 'alice',
+    username: 'alice',
+    mtime: 1,
+    size: 1,
+    ext: 'flac',
+  })
+  const first = cacheItem('first')
+  const fourth = cacheItem('fourth')
+  const page = spyOn(playerApi, 'localQueuePage').mockResolvedValue({
+    data: { data: [fourth], page: 3, pageSize: 1, total: 5, revision: 1 },
+  })
+  const random = spyOn(Math, 'random').mockReturnValue(0.6)
+  try {
+    const queue = [localCacheSong(first, 'alice')]
+    usePlaybackStore.setState({
+      queue,
+      currentIndex: 0,
+      currentSong: queue[0],
+      mode: 'random',
+      remoteQueue: { token: 'queue-token', total: 5, pageSize: 1, revision: 1, baseOffset: 0, loading: false },
+    })
+
+    usePlaybackStore.getState().next()
+    await Bun.sleep(1)
+
+    expect(page).toHaveBeenCalledWith('queue-token', 3)
+    expect(usePlaybackStore.getState().currentSong?.id).toBe('fourth')
+  } finally {
+    page.mockRestore()
+    random.mockRestore()
+  }
+})
+
+test('clears a local remote queue when the server revision changes', async () => {
+  const first = { id: 'first', name: 'first', source: 'wy', quality: 'flac' } satisfies Song
+  const page = spyOn(playerApi, 'localQueuePage').mockResolvedValue({
+    data: { data: [], page: 0, pageSize: 1, total: 2, revision: 2 },
+  })
+  try {
+    usePlaybackStore.setState({
+      queue: [first],
+      currentIndex: 0,
+      currentSong: first,
+      mode: 'list',
+      remoteQueue: { token: 'queue-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, loading: false },
+    })
+
+    usePlaybackStore.getState().next()
+    await Bun.sleep(1)
+
+    expect(usePlaybackStore.getState().remoteQueue).toBeNull()
+    expect(usePlaybackStore.getState().currentSong).toBe(first)
+  } finally {
+    page.mockRestore()
+  }
 })
 
 test('a completed download updates its original queue item after switching songs', () => {

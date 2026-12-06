@@ -6,7 +6,7 @@ import { invalidateCacheListSync, lyricMissCache } from './cacheEvents'
 import { getCacheLocations, indexManager } from './cacheIndex'
 import type { CacheItem } from './cacheIndex'
 import { checkAndCleanupCache } from './cacheMaintenance'
-import { getFileName, normalizeSongId } from './cacheNaming'
+import { getFileName, getSongIdCandidates, normalizeSongId } from './cacheNaming'
 import { ensureCacheDir, getCacheDir, normalizeCacheUsername, resolveCacheRelativePath } from './cachePaths'
 import { withCachePostProcess } from './cachePostProcess'
 import { detectAudioContainer, embedLyricsIntoFile, getMetadataUnsupportedMessage } from './cacheMetadata'
@@ -273,8 +273,7 @@ export const checkLyricCache = async (songInfo: any, username?: string): Promise
     for (const location of locations) {
       for (const folder of folderTypes) {
         const candidates = indexManager
-          .getAll(targetUser, folder, location)
-          .filter(item => item.id === id || normalizeSongId(item) === id)
+          .findBySongIds(targetUser, folder, location, getSongIdCandidates(songInfo))
           .sort((a, b) => {
             const requestedQuality = String(songInfo.quality || '')
             if (!requestedQuality) return 0
@@ -290,15 +289,12 @@ export const checkLyricCache = async (songInfo: any, username?: string): Promise
 
   // When the lrc filename has no song ID, match the index by name + singer.
   if (songInfo.name && songInfo.singer) {
-    const targetName = String(songInfo.name).toLowerCase()
-    const targetSinger = String(songInfo.singer).toLowerCase()
+    const targetName = String(songInfo.name)
+    const targetSinger = String(songInfo.singer)
     for (const targetUser of candidateUsernames) {
       for (const location of locations) {
         for (const folder of folderTypes) {
-          const allItems = indexManager.getAll(targetUser, folder, location)
-          const matchedItems = allItems.filter(
-            item => item.name.toLowerCase() === targetName && item.singer.toLowerCase() === targetSinger,
-          )
+          const matchedItems = indexManager.findByNameSinger(targetUser, folder, location, targetName, targetSinger)
           for (const matched of matchedItems) {
             const lyric = await readLyricForIndexedItem(targetUser, folder, matched, location)
             if (lyric) return lyric
@@ -435,12 +431,9 @@ export const saveLyricCache = (songInfo: any, lyricsObj: any, username?: string,
         for (const folder of foldersToUpdate) {
           const root = getCacheDir(normalizedUsername, folder === 'music')
           const relativeAudioPath = path.relative(root, audioResult.path).replace(/\\/g, '/')
-          const existing = indexManager
-            .getAll(normalizedUsername, folder)
-            .find(
-              candidate =>
-                candidate.filename === relativeAudioPath || (candidate.id === id && candidate.quality === quality),
-            )
+          const existing =
+            indexManager.findByFilename(normalizedUsername, relativeAudioPath, folder) ||
+            indexManager.get(normalizedUsername, id, folder, quality, true)
           if (existing) {
             existing.lyricFilename = path.relative(root, finalPath).replace(/\\/g, '/')
             existing.lyricSize = lyricSize
@@ -489,9 +482,7 @@ export const ensureCachedLyrics = async (
     .replace(/\\/g, '/')
   const item =
     indexManager.get(normalizedUsername, id, folder, resolvedQuality, true, location) ||
-    indexManager
-      .getAll(normalizedUsername, folder, location)
-      .find(candidate => candidate.filename === relativeAudioPath)
+    indexManager.findByFilename(normalizedUsername, relativeAudioPath, folder, location)
   const lyricPath = audioPath.substring(0, audioPath.length - path.extname(audioPath).length) + '.lrc'
   let hasCachedLyric = fs.existsSync(lyricPath)
   let hasEmbedLyric = item?.hasEmbedLyric === true

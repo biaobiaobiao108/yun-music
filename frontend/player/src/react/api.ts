@@ -86,6 +86,49 @@ export type CacheItem = Record<string, unknown> & {
   hasLyric?: boolean
   songInfo?: Song
 }
+export type CacheCheckResult = {
+  exists?: boolean
+  filename?: string
+  folder?: 'cache' | 'music'
+  location?: string
+  foundIn?: string
+  quality?: string
+  url?: string
+}
+export type CachePage = {
+  data: CacheItem[]
+  page: number
+  pageSize: number
+  total: number
+  filtered: number
+  size: number
+  counts: { all: number; cache: number; music: number }
+  filteredCounts: { all: number; cache: number; music: number }
+  revision: number
+}
+export type CacheSyncStatus = {
+  state: 'idle' | 'scanning' | 'done' | 'error'
+  startedAt?: number
+  finishedAt?: number
+  scannedFiles?: number
+  changedFiles?: number
+  deletedFiles?: number
+  error?: string
+}
+export type LocalQueueSnapshot = {
+  token: string
+  total: number
+  pageSize: number
+  revision: number
+  expiresAt: number
+}
+export type LocalQueuePage = {
+  data: CacheItem[]
+  page: number
+  pageSize: number
+  total: number
+  revision: number
+}
 export type CommentItem = Record<string, unknown> & {
   userName?: string
   text?: string
@@ -277,12 +320,85 @@ export const playerApi = {
       signal,
     })
   },
-  cacheSync: (user?: string, signal?: AbortSignal) =>
-    requestJson(`/api/music/cache/sync${user ? `?user=${encodeURIComponent(user)}` : ''}`, { method: 'POST', signal }),
+  cachePage: (
+    user: string | undefined,
+    request: {
+      page: number
+      pageSize?: number
+      folder: 'all' | 'cache' | 'music'
+      query: string
+      sort?: string
+    },
+    signal?: AbortSignal,
+  ) => {
+    const params = new URLSearchParams({
+      page: String(request.page),
+      pageSize: String(request.pageSize ?? 100),
+      folder: request.folder,
+      query: request.query,
+      sort: request.sort ?? 'default',
+    })
+    if (user) params.set('user', user)
+    return requestJson<CachePage>(`/api/music/cache/list?${params}`, { signal })
+  },
+  cacheSyncStatus: (user?: string, signal?: AbortSignal) => {
+    const query = user ? `?user=${encodeURIComponent(user)}` : ''
+    return requestJson<{ success?: boolean; data?: CacheSyncStatus }>(`/api/music/cache/sync/status${query}`, {
+      signal,
+    })
+  },
+  localQueueSnapshot: (
+    request: {
+      folder: 'all' | 'cache' | 'music'
+      query: string
+      sort: string
+      revision: number
+    },
+    signal?: AbortSignal,
+  ) =>
+    requestJson<{ success?: boolean; data?: LocalQueueSnapshot }>('/api/music/cache/local/queue-snapshot', {
+      method: 'POST',
+      body: JSON.stringify(request),
+      signal,
+    }),
+  localQueuePage: (token: string, page: number, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ token, page: String(page) })
+    return requestJson<{ success?: boolean; data?: LocalQueuePage }>(`/api/music/cache/local/queue?${params}`, {
+      signal,
+    })
+  },
+  cacheCheck: (song: Song, signal?: AbortSignal) => {
+    const params = new URLSearchParams({
+      name: String(song.name ?? ''),
+      singer: String(song.singer ?? ''),
+      source: String(song.source ?? ''),
+      songmid: String(song.songmid ?? song.id ?? ''),
+      quality: String(song.quality ?? ''),
+    })
+    return requestJson<CacheCheckResult>(`/api/music/cache/check?${params}`, { signal })
+  },
+  cacheSync: (user?: string, signal?: AbortSignal, background = false) => {
+    const params = new URLSearchParams()
+    if (user) params.set('user', user)
+    if (background) params.set('async', '1')
+    const query = params.toString()
+    return requestJson(`/api/music/cache/sync${query ? `?${query}` : ''}`, { method: 'POST', signal })
+  },
   cacheRemove: (items: Array<{ filename: string; folder?: string; location?: string; user?: string }>, user?: string) =>
     requestJson(`/api/music/cache/remove${user ? `?user=${encodeURIComponent(user)}` : ''}`, {
       method: 'POST',
       body: JSON.stringify({ items }),
+    }),
+  cacheRemoveFilter: (request: {
+    folder: 'all' | 'cache' | 'music'
+    query: string
+    sort: string
+    exclude: string[]
+    revision: number
+  }) =>
+    requestJson<{ success?: boolean; deletedCount?: number; failedCount?: number }>('/api/music/cache/remove-filter', {
+      method: 'POST',
+      body: JSON.stringify(request),
     }),
   cacheClear: (user?: string) =>
     requestJson(`/api/music/cache/clear${user ? `?user=${encodeURIComponent(user)}` : ''}`, { method: 'POST' }),

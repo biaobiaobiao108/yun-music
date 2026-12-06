@@ -1,6 +1,6 @@
 import { NativeLruCache } from '@/utils/nativeLru'
 import { normalizeCacheUsername } from './cachePaths'
-import { CACHE_ROOTS } from './cacheIndex'
+import { CACHE_ROOTS, indexManager } from './cacheIndex'
 
 export const CACHE_LIST_SYNC_TTL = 30 * 1000
 export const cacheListSyncState = new NativeLruCache<string, { lastSync: number; pending?: Promise<void> }>({
@@ -9,7 +9,7 @@ export const cacheListSyncState = new NativeLruCache<string, { lastSync: number;
 })
 export const lyricMissCache = new NativeLruCache<string, true>({ max: 4096, ttl: 15_000 })
 
-type CacheChangeListener = (username: string) => void
+type CacheChangeListener = (username: string, revision: number) => void
 const cacheChangeListeners = new Set<CacheChangeListener>()
 
 export const invalidateCacheListSync = (username?: string) => {
@@ -22,9 +22,10 @@ export const invalidateCacheListSync = (username?: string) => {
 
 export const notifyCacheChanges = (username: string) => {
   lyricMissCache.clear()
+  const revision = indexManager.getRevision([username])
   for (const listener of cacheChangeListeners) {
     try {
-      listener(username)
+      listener(username, revision)
     } catch {
       /* a disconnected event stream must not affect cache writes */
     }

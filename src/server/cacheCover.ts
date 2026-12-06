@@ -181,7 +181,7 @@ const setIndexCoverState = (
 ) => {
   const folders: CacheFolder[] = requestedFolder ? [requestedFolder] : ['cache', 'music']
   for (const folder of folders) {
-    const item = indexManager.getAll(username, folder, location).find(candidate => candidate.filename === filename)
+    const item = indexManager.findByFilename(username, filename, folder, location)
     if (!item) continue
     item.coverType = coverType
     item.hasCover = coverType !== 'none'
@@ -259,8 +259,8 @@ export const getCacheCover = async (
         }
 
         const item = roots
-          .flatMap(folderName => indexManager.getAll(normalizedUsername, folderName, loc))
-          .find(candidate => candidate.filename === filename)
+          .map(folderName => indexManager.findByFilename(normalizedUsername, filename, folderName, loc))
+          .find(candidate => candidate !== undefined)
         if (item && hasUsableRemoteCover(item.img)) {
           const remoteCover = await downloadCoverImage(item.img!)
           if (remoteCover && writeCoverCache(filename, normalizedUsername, remoteCover.data, remoteCover.mime, stats)) {

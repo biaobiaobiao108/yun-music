@@ -470,11 +470,7 @@ const runCheckAndCleanupCache = async (normalizedUsername: string) => {
         fs.unlinkSync(file.path)
         const dir = getCacheDir(normalizedUsername, false, file.location, false)
         const relPath = path.relative(dir, file.path).replace(/\\/g, '/')
-        const item =
-          file.item ||
-          indexManager
-            .getAll(normalizedUsername, 'cache', file.location)
-            .find(candidate => candidate.filename === relPath)
+        const item = file.item || indexManager.findByFilename(normalizedUsername, relPath, 'cache', file.location)
         if (item) indexManager.remove(normalizedUsername, item.id, 'cache', item.quality, file.location)
         currentSize -= file.size
         deletedCount++

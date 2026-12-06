@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { playerApi, type CacheItem } from '../api'
+import { playerApi, type CacheItem, type CachePage, type CacheSyncStatus } from '../api'
 import { Button, Icon, Loading, Modal, SafeImage, SelectMenu, SelectionDock } from '../components'
 import { useAuthStore, usePlaybackStore, usePlayerUiStore } from '../store'
 import {
@@ -9,7 +9,7 @@ import {
   songFormatValue,
   songImage,
   songSizeBytes,
-  songSizeValue,
+  songKey,
   songTitle,
   type Song,
 } from '../types'
@@ -18,53 +18,37 @@ import { ViewFrame } from '../view_frame'
 import { useCacheEvents } from '../data/use_cache_events'
 import { useRealtimePoll } from '../data/use_realtime_poll'
 import { LOCAL_MUSIC_PAGE_SIZE } from './parsers'
+import { localCacheFileUrl, localCacheItemKey, localCacheSong } from '../local_cache'
 
-function localCacheItemKey(item: CacheItem, fallbackUsername?: string | null): string {
-  return `${String(item.rawUsername || fallbackUsername || '_open')}:${String(item.location || '')}:${String(item.folder)}:${String(item.filename)}`
-}
-
-function sameCacheItems(current: CacheItem[], next: CacheItem[]): boolean {
-  if (current.length !== next.length) return false
-  const fields: Array<keyof CacheItem> = [
-    'rawUsername',
-    'location',
-    'folder',
-    'filename',
-    'id',
-    'name',
-    'singer',
-    'albumName',
-    'img',
-    'interval',
-    'audioContainer',
-    'mtime',
-    'size',
-    'quality',
-    'hasLyric',
-    'hasCover',
-  ]
-  return current.every((item, index) => fields.every(field => item[field] === next[index]?.[field]))
-}
+const isCacheFilter = (value: string): value is 'all' | 'cache' | 'music' =>
+  value === 'all' || value === 'cache' || value === 'music'
 
 export function LocalMusicView() {
   const userName = useAuthStore(state => state.userName)
-  const [cacheItems, setCacheItems] = useState<CacheItem[]>([])
-  const [cacheDataScope, setCacheDataScope] = useState<string | null>(null)
+  const [cachePage, setCachePage] = useState<CachePage | null>(null)
   const [cacheLoading, setCacheLoading] = useState(false)
+  const [cacheScanning, setCacheScanning] = useState(false)
+  const [cacheScanStatus, setCacheScanStatus] = useState<CacheSyncStatus>({ state: 'idle' })
   const [cacheError, setCacheError] = useState('')
-  const [cacheErrorScope, setCacheErrorScope] = useState<string | null>(null)
   const [cacheFilter, setCacheFilter] = useState<'all' | 'cache' | 'music'>('all')
   const [keyword, setKeyword] = useState('')
+  const [debouncedKeyword, setDebouncedKeyword] = useState('')
   const [page, setPage] = useState(0)
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [selected, setSelected] = useState<Map<string, CacheItem>>(() => new Map())
+  const [selectAllMatching, setSelectAllMatching] = useState(false)
+  const [excluded, setExcluded] = useState<Set<string>>(() => new Set())
   const [batchMode, setBatchMode] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const cacheController = useRef<AbortController | null>(null)
   const cacheUserScope = useRef(userName || '')
+  const scanPollController = useRef<AbortController | null>(null)
+  const initialScanTriggered = useRef(false)
+  const currentRevision = useRef<number | null>(null)
   const playSong = usePlaybackStore(state => state.playSong)
+  const attachRemoteQueue = usePlaybackStore(state => state.attachRemoteQueue)
   const notify = usePlayerUiStore(state => state.notify)
   const loadCache = useCallback(
-    async ({ sync = true, silent = false }: { sync?: boolean; silent?: boolean } = {}) => {
+    async ({ silent = false }: { silent?: boolean } = {}) => {
       if (silent && cacheController.current) return
       cacheController.current?.abort()
       const controller = new AbortController()
@@ -74,32 +58,31 @@ export function LocalMusicView() {
         setCacheError('')
       }
 
-      const loadList = async (waitForSync = false) => {
-        const result = await playerApi.cacheList(userName || undefined, controller.signal, waitForSync)
-        if (controller.signal.aborted) return
-        const nextItems = result.data ?? []
-        setCacheItems(current => (sameCacheItems(current, nextItems) ? current : nextItems))
-        setCacheDataScope(userName || '')
-        setCacheError('')
-        setCacheErrorScope(null)
-        setSelected(current => {
-          if (!current.size) return current
-          const available = new Set(nextItems.map(item => localCacheItemKey(item, userName)))
-          const next = new Set([...current].filter(key => available.has(key)))
-          return next.size === current.size ? current : next
-        })
-      }
-
       try {
-        await loadList()
-        if (sync && !controller.signal.aborted) {
-          if (userName) await playerApi.cacheSync(userName, controller.signal)
-          await loadList(!userName)
+        const result = await playerApi.cachePage(
+          userName || undefined,
+          {
+            page,
+            pageSize: LOCAL_MUSIC_PAGE_SIZE,
+            folder: cacheFilter,
+            query: debouncedKeyword,
+            sort: 'default',
+          },
+          controller.signal,
+        )
+        if (controller.signal.aborted) return
+        setCachePage(result)
+        setPage(result.page)
+        setCacheError('')
+        if (currentRevision.current !== null && currentRevision.current !== result.revision) {
+          setSelected(new Map())
+          setSelectAllMatching(false)
+          setExcluded(new Set())
         }
+        currentRevision.current = result.revision
       } catch (error) {
         if (!controller.signal.aborted && !silent) {
           setCacheError(error instanceof Error ? error.message : '本地音乐加载失败')
-          setCacheErrorScope(userName || '')
         }
       } finally {
         if (cacheController.current === controller) {
@@ -108,133 +91,188 @@ export function LocalMusicView() {
         }
       }
     },
-    [userName],
+    [cacheFilter, debouncedKeyword, page, userName],
   )
   useEffect(() => {
     const nextScope = userName || ''
     if (cacheUserScope.current === nextScope) return
     cacheUserScope.current = nextScope
-    setCacheItems([])
-    setCacheDataScope(null)
+    setCachePage(null)
     setCacheError('')
-    setCacheErrorScope(null)
-    setSelected(new Set())
+    setSelected(new Map())
+    setSelectAllMatching(false)
+    setExcluded(new Set())
     setConfirmOpen(false)
+    setPage(0)
+    setCacheScanning(false)
+    setCacheScanStatus({ state: 'idle' })
+    initialScanTriggered.current = false
+    currentRevision.current = null
   }, [userName])
   useEffect(() => {
-    void loadCache({ sync: true })
+    const timer = setTimeout(() => setDebouncedKeyword(keyword.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [keyword])
+  useEffect(() => {
+    void loadCache()
     return () => cacheController.current?.abort()
   }, [loadCache])
+  useEffect(() => {
+    const controller = new AbortController()
+    void playerApi
+      .cacheSyncStatus(userName || undefined, controller.signal)
+      .then(result => {
+        if (controller.signal.aborted || !result.data) return
+        setCacheScanStatus(result.data)
+        if (result.data.state === 'scanning') {
+          initialScanTriggered.current = true
+          setCacheScanning(true)
+        }
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [userName])
+  useEffect(() => {
+    if (!cacheScanning) return
+    const poll = async () => {
+      scanPollController.current?.abort()
+      const controller = new AbortController()
+      scanPollController.current = controller
+      try {
+        const result = await playerApi.cacheSyncStatus(userName || undefined, controller.signal)
+        if (controller.signal.aborted) return
+        setCacheScanStatus(result.data ?? { state: 'idle' })
+        if (!result.data || result.data.state !== 'scanning') {
+          setCacheScanning(false)
+          if (result.data?.state === 'done' || result.data?.state === 'error') await loadCache({ silent: true })
+        }
+      } catch {
+        // The cache events connection remains the primary refresh path.
+      }
+    }
+    void poll()
+    const timer = setInterval(() => void poll(), 1200)
+    return () => {
+      clearInterval(timer)
+      scanPollController.current?.abort()
+    }
+  }, [cacheScanning, loadCache, userName])
+  const startScan = useCallback(async () => {
+    setCacheScanning(true)
+    setCacheScanStatus({ state: 'scanning', scannedFiles: 0 })
+    try {
+      await playerApi.cacheSync(userName || undefined, undefined, true)
+    } catch (error) {
+      setCacheScanning(false)
+      notify(error instanceof Error ? error.message : '启动扫描失败')
+    }
+  }, [notify, userName])
+  useEffect(() => {
+    if (!cachePage || cachePage.total > 0 || initialScanTriggered.current) return
+    initialScanTriggered.current = true
+    void startScan()
+  }, [cachePage, startScan])
   const eventsConnected = useCacheEvents({
     enabled: true,
     user: userName || undefined,
-    onCache: () => {
-      void loadCache({ sync: false, silent: true })
+    onCache: revision => {
+      if (currentRevision.current !== null && revision <= currentRevision.current) return
+      void loadCache({ silent: true })
     },
   })
   useRealtimePoll({
     enabled: !eventsConnected,
     intervalMs: 2500,
-    refresh: () => loadCache({ sync: false, silent: true }),
+    refresh: () => loadCache({ silent: true }),
   })
-  const cacheFileUrl = useCallback(
-    (item: CacheItem) => {
-      const params = new URLSearchParams({ folder: String(item.folder || 'cache') })
-      if (item.location === 'data' || item.location === 'root') params.set('location', item.location)
-      const username = String(item.rawUsername || item.username || userName || '_open').trim()
-      const encodedFilename = encodeURIComponent(String(item.filename))
-      const isPublic = username === '_open' || username === 'open' || username === 'default'
-      const target = isPublic ? encodedFilename : `${encodeURIComponent(username)}/${encodedFilename}`
-      return `/api/music/cache/file/${target}?${params.toString()}`
-    },
-    [userName],
-  )
-  const cacheSong = useCallback(
-    (item: CacheItem): Song => {
-      const metadata = item.songInfo ?? {}
-      const image = [item.img, songImage(metadata), metadata.img, metadata.pic, metadata.picUrl].find(
-        value => typeof value === 'string' && value.trim(),
-      ) as string | undefined
-      return {
-        ...metadata,
-        id: item.id ?? metadata.id,
-        songmid: item.songmid ?? metadata.songmid ?? metadata.id,
-        name: item.name || metadata.name,
-        singer: item.singer || songArtist(metadata),
-        albumName: item.albumName || songAlbum(metadata),
-        source: item.source || metadata.source,
-        img: image,
-        size: item.size ?? songSizeValue(metadata),
-        quality: item.quality || metadata.quality,
-        url: cacheFileUrl(item),
-        cacheItem: item,
-      }
-    },
-    [cacheFileUrl],
-  )
-  const visibleCacheItems = useMemo(() => {
-    const needle = keyword.trim().toLocaleLowerCase()
-    const currentItems = cacheDataScope === (userName || '') ? cacheItems : []
-    return currentItems.filter(
-      item =>
-        (cacheFilter === 'all' || item.folder === cacheFilter) &&
-        (!needle ||
-          `${item.name} ${item.singer} ${item.albumName} ${item.filename}`.toLocaleLowerCase().includes(needle)),
-    )
-  }, [cacheDataScope, cacheFilter, cacheItems, keyword, userName])
-  const pageCount = Math.max(1, Math.ceil(visibleCacheItems.length / LOCAL_MUSIC_PAGE_SIZE))
+  const cacheFileUrl = useCallback((item: CacheItem) => localCacheFileUrl(item, userName), [userName])
+  const cacheSong = useCallback((item: CacheItem): Song => localCacheSong(item, userName), [userName])
+  const pageItems = useMemo(() => cachePage?.data ?? [], [cachePage])
+  const filteredCount = cachePage?.filtered ?? 0
+  const pageCount = Math.max(1, Math.ceil(filteredCount / LOCAL_MUSIC_PAGE_SIZE))
   const pageIndex = Math.min(page, pageCount - 1)
-  const pageItems = useMemo(
-    () => visibleCacheItems.slice(pageIndex * LOCAL_MUSIC_PAGE_SIZE, (pageIndex + 1) * LOCAL_MUSIC_PAGE_SIZE),
-    [pageIndex, visibleCacheItems],
-  )
-  const hasCacheDataForCurrentUser = cacheDataScope === (userName || '')
-  const cacheErrorForCurrentUser = cacheErrorScope === (userName || '') ? cacheError : ''
-  const allVisibleSelected =
-    visibleCacheItems.length > 0 && visibleCacheItems.every(item => selected.has(localCacheItemKey(item, userName)))
+  const selectionCount = selectAllMatching ? Math.max(0, filteredCount - excluded.size) : selected.size
+  const isItemSelected = (item: CacheItem) => {
+    const key = localCacheItemKey(item, userName)
+    return selectAllMatching ? !excluded.has(key) : selected.has(key)
+  }
+  const allVisibleSelected = pageItems.length > 0 && pageItems.every(isItemSelected)
   useEffect(() => {
     setPage(0)
-    setSelected(new Set())
+    setSelected(new Map())
+    setSelectAllMatching(false)
+    setExcluded(new Set())
   }, [cacheFilter, keyword])
-  const toggleSelected = (item: CacheItem) =>
+  const toggleSelected = (item: CacheItem) => {
+    if (selectAllMatching) {
+      const key = localCacheItemKey(item, userName)
+      setExcluded(current => {
+        const next = new Set(current)
+        if (next.has(key)) next.delete(key)
+        else next.add(key)
+        return next
+      })
+      return
+    }
     setSelected(current => {
-      const next = new Set(current)
+      const next = new Map(current)
       const key = localCacheItemKey(item, userName)
       if (next.has(key)) next.delete(key)
-      else next.add(key)
+      else next.set(key, item)
       return next
     })
+  }
   useEffect(() => {
     if (!batchMode) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       setBatchMode(false)
-      setSelected(new Set())
+      setSelected(new Map())
+      setSelectAllMatching(false)
+      setExcluded(new Set())
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [batchMode])
   const deleteSelected = async () => {
-    const items = visibleCacheItems
-      .filter(item => selected.has(localCacheItemKey(item, userName)))
-      .map(item => ({
-        filename: String(item.filename),
-        folder: String(item.folder),
-        location: item.location,
-        user: item.rawUsername,
-      }))
+    if (selectAllMatching) {
+      try {
+        const result = await playerApi.cacheRemoveFilter({
+          folder: cacheFilter,
+          query: debouncedKeyword,
+          sort: 'default',
+          exclude: [...excluded],
+          revision: cachePage?.revision ?? 0,
+        })
+        notify(`已删除 ${result.deletedCount ?? 0} 个本地文件`)
+        setConfirmOpen(false)
+        setSelected(new Map())
+        setSelectAllMatching(false)
+        setExcluded(new Set())
+        await loadCache()
+      } catch (error) {
+        notify(error instanceof Error ? error.message : '删除本地文件失败')
+      }
+      return
+    }
+    const items = [...selected.values()].map(item => ({
+      filename: String(item.filename),
+      folder: String(item.folder),
+      location: item.location,
+      user: item.rawUsername,
+    }))
     if (!items.length) return
     try {
       await playerApi.cacheRemove(items, userName || undefined)
       notify(`已删除 ${items.length} 个本地文件`)
       setConfirmOpen(false)
-      setSelected(new Set())
+      setSelected(new Map())
       await loadCache()
     } catch (error) {
       notify(error instanceof Error ? error.message : '删除本地文件失败')
     }
   }
-  const serverSongs = useMemo(() => visibleCacheItems.map(cacheSong), [cacheSong, visibleCacheItems])
+  const serverSongs = useMemo(() => pageItems.map(cacheSong), [cacheSong, pageItems])
   const cacheDuration = (item: CacheItem, song: Song): string => {
     const value = item.duration ?? item.interval ?? songDurationValue(item) ?? songDurationValue(song)
     if (typeof value === 'string' && value.includes(':')) return value
@@ -251,9 +289,11 @@ export function LocalMusicView() {
               aria-label="多选操作"
               onClick={() => {
                 setBatchMode(true)
-                setSelected(new Set())
+                setSelected(new Map())
+                setSelectAllMatching(false)
+                setExcluded(new Set())
               }}
-              disabled={!visibleCacheItems.length}
+              disabled={!pageItems.length}
             >
               <Icon name="list" />
             </Button>
@@ -273,8 +313,9 @@ export function LocalMusicView() {
               { value: 'music', label: '已下载' },
             ]}
             onChange={value => {
+              if (!isCacheFilter(value)) return
               setPage(0)
-              setCacheFilter(value as typeof cacheFilter)
+              setCacheFilter(value)
             }}
           />
         </div>
@@ -290,46 +331,46 @@ export function LocalMusicView() {
             aria-label="搜索本地音乐"
           />
         </label>
-        <Button onClick={() => void loadCache({ sync: true })} disabled={cacheLoading}>
-          <Icon name={cacheLoading ? 'spinner' : 'rotate'} />
-          刷新
+        <Button onClick={() => void startScan()} disabled={cacheScanning || cacheLoading}>
+          <Icon name={cacheScanning ? 'spinner' : 'rotate'} />
+          {cacheScanning ? `扫描 ${cacheScanStatus.scannedFiles ?? 0}` : '刷新'}
         </Button>
       </section>
       <section className="react-content-card t-bg-panel">
         <div className="react-section-heading">
           <div>
             <h2>
-              服务器音乐 <small>{visibleCacheItems.length} 首</small>
+              服务器音乐 <small>{filteredCount} 首</small>
             </h2>
             <p>缓存与明确下载的音乐共用现有服务器存储规则</p>
           </div>
         </div>
-        {cacheErrorForCurrentUser && hasCacheDataForCurrentUser && (
+        {cacheError && cachePage && (
           <p className="react-cache-refresh-error" role="status">
-            无法刷新本地音乐：{cacheErrorForCurrentUser}
+            无法刷新本地音乐：{cacheError}
           </p>
         )}
-        {!hasCacheDataForCurrentUser ? (
-          cacheErrorForCurrentUser ? (
+        {!cachePage ? (
+          cacheError ? (
             <p className="react-error" role="alert">
-              {cacheErrorForCurrentUser}
+              {cacheError}
             </p>
           ) : (
-            <Loading label="正在扫描本地音乐…" />
+            <Loading label="正在加载本地音乐…" />
           )
-        ) : visibleCacheItems.length ? (
+        ) : pageItems.length ? (
           <div className="react-song-table react-local-song-table">
             <ul className="react-song-list">
               {pageItems.map((item, offset) => {
                 const index = pageIndex * LOCAL_MUSIC_PAGE_SIZE + offset
-                const song = serverSongs[index]
+                const song = serverSongs[offset]
                 const key = localCacheItemKey(item, userName)
                 const album = songAlbum(song)
                 const sizeBytes = songSizeBytes(item.size ?? song)
                 return (
                   <li
                     className={`react-song-row react-local-cache-row ${batchMode ? 'is-selectable' : ''} ${
-                      selected.has(key) ? 'is-selected' : ''
+                      isItemSelected(item) ? 'is-selected' : ''
                     }`}
                     key={key}
                   >
@@ -339,7 +380,7 @@ export function LocalMusicView() {
                     <button
                       type="button"
                       className="react-song-main"
-                      aria-pressed={batchMode ? selected.has(key) : undefined}
+                      aria-pressed={batchMode ? isItemSelected(item) : undefined}
                       onClick={() => {
                         if (batchMode) {
                           toggleSelected(item)
@@ -353,7 +394,32 @@ export function LocalMusicView() {
                             user: item.rawUsername,
                           })
                           .catch(() => undefined)
-                        playSong(song, serverSongs, index)
+                        playSong(song, serverSongs, offset)
+                        const startedKey = songKey(song)
+                        void playerApi
+                          .localQueueSnapshot({
+                            folder: cacheFilter,
+                            query: debouncedKeyword,
+                            sort: 'default',
+                            revision: cachePage?.revision ?? 0,
+                          })
+                          .then(result => {
+                            const snapshot = result.data
+                            const current = usePlaybackStore.getState().currentSong
+                            if (!snapshot || !current || songKey(current) !== startedKey) return
+                            attachRemoteQueue({
+                              token: snapshot.token,
+                              total: snapshot.total,
+                              pageSize: snapshot.pageSize,
+                              revision: snapshot.revision,
+                              baseOffset: pageIndex * LOCAL_MUSIC_PAGE_SIZE,
+                              loading: false,
+                            })
+                          })
+                          .catch(() => {
+                            const current = usePlaybackStore.getState().currentSong
+                            if (current && songKey(current) === startedKey) attachRemoteQueue(null)
+                          })
                       }}
                     >
                       <SafeImage src={songImage(song)} width="48" height="48" loading="lazy" alt="" />
@@ -407,26 +473,41 @@ export function LocalMusicView() {
         )}
         {batchMode && (
           <SelectionDock
-            count={selected.size}
-            allSelected={allVisibleSelected}
-            canSelectAll={visibleCacheItems.length > 0}
-            onToggleAll={() =>
-              setSelected(
-                allVisibleSelected
-                  ? new Set()
-                  : new Set(visibleCacheItems.map(item => localCacheItemKey(item, userName))),
-              )
-            }
+            count={selectionCount}
+            allSelected={selectAllMatching}
+            canSelectAll={pageItems.length > 0}
+            selectAllLabel={allVisibleSelected ? '全选全部' : '全选'}
+            onToggleAll={() => {
+              if (selectAllMatching) {
+                setSelectAllMatching(false)
+                setExcluded(new Set())
+                setSelected(new Map())
+                return
+              }
+              if (allVisibleSelected) {
+                setSelectAllMatching(true)
+                setSelected(new Map())
+                setExcluded(new Set())
+                return
+              }
+              setSelected(current => {
+                const next = new Map(current)
+                for (const item of pageItems) next.set(localCacheItemKey(item, userName), item)
+                return next
+              })
+            }}
             onClose={() => {
               setBatchMode(false)
-              setSelected(new Set())
+              setSelected(new Map())
+              setSelectAllMatching(false)
+              setExcluded(new Set())
             }}
           >
             <button
               type="button"
               className="react-selection-action is-danger"
               onClick={() => setConfirmOpen(true)}
-              disabled={!selected.size}
+              disabled={!selectionCount}
             >
               <Icon name="trash" />
               <span>删除</span>
@@ -434,7 +515,7 @@ export function LocalMusicView() {
           </SelectionDock>
         )}
         <Modal open={confirmOpen} title="删除本地音乐" onClose={() => setConfirmOpen(false)}>
-          <p>确定删除选中的 {selected.size} 个服务器文件吗？该操作会同时清理关联歌词、封面与缓存索引。</p>
+          <p>确定删除选中的 {selectionCount} 个服务器文件吗？该操作会同时清理关联歌词、封面与缓存索引。</p>
           <div className="react-dialog-actions">
             <Button onClick={() => setConfirmOpen(false)}>取消</Button>
             <Button variant="danger" onClick={() => void deleteSelected()}>

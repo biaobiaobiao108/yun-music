@@ -10,7 +10,7 @@ import {
   usePlayerUiStore,
   useSettingsStore,
 } from './store'
-import { sameSong, songArtist, songImage, songKey, songTitle } from './types'
+import { songArtist, songImage, songKey, songTitle } from './types'
 import { buildCachePlaybackUrl, extractRemotePlaybackUrl, parseCachePlaybackUrl } from './media_url'
 import { getSessionGeneration } from './session'
 
@@ -346,28 +346,14 @@ export function PlayerFooterBar({
       // the source again.
       if (!cachedItem) {
         try {
-          const listed = await playerApi.cacheList(userName || undefined)
+          const checked = await playerApi.cacheCheck(currentSong)
           if (!isCurrentSession()) return
-          const items = listed.data ?? []
-          const matches = items.filter(item => {
-            if (item.songInfo && sameSong(item.songInfo, currentSong)) return true
-            return (
-              String(item.songmid ?? '') !== '' &&
-              String(item.songmid ?? '') === String(currentSong.songmid ?? currentSong.id ?? '') &&
-              String(item.source || '') === String(currentSong.source || '')
-            )
-          })
-          // Prefer a private cache entry when both folders contain the same
-          // song so the server can finish the move and clean old duplicates.
-          const match =
-            matches.find(item => String(item.folder) === 'cache') ??
-            matches.find(item => String(item.folder) === 'music')
-          if (match)
+          if (checked.exists && checked.filename)
             cachedItem = {
-              filename: String(match.filename),
-              folder: String(match.folder || 'cache') as 'cache' | 'music',
-              username: String(match.rawUsername || match.username || userName || '_open').trim() || '_open',
-              location: match.location,
+              filename: checked.filename,
+              folder: checked.folder === 'music' ? 'music' : 'cache',
+              username: checked.foundIn || userName || '_open',
+              location: checked.location,
             }
         } catch {
           // A cache index read is an optimization. The already-resolved source

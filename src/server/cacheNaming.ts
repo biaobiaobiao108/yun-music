@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { indexManager } from './cacheIndex'
+import { getCacheLocation, indexManager } from './cacheIndex'
 import { normalizeCacheUsername } from './cachePaths'
 
 export const CACHE_NAMING_PATTERNS = {
@@ -137,7 +137,14 @@ export const getFileName = (songInfo: any, quality?: string, isOnlyDownload?: bo
   if (username && currentNamingPattern !== CACHE_NAMING_PATTERNS.STANDARD) {
     const folder: 'cache' | 'music' = isOnlyDownload ? 'music' : 'cache'
     const normalizedUsername = normalizeCacheUsername(username)
-    const existingItems = indexManager.getAll(normalizedUsername, folder)
+    const existingItems = indexManager.findByMetadata(
+      normalizedUsername,
+      getCacheLocation(),
+      q,
+      nameStr,
+      singerStr,
+      folder,
+    )
 
     const normalizedName = nameStr.toLowerCase()
     const normalizedSinger = singerStr.toLowerCase()

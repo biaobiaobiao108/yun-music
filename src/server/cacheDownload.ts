@@ -151,9 +151,7 @@ export const downloadAndCache = async (
       const owner = result.foundIn || requestedOwner
       if (owner === requestedOwner) {
         await withCachePostProcess(signal, 'existing cache', async () => {
-          const physicalItem = indexManager
-            .getAll(owner, targetFolder, result.location)
-            .find(item => item.filename === result.filename)
+          const physicalItem = indexManager.findByFilename(owner, result.filename, targetFolder, result.location)
           const unbind = bindCacheProgress(
             owner,
             physicalItem?.id || normalizeSongId(songInfo),
@@ -174,9 +172,7 @@ export const downloadAndCache = async (
               signal,
             )
             if (signal?.aborted) throw new Error('Aborted')
-            const existing = indexManager
-              .getAll(owner, targetFolder, result.location)
-              .find(item => item.filename === result.filename)
+            const existing = indexManager.findByFilename(owner, result.filename, targetFolder, result.location)
             if (existing)
               await reconcileCacheItemFromDisk(owner, targetFolder, existing, existingPath, undefined, result.location)
           } finally {
@@ -232,9 +228,10 @@ export const downloadAndCache = async (
             )
             if (signal?.aborted) throw new Error('Aborted')
             const normalizedUsername = normalizeCacheUsername(username)
-            const existing = indexManager
-              .getAll(normalizedUsername, 'music')
-              .find(item => item.filename === musicResult.filename)
+            const existing =
+              typeof musicResult.filename === 'string'
+                ? indexManager.findByFilename(normalizedUsername, musicResult.filename, 'music', musicResult.location)
+                : undefined
             if (existing)
               await reconcileCacheItemFromDisk(
                 normalizedUsername,
@@ -629,9 +626,12 @@ export const downloadAndCache = async (
                   signal,
                   downloadLocation,
                 )
-                const finalizedItem = indexManager
-                  .getAll(normalizedUsername, folderType, downloadLocation)
-                  .find(item => item.filename === finalBaseName + ext)
+                const finalizedItem = indexManager.findByFilename(
+                  normalizedUsername,
+                  finalBaseName + ext,
+                  folderType,
+                  downloadLocation,
+                )
                 if (finalizedItem)
                   await reconcileCacheItemFromDisk(
                     normalizedUsername,

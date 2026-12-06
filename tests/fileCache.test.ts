@@ -1305,6 +1305,9 @@ describe('File Cache Path Traversal Defense', () => {
         },
         'cache',
       )
+      for (let index = 0; index < 100; index++) {
+        fs.writeFileSync(path.join(cacheDir, `filler-${index}.mp3`), Buffer.from('filler'))
+      }
 
       ;(globalThis as any).setImmediate = (callback: (...args: any[]) => void, ...args: any[]) =>
         originalSetImmediate(() => {

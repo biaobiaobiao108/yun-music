@@ -23,6 +23,7 @@ const createCacheEventsStream = (
   let closed = false
   let heartbeat: ReturnType<typeof setInterval> | null = null
   let cacheChangeTimer: ReturnType<typeof setTimeout> | null = null
+  let latestCacheRevision = 0
   let pendingQueueEvent: Uint8Array | null = null
   let pendingCacheEvent: Uint8Array | null = null
   let unsubscribeQueue = () => {}
@@ -89,11 +90,13 @@ const createCacheEventsStream = (
       request.signal.addEventListener('abort', close, { once: true })
       send('ready', { at: Date.now() })
       unsubscribeQueue = serverDownloadQueue.subscribe(username, tasks => send('queue', { tasks, at: Date.now() }))
-      unsubscribeCache = fileCache.subscribeCacheChanges(changedUsername => {
-        if (changedUsername !== username || closed || cacheChangeTimer) return
+      unsubscribeCache = fileCache.subscribeCacheChanges((changedUsername, revision) => {
+        if (changedUsername !== username || closed) return
+        latestCacheRevision = Math.max(latestCacheRevision, revision)
+        if (cacheChangeTimer) return
         cacheChangeTimer = setTimeout(() => {
           cacheChangeTimer = null
-          send('cache', { at: Date.now() })
+          send('cache', { at: Date.now(), revision: latestCacheRevision })
         }, 100)
         ;(cacheChangeTimer as any)?.unref?.()
       })

@@ -1,8 +1,6 @@
 import { getConfig, getDataPath } from '@/runtime/appContext'
 import fs from 'fs'
 import path from 'path'
-import { NativeLruCache } from '@/utils/nativeLru'
-import { walkCacheFilesAsync } from './cacheFileWalker'
 import { CACHE_ROOTS, getCacheLocations, indexManager } from './cacheIndex'
 import type { CacheStatsSummary } from './cacheIndex'
 import { scheduleCacheIndexSync } from './cacheIndexSync'
@@ -53,8 +51,6 @@ const GLOBAL_STATS_TTL = 10 * 1000
 
 export const invalidateGlobalCacheStats = () => {
   lastGlobalStatsTime = 0
-  displayStatsGeneration++
-  cachedDisplayStats.clear()
 }
 
 const scanGlobalCacheStats = (): CacheStatsSummary => {
@@ -172,118 +168,15 @@ export const getGlobalCacheStats = (): CacheStatsSummary => {
 
 export const CACHE_SIZE_EXTENSIONS = new Set([...CACHE_AUDIO_EXTENSIONS, '.lrc'])
 
-const CACHE_STATS_REFRESH_TTL_MS = 10 * 1000
-const cachedDisplayStats = new NativeLruCache<string, { stats: CacheStatsSummary; refreshedAt: number }>({ max: 2048 })
-const displayStatsRefreshes = new Map<string, Promise<void>>()
-let displayStatsGeneration = 0
-
-const createEmptyCacheStats = (): CacheStatsSummary => ({
-  cache: { totalSize: 0, fileCount: 0 },
-  music: { totalSize: 0, fileCount: 0 },
-  totalSize: 0,
-  fileCount: 0,
-})
-
-const getStatsRoots = (username?: string): Array<{ folder: 'cache' | 'music'; dir: string }> => {
-  const roots: Array<{ folder: 'cache' | 'music'; dir: string }> = []
-  for (const location of getCacheLocations()) {
-    for (const folder of ['cache', 'music'] as const) {
-      const dir = username
-        ? getCacheDir(username, folder === 'music', location, false)
-        : location === CACHE_ROOTS.DATA
-          ? path.join(getDataPath() || process.env.DATA_PATH || path.join(process.cwd(), 'data'), folder)
-          : path.join(getRootPath(), folder)
-      roots.push({ folder, dir })
-    }
-  }
-  return roots
-}
-
-/** Slow, exact disk scan used off the request path and by quota enforcement. */
-const scanCacheStatsAsync = async (username?: string): Promise<CacheStatsSummary> => {
-  const result = createEmptyCacheStats()
-  const seenRoots = new Set<string>()
-
-  for (const { folder, dir } of getStatsRoots(username)) {
-    const resolvedRoot = path.resolve(dir)
-    if (seenRoots.has(resolvedRoot)) continue
-    seenRoots.add(resolvedRoot)
-
-    for await (const filePath of walkCacheFilesAsync(dir)) {
-      if (!CACHE_SIZE_EXTENSIONS.has(path.extname(filePath).toLowerCase())) continue
-      try {
-        const stats = await fs.promises.stat(filePath)
-        if (!stats.isFile()) continue
-        result[folder].totalSize += stats.size
-        result.totalSize += stats.size
-        if (path.extname(filePath).toLowerCase() !== '.lrc') {
-          result[folder].fileCount++
-          result.fileCount++
-        }
-      } catch (error: any) {
-        if (error?.code !== 'ENOENT') console.error(`[fileCache] failed to read cache size: ${filePath}`, error)
-      }
-    }
-  }
-  return result
-}
-
-const scheduleDisplayStatsRefresh = (key: string, username?: string): void => {
-  if (displayStatsRefreshes.has(key)) return
-  const generation = displayStatsGeneration
-  const refresh = scanCacheStatsAsync(username)
-    .then(stats => {
-      if (generation === displayStatsGeneration) {
-        cachedDisplayStats.set(key, { stats, refreshedAt: Date.now() })
-        if (key === 'global') {
-          lastGlobalStats = stats
-          lastGlobalStatsTime = Date.now()
-        }
-      }
-    })
-    .catch(error => {
-      console.error(`[fileCache] cache stats refresh failed${username ? ` for ${username}` : ''}:`, error)
-    })
-    .finally(() => {
-      if (displayStatsRefreshes.get(key) === refresh) displayStatsRefreshes.delete(key)
-    })
-  displayStatsRefreshes.set(key, refresh)
-}
-
-/**
- * Display-only stats: serve a recent disk scan or the SQLite aggregate, then
- * refresh from disk asynchronously. Cache limits use the exact async scan.
- */
+/** Display-only stats come from indexed file sizes; quota checks use the exact scan. */
 export const getCachedCacheStats = (username?: string): CacheStatsSummary => {
   const normalizedUsername = normalizeCacheUsername(username)
-  const key = `user:${normalizedUsername}`
-  let cached = cachedDisplayStats.get(key)
-  if (!cached) {
-    cached = { stats: indexManager.getStats(normalizedUsername).stats, refreshedAt: 0 }
-    cachedDisplayStats.set(key, cached)
-  }
-  if (Date.now() - cached.refreshedAt >= CACHE_STATS_REFRESH_TTL_MS) {
-    scheduleCacheIndexSync(normalizedUsername)
-    scheduleDisplayStatsRefresh(key, normalizedUsername)
-  }
-  return cached.stats
+  return indexManager.getStats(normalizedUsername).stats
 }
 
 /** Display-only global stats; the SQLite aggregate avoids a cold disk scan. */
 export const getCachedGlobalCacheStats = (): CacheStatsSummary => {
-  let cached = cachedDisplayStats.get('global')
-  if (!cached) {
-    cached = { stats: indexManager.getStats().stats, refreshedAt: 0 }
-    cachedDisplayStats.set('global', cached)
-  }
-  if (Date.now() - cached.refreshedAt >= CACHE_STATS_REFRESH_TTL_MS) {
-    scheduleCacheIndexSync('_open')
-    for (const user of getConfig().users || []) {
-      if (user?.name) scheduleCacheIndexSync(user.name)
-    }
-    scheduleDisplayStatsRefresh('global')
-  }
-  return cached.stats
+  return indexManager.getStats().stats
 }
 
 export const getCacheFilesRecursively = (root: string): string[] => {

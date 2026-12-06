@@ -13,6 +13,7 @@ export const removeCacheFile = (
   requestedFolder?: CacheFolder,
   requestedLocation?: string,
   knownItem?: CacheItem,
+  notifyChanges = true,
 ): RemoveCacheFileResult => {
   if (!filename || typeof filename !== 'string') throw new Error('Invalid filename')
   if (requestedFolder && requestedFolder !== 'cache' && requestedFolder !== 'music') throw new Error('Invalid folder')
@@ -75,9 +76,9 @@ export const removeCacheFile = (
   const item =
     knownItem?.filename === filename
       ? knownItem
-      : indexManager.getAll(normalizedUsername, folder, location).find(i => i.filename === filename)
-  if (item) indexManager.remove(normalizedUsername, item.id, folder, item.quality, location)
-  invalidateCacheListSync(normalizedUsername)
+      : indexManager.findByFilename(normalizedUsername, filename, folder, location)
+  if (item) indexManager.remove(normalizedUsername, item.id, folder, item.quality, location, notifyChanges)
+  if (notifyChanges) invalidateCacheListSync(normalizedUsername)
 
   // Cover cache is shared by filename. Preserve it while the same relative
   // file still exists in any other cache/download location.
@@ -132,12 +133,10 @@ export const markCachePlayback = (
   if (matches.length === 0) return false
 
   const { folder, location } = matches[0]
-  const item = indexManager
-    .getAll(normalizedUsername, folder, location)
-    .find(candidate => candidate.filename === filename)
+  const item = indexManager.findByFilename(normalizedUsername, filename, folder, location)
   if (!item) return false
 
   item.lastPlayedAt = Date.now()
-  indexManager.update(normalizedUsername, item, folder, location)
+  indexManager.update(normalizedUsername, item, folder, location, false, false)
   return true
 }

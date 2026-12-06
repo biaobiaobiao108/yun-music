@@ -5,11 +5,12 @@ type CacheEventsOptions = {
   enabled: boolean
   user?: string
   onQueue?: (tasks: CacheTask[]) => void
-  onCache?: () => void
+  onCache?: (revision: number) => void
 }
 
 type CacheEventPayload = {
   tasks?: CacheTask[]
+  revision?: number
 }
 
 const readPayload = (event: Event): CacheEventPayload => {
@@ -48,8 +49,9 @@ export function useCacheEvents({ enabled, user, onQueue, onCache }: CacheEventsO
       const tasks = readPayload(event).tasks
       if (!disposed && Array.isArray(tasks)) handlersRef.current.onQueue?.(tasks)
     })
-    source.addEventListener('cache', () => {
-      if (!disposed) handlersRef.current.onCache?.()
+    source.addEventListener('cache', event => {
+      const revision = Number(readPayload(event).revision)
+      if (!disposed && Number.isFinite(revision)) handlersRef.current.onCache?.(revision)
     })
 
     return () => {

@@ -258,9 +258,7 @@ export const promoteCacheFile = async (
   if (requestedLocation && requestedLocation !== CACHE_ROOTS.DATA && requestedLocation !== CACHE_ROOTS.ROOT)
     return { successCount: 0, failCount: 1, moved: [] }
   for (const location of requestedLocation ? [requestedLocation] : getCacheLocations()) {
-    const item = indexManager
-      .getAll(normalizedSource, sourceFolder, location)
-      .find(entry => entry.filename === filename)
+    const item = indexManager.findByFilename(normalizedSource, filename, sourceFolder, location)
     if (!item) continue
     if (isCacheEntryProcessing(item.id, item.quality, normalizedSource))
       return { successCount: 0, failCount: 1, moved: [] }
@@ -270,16 +268,12 @@ export const promoteCacheFile = async (
     const sourcePath = resolveCacheRelativePath(sourceDir, filename)
     const targetPath = resolveCacheRelativePath(targetDir, filename)
     if (!sourcePath || !targetPath || !fs.existsSync(sourcePath)) continue
-    const activeTarget = indexManager
-      .getAll(normalizedTarget, 'music', location)
-      .find(entry => entry.filename === filename)
+    const activeTarget = indexManager.findByFilename(normalizedTarget, filename, 'music', location)
     if (activeTarget && isCacheEntryProcessing(activeTarget.id, activeTarget.quality, normalizedTarget))
       return { successCount: 0, failCount: 1, moved: [] }
 
     if (fs.existsSync(targetPath)) {
-      const targetItem = indexManager
-        .getAll(normalizedTarget, 'music', location)
-        .find(entry => entry.filename === filename)
+      const targetItem = indexManager.findByFilename(normalizedTarget, filename, 'music', location)
       if (targetItem)
         return { successCount: 1, failCount: 0, moved: [{ filename, from: sourceFolder, to: 'music' as CacheFolder }] }
       return { successCount: 0, failCount: 1, moved: [] }
@@ -291,9 +285,7 @@ export const promoteCacheFile = async (
         await fs.promises.copyFile(sourcePath, targetPath, fs.constants.COPYFILE_EXCL)
       } catch (copyError: any) {
         if (copyError?.code === 'EEXIST') {
-          const targetItem = indexManager
-            .getAll(normalizedTarget, 'music', location)
-            .find(entry => entry.filename === filename)
+          const targetItem = indexManager.findByFilename(normalizedTarget, filename, 'music', location)
           if (targetItem)
             return {
               successCount: 1,
@@ -407,8 +399,7 @@ export const switchBaseLocation = async (filenames: string[], username: string |
     let item: CacheItem | null = null
 
     for (const folder of folders) {
-      const items = indexManager.getAll(normalizedUsername, folder, sourceLoc)
-      const found = items.find(i => i.filename === filename)
+      const found = indexManager.findByFilename(normalizedUsername, filename, folder, sourceLoc)
       if (found) {
         sourceFolder = folder
         item = found
@@ -422,9 +413,7 @@ export const switchBaseLocation = async (filenames: string[], username: string |
     }
 
     const sourceDir = getLocalDir(sourceFolder, sourceLoc)
-    const targetItem = indexManager
-      .getAll(normalizedUsername, sourceFolder, targetLoc)
-      .find(entry => entry.filename === filename)
+    const targetItem = indexManager.findByFilename(normalizedUsername, filename, sourceFolder, targetLoc)
     if (
       isCacheEntryProcessing(item.id, item.quality, normalizedUsername) ||
       (targetItem && isCacheEntryProcessing(targetItem.id, targetItem.quality, normalizedUsername))

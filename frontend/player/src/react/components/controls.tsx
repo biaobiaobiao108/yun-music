@@ -49,6 +49,7 @@ export function SelectionDock({
   onClose,
   children,
   label = '已选歌曲操作',
+  selectAllLabel = '全选',
 }: {
   count: number
   allSelected: boolean
@@ -58,6 +59,7 @@ export function SelectionDock({
   onClose: () => void
   children?: ReactNode
   label?: string
+  selectAllLabel?: string
 }) {
   return (
     <div className="react-selection-dock" role="toolbar" aria-label={label}>
@@ -69,7 +71,7 @@ export function SelectionDock({
       <span className="react-selection-divider" aria-hidden="true" />
       <button type="button" className="react-selection-action" onClick={onToggleAll} disabled={!canSelectAll || busy}>
         <Icon name={allSelected ? 'xmark' : 'check'} />
-        <span>{allSelected ? '取消全选' : '全选'}</span>
+        <span>{allSelected ? '取消全选' : selectAllLabel}</span>
       </button>
       {children}
       <button type="button" className="react-selection-close" aria-label="退出多选" onClick={onClose} disabled={busy}>

@@ -7,9 +7,16 @@ import { assertSafePathSegment } from '@/utils/pathSecurity'
 import {
   BACKUP_MISSING_COLUMNS,
   DATABASE_BACKUP_TABLES,
+  DATABASE_VERSION,
   OPTIONAL_DATABASE_BACKUP_TABLES,
   SUPPORTED_DATABASE_VERSIONS,
+  backfillCacheQueryColumns,
   cacheMetadataKeys,
+  ensureCacheIndexStats,
+  ensureCacheQueryColumns,
+  ensureCacheSearchSchema,
+  rebuildCacheIndexStats,
+  rebuildCacheSearchIndex,
   readLegacyCurrentSettings,
   runDatabaseMigrations,
 } from './migrations'
@@ -174,25 +181,54 @@ export const initDatabase = (customDbPath?: string): Database => {
       lyric_size INTEGER NOT NULL DEFAULT 0,
       name_key TEXT NOT NULL DEFAULT '',
       singer_key TEXT NOT NULL DEFAULT '',
+      filename TEXT NOT NULL DEFAULT '',
+      filename_key TEXT NOT NULL DEFAULT '',
+      album_key TEXT NOT NULL DEFAULT '',
+      source_key TEXT NOT NULL DEFAULT '',
+      mtime_ms INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (location, user_name, folder, song_id, quality)
+    );
+  `)
+  db.run(`
+    CREATE TABLE IF NOT EXISTS cache_index_revision (
+      user_name TEXT PRIMARY KEY,
+      revision INTEGER NOT NULL DEFAULT 0
     );
   `)
   // The primary key already starts with these four columns; a second copy
   // adds write and storage cost without improving the cache lookup prefix.
   db.run('DROP INDEX IF EXISTS idx_cache_query;')
+  db.run('DROP INDEX IF EXISTS idx_cache_stats;')
+  db.run('DROP INDEX IF EXISTS idx_cache_pending_metadata;')
+  db.run('DROP INDEX IF EXISTS idx_cache_sub_path;')
 
+  const queryColumnsAdded = ensureCacheQueryColumns(db)
   runDatabaseMigrations(db, currentVersion)
+  if (queryColumnsAdded && currentVersion === DATABASE_VERSION) backfillCacheQueryColumns(db)
+  ensureCacheSearchSchema(db)
+  ensureCacheIndexStats(db)
+  const hasCacheRows = Boolean(db.query<{ present: number }, []>('SELECT 1 AS present FROM cache_index LIMIT 1').get())
+  const hasStatsRows = Boolean(
+    db.query<{ present: number }, []>('SELECT 1 AS present FROM cache_index_stats LIMIT 1').get(),
+  )
+  if (hasCacheRows && !hasStatsRows) rebuildCacheIndexStats(db)
   // A v8 -> v9 upgrade can leave individual legacy keys behind when their JSON
   // is malformed or an import fails. Retry in the same startup as well, while
   // preserving every key that was not imported completely.
   retryLegacyMusicLibraryImport(db)
   db.run(
-    'CREATE INDEX IF NOT EXISTS idx_cache_stats ON cache_index(user_name, folder, location, audio_size, lyric_size);',
-  )
-  db.run(
     'CREATE INDEX IF NOT EXISTS idx_cache_metadata_match ON cache_index(location, user_name, quality, name_key, singer_key, folder, song_id)',
   )
-
+  db.run('CREATE INDEX IF NOT EXISTS idx_cache_filename_lookup ON cache_index(user_name, folder, location, filename);')
+  db.run(
+    'CREATE INDEX IF NOT EXISTS idx_cache_name_page ON cache_index(user_name, folder, location, name_key, song_id, quality);',
+  )
+  db.run(
+    'CREATE INDEX IF NOT EXISTS idx_cache_time_page ON cache_index(user_name, folder, location, mtime_ms, song_id, quality);',
+  )
+  db.run(
+    'CREATE INDEX IF NOT EXISTS idx_cache_default_page ON cache_index(user_name, folder, location, song_id, quality);',
+  )
   dbInstance = db
   activeDbPath = dbPath
   return db
@@ -344,7 +380,10 @@ export const restoreDatabaseBackupCopy = (sourcePath: string): void => {
           columns: backupColumns.filter(
             column =>
               targetColumns.includes(column) &&
-              (table !== 'cache_index' || !['name_key', 'singer_key'].includes(column)),
+              (table !== 'cache_index' ||
+                !['name_key', 'singer_key', 'filename', 'filename_key', 'album_key', 'source_key', 'mtime_ms'].includes(
+                  column,
+                )),
           ),
         }
       })
@@ -418,12 +457,16 @@ export const restoreDatabaseBackupCopy = (sourcePath: string): void => {
       }
       importLegacyMusicLibraryInTransaction(target)
       importLegacyPlayHistoryInTransaction(target)
+      target.run('DELETE FROM cache_index_revision')
       // Sessions from a historical backup must not revive logged-out credentials.
       target.run('DELETE FROM user_sessions')
       target.run('DELETE FROM player_sessions')
       target.run('DELETE FROM admin_sessions')
       target.run('DELETE FROM login_failures')
     })()
+    backfillCacheQueryColumns(target)
+    rebuildCacheSearchIndex(target)
+    rebuildCacheIndexStats(target)
   } finally {
     source.close()
   }

@@ -102,7 +102,7 @@ describe('cache list user scope', () => {
     }
   })
 
-  test('only lets administrators request paged storage with the specified folder', async () => {
+  test('lets administrators request paged storage with the specified folder', async () => {
     const load = spyOn(fileCache, 'getCachePage').mockReturnValue({
       data: [],
       page: 1,
@@ -110,6 +110,9 @@ describe('cache list user scope', () => {
       total: 102,
       filtered: 102,
       size: 340,
+      counts: { all: 102, cache: 0, music: 102 },
+      filteredCounts: { all: 102, cache: 0, music: 102 },
+      revision: 1,
     })
     try {
       const url = 'http://localhost/api/music/cache/list?user=all&folder=music&page=1&query=Track&sort=name-asc'
@@ -122,9 +125,234 @@ describe('cache list user scope', () => {
       )
       expect(result.status).toBe(200)
       expect(await result.json()).toMatchObject({ data: [], page: 1, total: 102 })
-      expect(load).toHaveBeenCalledWith(undefined, { folder: 'music', page: 1, query: 'Track', sort: 'name-asc' })
+      expect(load).toHaveBeenCalledWith(undefined, {
+        folder: 'music',
+        page: 1,
+        pageSize: 100,
+        query: 'Track',
+        sort: 'name-asc',
+      })
     } finally {
       load.mockRestore()
+    }
+  })
+
+  test('lets an authenticated user page their own local music without administrator access', async () => {
+    const load = spyOn(fileCache, 'getCachePage').mockReturnValue({
+      data: [],
+      page: 0,
+      pageSize: 100,
+      total: 0,
+      filtered: 0,
+      size: 0,
+      counts: { all: 0, cache: 0, music: 0 },
+      filteredCounts: { all: 0, cache: 0, music: 0 },
+      revision: 0,
+    })
+    try {
+      const response = await createCacheRouter().handle(
+        new Request('http://localhost/api/music/cache/list?folder=all&page=0&pageSize=100&query=', {
+          headers: { cookie: `lx_user_session=${sessionId}` },
+        }),
+      )
+      expect(response.status).toBe(200)
+      expect(load).toHaveBeenCalledWith(username, {
+        folder: 'all',
+        page: 0,
+        pageSize: 100,
+        query: '',
+        sort: '',
+      })
+    } finally {
+      load.mockRestore()
+    }
+  })
+
+  test('creates and pages a revision-bound local playback queue', async () => {
+    fileCache.indexManager.update(
+      username,
+      {
+        id: 'queue-song',
+        name: 'Queue Song',
+        singer: 'Singer',
+        albumName: '',
+        source: 'wy',
+        quality: 'flac',
+        filename: 'queue-song.flac',
+        folder: 'music',
+        mtime: 1,
+        size: 10,
+        ext: 'flac',
+      },
+      'music',
+      'root',
+    )
+    const revision = fileCache.indexManager.getRevision([username])
+    const router = createCacheRouter()
+    const snapshotResponse = await router.handle(
+      new Request('http://localhost/api/music/cache/local/queue-snapshot', {
+        method: 'POST',
+        headers: {
+          cookie: `lx_user_session=${sessionId}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ folder: 'all', query: '', sort: 'default', revision }),
+      }),
+    )
+    expect(snapshotResponse.status).toBe(200)
+    const snapshot = (await snapshotResponse.json()) as { data?: { token?: string } }
+    expect(typeof snapshot.data?.token).toBe('string')
+
+    const pageResponse = await router.handle(
+      new Request(
+        `http://localhost/api/music/cache/local/queue?token=${encodeURIComponent(snapshot.data!.token!)}&page=0`,
+        { headers: { cookie: `lx_user_session=${sessionId}` } },
+      ),
+    )
+    expect(pageResponse.status).toBe(200)
+    expect(await pageResponse.json()).toMatchObject({
+      data: {
+        data: [{ id: 'queue-song', rawUsername: username }],
+        page: 0,
+      },
+    })
+  })
+
+  test('removes the current filtered local music set and honors explicit exclusions', async () => {
+    const keyFor = (filename: string) => `${username}:root:music:${filename}`
+    const page = {
+      data: [
+        {
+          id: 'first',
+          name: 'First',
+          singer: 'Singer',
+          albumName: '',
+          source: 'wy',
+          quality: 'mp3',
+          filename: 'first.mp3',
+          folder: 'music' as const,
+          location: 'root' as const,
+          username,
+          rawUsername: username,
+          mtime: 1,
+          size: 10,
+          ext: 'mp3',
+        },
+        {
+          id: 'second',
+          name: 'Second',
+          singer: 'Singer',
+          albumName: '',
+          source: 'wy',
+          quality: 'mp3',
+          filename: 'second.mp3',
+          folder: 'music' as const,
+          location: 'root' as const,
+          username,
+          rawUsername: username,
+          mtime: 1,
+          size: 10,
+          ext: 'mp3',
+        },
+        {
+          id: 'third',
+          name: 'Third',
+          singer: 'Singer',
+          albumName: '',
+          source: 'wy',
+          quality: 'mp3',
+          filename: 'third.mp3',
+          folder: 'music' as const,
+          location: 'root' as const,
+          username,
+          rawUsername: username,
+          mtime: 1,
+          size: 10,
+          ext: 'mp3',
+        },
+      ],
+      page: 0,
+      pageSize: 200,
+      total: 3,
+      filtered: 3,
+      size: 30,
+      counts: { all: 3, cache: 0, music: 3 },
+      filteredCounts: { all: 3, cache: 0, music: 3 },
+      revision: 7,
+    }
+    const getPage = spyOn(fileCache, 'getCachePage')
+      .mockReturnValueOnce(page)
+      .mockReturnValue({ ...page, data: [], filtered: 0 })
+    const remove = spyOn(fileCache, 'removeCacheFile').mockImplementation((_filename, _user, folder) => ({
+      deleted: true,
+      folder: folder || 'music',
+    }))
+    try {
+      const response = await createCacheRouter().handle(
+        new Request('http://localhost/api/music/cache/remove-filter', {
+          method: 'POST',
+          headers: {
+            cookie: `lx_user_session=${sessionId}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            folder: 'music',
+            query: '',
+            sort: 'default',
+            exclude: [keyFor('second.mp3')],
+            revision: 7,
+          }),
+        }),
+      )
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ success: true, deletedCount: 2, failedCount: 0 })
+      expect(remove).toHaveBeenCalledWith('first.mp3', username, 'music', 'root', expect.anything(), false)
+      expect(remove).toHaveBeenCalledWith('third.mp3', username, 'music', 'root', expect.anything(), false)
+      expect(remove).not.toHaveBeenCalledWith(
+        'second.mp3',
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+      )
+    } finally {
+      getPage.mockRestore()
+      remove.mockRestore()
+    }
+  })
+
+  test('rejects filtered removal when the list revision changed', async () => {
+    const getPage = spyOn(fileCache, 'getCachePage').mockReturnValue({
+      data: [],
+      page: 0,
+      pageSize: 200,
+      total: 0,
+      filtered: 0,
+      size: 0,
+      counts: { all: 0, cache: 0, music: 0 },
+      filteredCounts: { all: 0, cache: 0, music: 0 },
+      revision: 8,
+    })
+    const remove = spyOn(fileCache, 'removeCacheFile')
+    try {
+      const response = await createCacheRouter().handle(
+        new Request('http://localhost/api/music/cache/remove-filter', {
+          method: 'POST',
+          headers: {
+            cookie: `lx_user_session=${sessionId}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ folder: 'music', query: '', sort: 'default', exclude: [], revision: 7 }),
+        }),
+      )
+
+      expect(response.status).toBe(409)
+      expect(remove).not.toHaveBeenCalled()
+    } finally {
+      getPage.mockRestore()
+      remove.mockRestore()
     }
   })
 
@@ -411,8 +639,8 @@ describe('cache list user scope', () => {
       const data = await response.json()
       expect(data.success).toBe(true)
       expect(data.deletedCount).toBe(2)
-      expect(removeCacheFile).toHaveBeenCalledWith('song1.mp3', 'user1', 'cache')
-      expect(removeCacheFile).toHaveBeenCalledWith('song2.mp3', '_open', 'music')
+      expect(removeCacheFile).toHaveBeenCalledWith('song1.mp3', 'user1', 'cache', undefined, undefined, false)
+      expect(removeCacheFile).toHaveBeenCalledWith('song2.mp3', '_open', 'music', undefined, undefined, false)
     } finally {
       removeCacheFile.mockRestore()
     }
@@ -459,7 +687,7 @@ describe('cache list user scope', () => {
 
       expect(response.status).toBe(200)
       expect(await response.json()).toMatchObject({ success: true, deletedCount: 1 })
-      expect(removeCacheFile).toHaveBeenCalledWith('album/song.mp3', username, 'music')
+      expect(removeCacheFile).toHaveBeenCalledWith('album/song.mp3', username, 'music', undefined, undefined, false)
     } finally {
       removeCacheFile.mockRestore()
     }
@@ -501,7 +729,7 @@ describe('cache list user scope', () => {
       )
 
       expect(response.status).toBe(200)
-      expect(removeCacheFile).toHaveBeenCalledWith('song.mp3', username, 'cache')
+      expect(removeCacheFile).toHaveBeenCalledWith('song.mp3', username, 'cache', undefined, undefined, false)
     } finally {
       removeCacheFile.mockRestore()
     }
