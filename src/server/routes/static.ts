@@ -56,7 +56,7 @@ export const serveStaticFile = async (ctx: HttpContext, filePath: string): Promi
   const lastModified = new Date(mtime).toUTCString()
   const normalizedPath = safeFilePath.replaceAll('\\', '/')
   const isImmutableAsset = /(?:^|\/)(?:chunks\/)?[^/]*-[a-z0-9]{8,}\.[a-z0-9]+$/i.test(normalizedPath)
-  const cacheControl = isImmutableAsset ? 'public, max-age=31536000, immutable' : 'no-cache, no-store, must-revalidate'
+  const cacheControl = isImmutableAsset ? 'public, max-age=31536000, immutable' : 'no-cache, must-revalidate'
   const responseHeaders = {
     'Content-Type': bunFile.type || 'application/octet-stream',
     'Content-Length': String(size),

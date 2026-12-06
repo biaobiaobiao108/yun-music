@@ -86,6 +86,7 @@ describe('Static Routing & Frontend Serving (routes/static.ts)', () => {
 
     const html = await router.handle(new Request('http://localhost:9527/'))
     expect(html.headers.get('Cache-Control')).toContain('no-cache')
+    expect(html.headers.get('Cache-Control')).not.toContain('no-store')
     const htmlEtag = html.headers.get('ETag')
     const lastModified = html.headers.get('Last-Modified')
     expect(htmlEtag).toBeTruthy()

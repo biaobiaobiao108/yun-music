@@ -41,24 +41,21 @@ export const createMusicLookupRouter = (): Router => {
             const firstUpstreamPage = Math.floor(startIndex / UPSTREAM_PAGE_SIZE) + 1
             const offsetInFirstPage = startIndex % UPSTREAM_PAGE_SIZE
             const pagesNeeded = Math.ceil((offsetInFirstPage + limit) / UPSTREAM_PAGE_SIZE)
-            const maxPages = Math.max(fetchPages, pagesNeeded)
+            const pagesToFetch = Math.min(5, Math.max(1, pagesNeeded))
+            // A 40-result web page needs two 20-result upstream pages. Start
+            // both together so the browser does not pay two serial round trips.
+            const pageResults = await Promise.allSettled(
+              Array.from({ length: pagesToFetch }, (_, offset) =>
+                sourceApi.musicSearch!.search(name, firstUpstreamPage + offset, UPSTREAM_PAGE_SIZE, signal),
+              ),
+            )
             let allSongs: any[] = []
 
-            const firstSearch = await sourceApi.musicSearch!.search(name, firstUpstreamPage, UPSTREAM_PAGE_SIZE, signal)
-            const firstList: any[] = firstSearch.list || []
-            allSongs = allSongs.concat(firstList)
-            if (firstList.length >= UPSTREAM_PAGE_SIZE && allSongs.length < offsetInFirstPage + limit) {
-              const remainingPages = Math.min(maxPages - 1, pagesNeeded - 1, 4)
-              const pageResults = await Promise.all(
-                Array.from({ length: remainingPages }, (_, offset) =>
-                  sourceApi.musicSearch!.search(name, firstUpstreamPage + offset + 1, UPSTREAM_PAGE_SIZE, signal),
-                ),
-              )
-              for (const searchData of pageResults) {
-                const pageList: any[] = searchData.list || []
-                allSongs = allSongs.concat(pageList)
-                if (pageList.length < UPSTREAM_PAGE_SIZE || allSongs.length >= offsetInFirstPage + limit) break
-              }
+            for (const pageResult of pageResults) {
+              if (pageResult.status === 'rejected') throw pageResult.reason
+              const pageList: any[] = pageResult.value.list || []
+              allSongs = allSongs.concat(pageList)
+              if (pageList.length < UPSTREAM_PAGE_SIZE || allSongs.length >= offsetInFirstPage + limit) break
             }
             return allSongs.slice(offsetInFirstPage, offsetInFirstPage + limit)
           }
