@@ -1,6 +1,9 @@
-import { expect, spyOn, test } from 'bun:test'
+import { beforeEach, expect, spyOn, test } from 'bun:test'
 import * as sdk from '@/modules/utils/musicSdk'
 import { createMusicCatalogRouter } from '@/server/routes/musicCatalogRoutes'
+import { clearPublicCatalogCache } from '@/server/services/publicCatalogCache'
+
+beforeEach(() => clearPublicCatalogCache())
 
 test('catalog routes forward the browser abort signal to built-in SDK adapters', async () => {
   const router = createMusicCatalogRouter()

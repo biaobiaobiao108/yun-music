@@ -3,6 +3,7 @@ import { Router } from '../core'
 import { toUserMessage } from '../core/context'
 import { getBuiltinSource } from '@/modules/utils/musicSdk'
 import { boundedInt } from './musicRouteShared'
+import { cachedPublicCatalog } from '../services/publicCatalogCache'
 
 const SEARCH_TYPES = new Set(['song', 'singer', 'album', 'playlist'])
 
@@ -21,62 +22,59 @@ export const createMusicLookupRouter = (): Router => {
     const sourceApi = getBuiltinSource(source)
     if (!sourceApi) return ctx.fail(400, '不支持的音源')
     if (!SEARCH_TYPES.has(type)) return ctx.fail(400, '不支持的搜索类型')
+    if (type === 'singer' && !sourceApi.extendSearch?.searchSinger) return ctx.fail(400, '该音源不支持歌手搜索')
+    if (type === 'album' && !sourceApi.extendSearch?.searchAlbum) return ctx.fail(400, '该音源不支持专辑搜索')
+    if (type === 'playlist' && !sourceApi.extendSearch?.searchPlaylist) return ctx.fail(400, '该音源不支持歌单搜索')
 
     try {
-      let result: any
-      if (type === 'song') {
-        // Some upstream search endpoints cap one request at 20 items even
-        // when a larger limit is supplied. Compose the web-player page from
-        // stable 20-item upstream pages so page boundaries stay contiguous.
-        const UPSTREAM_PAGE_SIZE = 20
-        const startIndex = (page - 1) * limit
-        const firstUpstreamPage = Math.floor(startIndex / UPSTREAM_PAGE_SIZE) + 1
-        const offsetInFirstPage = startIndex % UPSTREAM_PAGE_SIZE
-        const pagesNeeded = Math.ceil((offsetInFirstPage + limit) / UPSTREAM_PAGE_SIZE)
-        const maxPages = Math.max(fetchPages, pagesNeeded)
-        let allSongs: any[] = []
+      const result = await cachedPublicCatalog({
+        policy: 'search',
+        keyParts: ['music-search', source, type, page, limit, fetchPages, name],
+        signal: ctx.request.signal,
+        load: async signal => {
+          if (type === 'song') {
+            // Some upstream search endpoints cap one request at 20 items even
+            // when a larger limit is supplied. Compose the web-player page from
+            // stable 20-item upstream pages so page boundaries stay contiguous.
+            const UPSTREAM_PAGE_SIZE = 20
+            const startIndex = (page - 1) * limit
+            const firstUpstreamPage = Math.floor(startIndex / UPSTREAM_PAGE_SIZE) + 1
+            const offsetInFirstPage = startIndex % UPSTREAM_PAGE_SIZE
+            const pagesNeeded = Math.ceil((offsetInFirstPage + limit) / UPSTREAM_PAGE_SIZE)
+            const maxPages = Math.max(fetchPages, pagesNeeded)
+            let allSongs: any[] = []
 
-        const firstSearch = await sourceApi.musicSearch!.search(
-          name,
-          firstUpstreamPage,
-          UPSTREAM_PAGE_SIZE,
-          ctx.request.signal,
-        )
-        const firstList: any[] = firstSearch.list || []
-        allSongs = allSongs.concat(firstList)
-        if (firstList.length >= UPSTREAM_PAGE_SIZE && allSongs.length < offsetInFirstPage + limit) {
-          const remainingPages = Math.min(maxPages - 1, pagesNeeded - 1, 4)
-          const pageResults = await Promise.all(
-            Array.from({ length: remainingPages }, (_, offset) =>
-              sourceApi.musicSearch!.search(
-                name,
-                firstUpstreamPage + offset + 1,
-                UPSTREAM_PAGE_SIZE,
-                ctx.request.signal,
-              ),
-            ),
-          )
-          for (const searchData of pageResults) {
-            const pageList: any[] = searchData.list || []
-            allSongs = allSongs.concat(pageList)
-            if (pageList.length < UPSTREAM_PAGE_SIZE || allSongs.length >= offsetInFirstPage + limit) break
+            const firstSearch = await sourceApi.musicSearch!.search(name, firstUpstreamPage, UPSTREAM_PAGE_SIZE, signal)
+            const firstList: any[] = firstSearch.list || []
+            allSongs = allSongs.concat(firstList)
+            if (firstList.length >= UPSTREAM_PAGE_SIZE && allSongs.length < offsetInFirstPage + limit) {
+              const remainingPages = Math.min(maxPages - 1, pagesNeeded - 1, 4)
+              const pageResults = await Promise.all(
+                Array.from({ length: remainingPages }, (_, offset) =>
+                  sourceApi.musicSearch!.search(name, firstUpstreamPage + offset + 1, UPSTREAM_PAGE_SIZE, signal),
+                ),
+              )
+              for (const searchData of pageResults) {
+                const pageList: any[] = searchData.list || []
+                allSongs = allSongs.concat(pageList)
+                if (pageList.length < UPSTREAM_PAGE_SIZE || allSongs.length >= offsetInFirstPage + limit) break
+              }
+            }
+            return allSongs.slice(offsetInFirstPage, offsetInFirstPage + limit)
           }
-        }
-        result = allSongs.slice(offsetInFirstPage, offsetInFirstPage + limit)
-      } else if (type === 'singer') {
-        if (!sourceApi.extendSearch?.searchSinger) return ctx.fail(400, '该音源不支持歌手搜索')
-        const searchData = await sourceApi.extendSearch.searchSinger(name, page, limit, ctx.request.signal)
-        result = searchData.list || []
-      } else if (type === 'album') {
-        if (!sourceApi.extendSearch?.searchAlbum) return ctx.fail(400, '该音源不支持专辑搜索')
-        const searchData = await sourceApi.extendSearch.searchAlbum(name, page, limit, ctx.request.signal)
-        result = searchData.list || []
-      } else if (type === 'playlist') {
-        if (!sourceApi.extendSearch?.searchPlaylist) return ctx.fail(400, '该音源不支持歌单搜索')
-        const searchData = await sourceApi.extendSearch.searchPlaylist(name, page, limit, ctx.request.signal)
-        result = searchData.list || []
-      }
 
+          if (type === 'singer') {
+            const searchData = await sourceApi.extendSearch!.searchSinger!(name, page, limit, signal)
+            return searchData.list || []
+          }
+          if (type === 'album') {
+            const searchData = await sourceApi.extendSearch!.searchAlbum!(name, page, limit, signal)
+            return searchData.list || []
+          }
+          const searchData = await sourceApi.extendSearch!.searchPlaylist!(name, page, limit, signal)
+          return searchData.list || []
+        },
+      })
       return ctx.json(result)
     } catch (err: any) {
       if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
@@ -89,13 +87,16 @@ export const createMusicLookupRouter = (): Router => {
     const name = ctx.query.get('name') || ''
     const source = ctx.query.get('source') || 'wy'
     if (!name) return ctx.json([])
+    const sourceApi = getBuiltinSource(source)
+    if (!sourceApi?.tipSearch) return ctx.json([])
     try {
-      const sourceApi = getBuiltinSource(source)
-      if (!sourceApi?.tipSearch) {
-        return ctx.json([])
-      }
-      const tips = await sourceApi.tipSearch.search(name, ctx.request.signal)
-      return ctx.json(tips || [])
+      const tips = await cachedPublicCatalog({
+        policy: 'search',
+        keyParts: ['tip-search', source, name],
+        signal: ctx.request.signal,
+        load: async signal => (await sourceApi.tipSearch!.search(name, signal)) || [],
+      })
+      return ctx.json(tips)
     } catch {
       if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.json([])
@@ -110,7 +111,12 @@ export const createMusicLookupRouter = (): Router => {
     if (!sourceApi) return ctx.fail(400, '不支持的音源')
     if (!sourceApi.extendDetail?.getArtistDetail) return ctx.fail(400, '该音源不支持歌手详情')
     try {
-      const data = await sourceApi.extendDetail.getArtistDetail(id, ctx.request.signal)
+      const data = await cachedPublicCatalog({
+        policy: 'detail',
+        keyParts: ['artist-detail', source, id],
+        signal: ctx.request.signal,
+        load: signal => sourceApi.extendDetail!.getArtistDetail!(id, signal),
+      })
       return ctx.json(data)
     } catch (err: any) {
       if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
@@ -128,7 +134,12 @@ export const createMusicLookupRouter = (): Router => {
     if (!sourceApi) return ctx.fail(400, '不支持的音源')
     if (!sourceApi.extendDetail?.getArtistAlbums) return ctx.fail(400, '该音源不支持歌手专辑列表')
     try {
-      const data = await sourceApi.extendDetail.getArtistAlbums(id, page, limit, ctx.request.signal)
+      const data = await cachedPublicCatalog({
+        policy: 'detail',
+        keyParts: ['artist-albums', source, id, page, limit],
+        signal: ctx.request.signal,
+        load: signal => sourceApi.extendDetail!.getArtistAlbums!(id, page, limit, signal),
+      })
       return ctx.json(data)
     } catch (err: any) {
       if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
@@ -152,14 +163,22 @@ export const createMusicLookupRouter = (): Router => {
       if (requestedPage !== null || requestedLimit !== null) {
         const page = boundedInt(requestedPage, 1, 1, 1000)
         const limit = boundedInt(requestedLimit, 40, 1, 100)
-        const data = await sourceApi.extendDetail.getArtistSongs(id, page, limit, order, ctx.request.signal)
-        const list = Array.isArray(data?.list) ? data.list : []
-        return ctx.json({
-          list,
-          total: Math.max(Number(data?.total) || 0, list.length),
-          page,
-          limit,
+        const data = await cachedPublicCatalog({
+          policy: 'detail',
+          keyParts: ['artist-songs', source, id, order, page, limit],
+          signal: ctx.request.signal,
+          load: async signal => {
+            const sourceData = await sourceApi.extendDetail!.getArtistSongs!(id, page, limit, order, signal)
+            const list = Array.isArray(sourceData?.list) ? sourceData.list : []
+            return {
+              list,
+              total: Math.max(Number(sourceData?.total) || 0, list.length),
+              page,
+              limit,
+            }
+          },
         })
+        return ctx.json(data)
       }
 
       const PAGE_SIZE = 100
@@ -168,15 +187,23 @@ export const createMusicLookupRouter = (): Router => {
         Number.isFinite(configuredMaxPages) && configuredMaxPages > 0
           ? Math.min(Math.floor(configuredMaxPages), 100)
           : 20
-      let allSongs: any[] = []
-      for (let p = 1; p <= MAX_PAGES; p++) {
-        if (ctx.request.signal.aborted) throw new DOMException('Aborted', 'AbortError')
-        const data = await sourceApi.extendDetail.getArtistSongs(id, p, PAGE_SIZE, order, ctx.request.signal)
-        const pageList: any[] = data.list || []
-        allSongs = allSongs.concat(pageList)
-        const total = Number(data.total) || 0
-        if (pageList.length < PAGE_SIZE || (total > 0 && allSongs.length >= total)) break
-      }
+      const allSongs = await cachedPublicCatalog({
+        policy: 'detail',
+        keyParts: ['artist-songs', source, id, order, 'all', MAX_PAGES],
+        signal: ctx.request.signal,
+        load: async signal => {
+          let songs: any[] = []
+          for (let p = 1; p <= MAX_PAGES; p++) {
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+            const data = await sourceApi.extendDetail!.getArtistSongs!(id, p, PAGE_SIZE, order, signal)
+            const pageList: any[] = data.list || []
+            songs = songs.concat(pageList)
+            const total = Number(data.total) || 0
+            if (pageList.length < PAGE_SIZE || (total > 0 && songs.length >= total)) break
+          }
+          return songs
+        },
+      })
       return ctx.json(allSongs)
     } catch (err: any) {
       if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
@@ -192,7 +219,12 @@ export const createMusicLookupRouter = (): Router => {
     if (!sourceApi) return ctx.fail(400, '不支持的音源')
     if (!sourceApi.extendDetail?.getAlbumSongs) return ctx.fail(400, '该音源不支持专辑歌曲列表')
     try {
-      const data = await sourceApi.extendDetail.getAlbumSongs(id, ctx.request.signal)
+      const data = await cachedPublicCatalog({
+        policy: 'detail',
+        keyParts: ['album-songs', source, id],
+        signal: ctx.request.signal,
+        load: signal => sourceApi.extendDetail!.getAlbumSongs!(id, signal),
+      })
       return ctx.json(data)
     } catch (err: any) {
       if (ctx.request.signal.aborted) return new Response(null, { status: 499 })

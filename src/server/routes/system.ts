@@ -34,6 +34,7 @@ import { temporaryFileStream } from '../temporaryFileStream'
 import { getProcessMemorySnapshot } from '../memoryMaintenance'
 import { getResourceBudgetStats } from '../resourceBudget'
 import { getSourceMatchCacheStats } from '../services/musicResolver'
+import { getPublicCatalogCacheStats } from '../services/publicCatalogCache'
 import { initUserApis } from '../userApi'
 import { reconcileRestoredQueue } from '../serverDownloadQueue'
 import {
@@ -143,6 +144,7 @@ export const createSystemRouter = (): Router => {
       resourceBudgets: getResourceBudgetStats(),
       memoryCaches: {
         sourceMatch: getSourceMatchCacheStats(),
+        catalog: getPublicCatalogCacheStats(),
         index: fileCache.indexManager.getMemoryStats(),
         compressed: getCompressedCacheStats(),
       },

@@ -1,6 +1,9 @@
-import { describe, expect, spyOn, test } from 'bun:test'
+import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import * as sdk from '@/modules/utils/musicSdk'
 import { createMusicLookupRouter } from '@/server/routes/musicLookupRoutes'
+import { clearPublicCatalogCache } from '@/server/services/publicCatalogCache'
+
+beforeEach(() => clearPublicCatalogCache())
 
 describe('music lookup route validation', () => {
   test('rejects unsupported sources and search types with 400', async () => {
@@ -90,6 +93,31 @@ describe('music lookup route validation', () => {
       )
       controller.abort()
       expect((await pending).status).toBe(499)
+    } finally {
+      source.mockRestore()
+    }
+  })
+
+  test('reuses source search results for identical requests', async () => {
+    const router = createMusicLookupRouter()
+    let calls = 0
+    const source = spyOn(sdk, 'getBuiltinSource').mockReturnValue({
+      musicSearch: {
+        search: async () => {
+          calls++
+          return { list: [{ source: 'wy', songmid: '1', name: 'Song', singer: 'Singer' }] }
+        },
+      },
+    } as any)
+    try {
+      const request = () => router.handle(new Request('http://localhost/api/music/search?name=test&source=wy'))
+      const first = await request()
+      const second = await request()
+
+      expect(first.status).toBe(200)
+      expect(second.status).toBe(200)
+      expect(await second.json()).toEqual([{ source: 'wy', songmid: '1', name: 'Song', singer: 'Singer' }])
+      expect(calls).toBe(1)
     } finally {
       source.mockRestore()
     }

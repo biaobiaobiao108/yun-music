@@ -115,6 +115,7 @@ export const memoryCacheBudgets = {
   sourceMatch: cacheUnit * 2,
   index: cacheUnit * 2,
   compressed: cacheUnit * 2,
+  catalog: cacheUnit * 2,
 }
 const bufferedRequests = new ResourceBudget({
   maxActive: limits.bufferedRequests,
