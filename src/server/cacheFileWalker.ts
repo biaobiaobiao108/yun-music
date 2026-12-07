@@ -1,18 +1,35 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { resolveInsideAsync } from '@/utils/pathSecurity'
+import { isMissingPathError, isPathInside } from '@/utils/pathSecurity'
 
-/** Walk a cache tree without retaining every path in memory. */
+/**
+ * Walk a cache tree without retaining every path in memory. The root is
+ * resolved once; each directory is realpath-checked before traversal, while
+ * files are validated by callers with lstat. This avoids a realpath syscall
+ * for every file in a large library.
+ */
 export async function* walkCacheFilesAsync(root: string): AsyncGenerator<string> {
-  const pendingDirectories = [root]
+  const resolvedRoot = path.resolve(root)
+  let realRoot: string
+  try {
+    realRoot = await fs.promises.realpath(resolvedRoot)
+  } catch (error) {
+    if (!isMissingPathError(error)) console.error(`[cacheFileWalker] error resolving ${resolvedRoot}:`, error)
+    return
+  }
+  const pendingDirectories = [resolvedRoot]
 
   while (pendingDirectories.length > 0) {
     const directoryPath = pendingDirectories.pop()!
     let directory: fs.Dir
 
     try {
-      const safeDirectoryPath = await resolveInsideAsync(root, path.relative(root, directoryPath))
-      directory = await fs.promises.opendir(safeDirectoryPath)
+      const realDirectoryPath = await fs.promises.realpath(directoryPath)
+      if (!isPathInside(realRoot, realDirectoryPath)) {
+        console.warn(`[cacheFileWalker] skipped directory outside cache root: ${directoryPath}`)
+        continue
+      }
+      directory = await fs.promises.opendir(directoryPath)
     } catch (error: any) {
       if (error?.code !== 'ENOENT') console.error(`[cacheFileWalker] error opening ${directoryPath}:`, error)
       continue
@@ -23,15 +40,12 @@ export async function* walkCacheFilesAsync(root: string): AsyncGenerator<string>
         if (entry.isSymbolicLink()) continue
 
         const fullPath = path.join(directoryPath, entry.name)
-        try {
-          const safePath = await resolveInsideAsync(root, path.relative(root, fullPath))
-          if (entry.isDirectory()) pendingDirectories.push(safePath)
-          else if (entry.isFile()) yield safePath
-        } catch (error: any) {
-          if (error?.code !== 'ENOENT') {
-            console.warn(`[cacheFileWalker] skipped path outside cache root: ${fullPath}`)
-          }
+        if (!isPathInside(resolvedRoot, fullPath)) {
+          console.warn(`[cacheFileWalker] skipped path outside cache root: ${fullPath}`)
+          continue
         }
+        if (entry.isDirectory()) pendingDirectories.push(fullPath)
+        else if (entry.isFile()) yield fullPath
       }
     } catch (error: any) {
       if (error?.code !== 'ENOENT') console.error(`[cacheFileWalker] error reading ${directoryPath}:`, error)

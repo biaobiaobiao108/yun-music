@@ -72,7 +72,7 @@ type PersistedPlaybackState = Pick<
 >
 const MAX_PERSISTED_QUEUE_LENGTH = 300
 type PlaybackPersistHandle = number | ReturnType<typeof setTimeout>
-let pendingPlaybackState: PersistedPlaybackState | null = null
+let pendingPlaybackTime: number | null = null
 let playbackPersistHandle: PlaybackPersistHandle | null = null
 
 export type AudioCommandOptions = {
@@ -161,6 +161,11 @@ function persistPlayback(state: PersistedPlaybackState): void {
   })
 }
 
+function persistPlaybackTime(currentTime: number): void {
+  if (!Number.isFinite(currentTime) || currentTime < 0) return
+  writeString(browserStorage(), scopedStorageKey('lx_playback_time'), String(currentTime))
+}
+
 function cancelScheduledPlaybackPersist(): void {
   if (playbackPersistHandle === null) return
   const idleWindow =
@@ -179,24 +184,20 @@ function cancelScheduledPlaybackPersist(): void {
 
 function persistPlaybackNow(state: PersistedPlaybackState): void {
   cancelScheduledPlaybackPersist()
-  pendingPlaybackState = null
+  pendingPlaybackTime = null
   persistPlayback(state)
+  persistPlaybackTime(state.currentTime)
 }
 
-function schedulePlaybackPersist(state: PersistedPlaybackState): void {
-  pendingPlaybackState = {
-    ...state,
-    // Keep the original queue reference until persistPlayback selects a window
-    // around the current song. Truncating here can discard the active song.
-    queue: state.queue,
-  }
+function schedulePlaybackTimePersist(currentTime: number): void {
+  pendingPlaybackTime = currentTime
   if (playbackPersistHandle !== null) return
 
   const flush = () => {
     playbackPersistHandle = null
-    const next = pendingPlaybackState
-    pendingPlaybackState = null
-    if (next) persistPlayback(next)
+    const next = pendingPlaybackTime
+    pendingPlaybackTime = null
+    if (next !== null) persistPlaybackTime(next)
   }
   const idleWindow =
     typeof window === 'undefined'
@@ -287,7 +288,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     const now = Date.now()
     if (now - lastPlaybackPersistAt >= 5000) {
       lastPlaybackPersistAt = now
-      schedulePlaybackPersist({ ...get(), currentTime })
+      schedulePlaybackTimePersist(currentTime)
     }
   },
   setVolume: volume => {
@@ -556,7 +557,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
   reset: () => {
     pauseCommand()
     cancelScheduledPlaybackPersist()
-    pendingPlaybackState = null
+    pendingPlaybackTime = null
     lastPlaybackPersistAt = 0
     set({
       queue: [],
@@ -586,6 +587,8 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       quality?: string
       priorityNextSongKey?: string | null
     }>(browserStorage(), scopedStorageKey('lx_playback_state'), {})
+    const savedTimeText = readString(browserStorage(), scopedStorageKey('lx_playback_time'), '')
+    const savedTime = savedTimeText ? Number(savedTimeText) : Number.NaN
     const queue = Array.isArray(saved.playlist) ? saved.playlist : []
     const savedIndex = Number.isInteger(saved.index) ? Number(saved.index) : -1
     const matchingIndex = saved.song ? queue.findIndex(song => songKey(song) === songKey(saved.song as Song)) : -1
@@ -600,7 +603,12 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       hasHydrated: true,
       currentSong,
       currentIndex,
-      currentTime: currentSong && Number.isFinite(saved.time) ? Math.max(0, Number(saved.time)) : 0,
+      currentTime:
+        currentSong && Number.isFinite(savedTime)
+          ? Math.max(0, savedTime)
+          : currentSong && Number.isFinite(saved.time)
+            ? Math.max(0, Number(saved.time))
+            : 0,
       queue,
       mode: saved.playMode ?? get().mode,
       quality: saved.quality ?? 'flac',

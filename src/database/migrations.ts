@@ -281,23 +281,25 @@ export const backfillCacheQueryColumns = (db: Database): void => {
      WHERE rowid = ?`,
   )
   try {
-    let cursor = 0
-    for (let rows = page.all(cursor); rows.length; rows = page.all(cursor)) {
-      for (const row of rows) {
-        const metadata = cacheQueryMetadata(row.data)
-        update.run(
-          metadata.filename,
-          metadata.filenameKey,
-          metadata.albumKey,
-          metadata.sourceKey,
-          metadata.mtimeMs,
-          metadata.nameKey,
-          metadata.singerKey,
-          row.rowid,
-        )
-        cursor = row.rowid
+    db.transaction(() => {
+      let cursor = 0
+      for (let rows = page.all(cursor); rows.length; rows = page.all(cursor)) {
+        for (const row of rows) {
+          const metadata = cacheQueryMetadata(row.data)
+          update.run(
+            metadata.filename,
+            metadata.filenameKey,
+            metadata.albumKey,
+            metadata.sourceKey,
+            metadata.mtimeMs,
+            metadata.nameKey,
+            metadata.singerKey,
+            row.rowid,
+          )
+          cursor = row.rowid
+        }
       }
-    }
+    })()
   } finally {
     page.finalize()
     update.finalize()

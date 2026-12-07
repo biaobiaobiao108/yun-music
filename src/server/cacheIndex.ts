@@ -461,6 +461,20 @@ class CacheIndexManager {
     }
   }
 
+  listKeys(username: string, folder: 'cache' | 'music', location: string): Array<{ songId: string; quality: string }> {
+    try {
+      return getDb()
+        .query<{ song_id: string; quality: string }, [string, string, string]>(
+          'SELECT song_id, quality FROM cache_index WHERE location = ? AND user_name = ? AND folder = ?',
+        )
+        .all(location, username, folder)
+        .map(row => ({ songId: row.song_id, quality: row.quality }))
+    } catch (error) {
+      console.error(`[CacheIndex] Failed to list index keys for ${username}:${folder}:`, error)
+      return []
+    }
+  }
+
   load(username: string, folder: 'cache' | 'music', location?: string): Map<string, CacheItem> {
     const loc = location || currentCacheLocation
     const map = new Map<string, CacheItem>()

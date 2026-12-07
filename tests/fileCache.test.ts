@@ -11,6 +11,7 @@ import { cleanupExpiredCacheProgress, resolveCompanionLyricFilename, setCachePro
 import { closeDb, initDatabase } from '../src/database'
 import * as fileCache from '../src/server/fileCache'
 import { CACHE_SIZE_EXTENSIONS } from '../src/server/cacheStats'
+import { hasCachedCover, writeCoverCache } from '../src/server/cacheCover'
 
 describe('File Cache Path Traversal Defense', () => {
   const isSafePath = (baseDir: string, requestedRelativePath: string) => {
@@ -2000,6 +2001,118 @@ describe('File Cache Progress Lifecycle', () => {
 })
 
 describe('File Cache Post-processing Limiter', () => {
+  it('checks cover cache presence without reading the image body or bumping revision', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-cover-presence-'))
+    const previousLx = global.lx
+    const username = 'cover-presence-owner'
+    const filename = 'cover-presence.mp3'
+    try {
+      closeDb()
+      global.lx = { appPath: root, dataPath: path.join(root, 'data'), config: {} } as any
+      initDatabase(':memory:')
+      fileCache.setCacheLocation(fileCache.CACHE_ROOTS.DATA)
+      const cacheDir = fileCache.getCacheDir(username)
+      const audioPath = path.join(cacheDir, filename)
+      fs.writeFileSync(audioPath, Buffer.alloc(128))
+      const stats = fs.statSync(audioPath)
+      writeCoverCache(
+        filename,
+        username,
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        'image/png',
+        stats,
+      )
+      fileCache.indexManager.update(
+        username,
+        {
+          id: 'wy_cover-presence',
+          name: 'Cover Presence',
+          singer: 'Singer',
+          albumName: '',
+          source: 'wy',
+          quality: '320k',
+          filename,
+          folder: 'cache',
+          mtime: stats.mtimeMs,
+          size: stats.size,
+          ext: 'mp3',
+          hasCover: true,
+          coverType: 'cached',
+          coverCheckedVersion: 5,
+          coverCheckedMtime: stats.mtimeMs,
+          coverCheckedSize: stats.size,
+        },
+        'cache',
+      )
+      const readFile = spyOn(fs, 'readFileSync')
+      try {
+        expect(hasCachedCover(filename, username, stats)).toBe(true)
+        expect(readFile).not.toHaveBeenCalled()
+      } finally {
+        readFile.mockRestore()
+      }
+      const revision = fileCache.indexManager.getRevision([username])
+      await fileCache.getCacheCover(filename, username, 'cache', fileCache.CACHE_ROOTS.DATA)
+      expect(fileCache.indexManager.getRevision([username])).toBe(revision)
+    } finally {
+      closeDb()
+      global.lx = previousLx
+      fileCache.setCacheLocation(fileCache.CACHE_ROOTS.ROOT)
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('drops a cover miss after cover data is written', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-cover-miss-invalidation-'))
+    const previousLx = global.lx
+    const username = 'cover-miss-owner'
+    const filename = 'cover-miss.mp3'
+    const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    try {
+      closeDb()
+      global.lx = { appPath: root, dataPath: path.join(root, 'data'), config: {} } as any
+      initDatabase(':memory:')
+      fileCache.setCacheLocation(fileCache.CACHE_ROOTS.DATA)
+      const audioPath = path.join(fileCache.getCacheDir(username), filename)
+      fs.writeFileSync(audioPath, Buffer.alloc(128))
+      const stats = fs.statSync(audioPath)
+      fileCache.indexManager.update(
+        username,
+        {
+          id: 'wy_cover-miss',
+          name: 'Cover Miss',
+          singer: 'Singer',
+          albumName: '',
+          source: 'wy',
+          quality: '320k',
+          filename,
+          folder: 'cache',
+          mtime: stats.mtimeMs,
+          size: stats.size,
+          ext: 'mp3',
+          hasCover: false,
+          coverType: 'none',
+          coverCheckedVersion: 5,
+          coverCheckedMtime: stats.mtimeMs,
+          coverCheckedSize: stats.size,
+        },
+        'cache',
+      )
+
+      expect(await fileCache.getCacheCover(filename, username, 'cache', fileCache.CACHE_ROOTS.DATA)).toBeNull()
+      writeCoverCache(filename, username, image, 'image/png', stats)
+
+      const cover = await fileCache.getCacheCover(filename, username, 'cache', fileCache.CACHE_ROOTS.DATA)
+      expect(cover?.mime).toBe('image/png')
+      expect(cover?.data).toEqual(image)
+    } finally {
+      closeDb()
+      global.lx = previousLx
+      fileCache.setCacheLocation(fileCache.CACHE_ROOTS.ROOT)
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('reuses validated cover metadata until the physical audio file changes', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-cover-state-reuse-'))
     const previousLx = global.lx

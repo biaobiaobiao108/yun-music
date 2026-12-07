@@ -9,6 +9,9 @@ import { canReadPublicLocalMusic, isPublicLocalMusicAnonymous } from '../localMu
 import { noStoreFail } from './cacheRouteShared'
 import { getId3AudioOffset, hasAdtsHeader } from '../cacheMetadata'
 
+const MEDIA_CONTENT_TYPE_CACHE_MAX = 512
+const mediaContentTypeCache = new Map<string, { size: number; mtimeMs: number; contentType: string }>()
+
 export const createCacheMediaRouter = (): Router => {
   const router = new Router()
 
@@ -162,9 +165,12 @@ export const createCacheMediaRouter = (): Router => {
     }
 
     const ext = path.extname(filePath).toLowerCase()
+    const cachedContentType = mediaContentTypeCache.get(filePath)
+    const cachedContentTypeValid = cachedContentType?.size === size && cachedContentType.mtimeMs === mtime
+    let contentType: string
     // Older downloads may contain ADTS frames even though they were stored as .mp3.
     let legacyAac = false
-    if (ext === '.mp3') {
+    if (ext === '.mp3' && !cachedContentTypeValid) {
       try {
         const head = new Uint8Array(await bunFile.slice(0, 10).arrayBuffer())
         const audioOffset = getId3AudioOffset(head)
@@ -176,33 +182,46 @@ export const createCacheMediaRouter = (): Router => {
         throw error
       }
     }
-    const inferredType =
-      ext === '.flac'
-        ? 'audio/flac'
-        : ext === '.m4a'
-          ? 'audio/mp4'
-          : ext === '.wav'
-            ? 'audio/wav'
-            : ext === '.aac' || legacyAac
-              ? 'audio/aac'
-              : ext === '.mp3'
-                ? 'audio/mpeg'
-                : ext === '.ogg'
-                  ? 'audio/ogg'
-                  : ext === '.opus'
-                    ? 'audio/opus'
-                    : undefined
-    const contentType =
-      inferredType ||
-      (bunFile.type === 'audio/x-flac'
-        ? 'audio/flac'
-        : bunFile.type === 'audio/x-m4a'
-          ? 'audio/mp4'
-          : bunFile.type === 'audio/x-wav'
-            ? 'audio/wav'
-            : bunFile.type === 'audio/x-aac'
-              ? 'audio/aac'
-              : bunFile.type || 'audio/mpeg')
+    if (cachedContentType && cachedContentTypeValid) {
+      contentType = cachedContentType.contentType
+    } else {
+      const inferredType =
+        ext === '.flac'
+          ? 'audio/flac'
+          : ext === '.m4a'
+            ? 'audio/mp4'
+            : ext === '.wav'
+              ? 'audio/wav'
+              : ext === '.aac' || legacyAac
+                ? 'audio/aac'
+                : ext === '.mp3'
+                  ? 'audio/mpeg'
+                  : ext === '.ogg'
+                    ? 'audio/ogg'
+                    : ext === '.opus'
+                      ? 'audio/opus'
+                      : undefined
+      contentType =
+        inferredType ||
+        (bunFile.type === 'audio/x-flac'
+          ? 'audio/flac'
+          : bunFile.type === 'audio/x-m4a'
+            ? 'audio/mp4'
+            : bunFile.type === 'audio/x-wav'
+              ? 'audio/wav'
+              : bunFile.type === 'audio/x-aac'
+                ? 'audio/aac'
+                : bunFile.type || 'audio/mpeg')
+      if (ext === '.mp3') {
+        mediaContentTypeCache.delete(filePath)
+        mediaContentTypeCache.set(filePath, { size, mtimeMs: mtime, contentType })
+        while (mediaContentTypeCache.size > MEDIA_CONTENT_TYPE_CACHE_MAX) {
+          const oldest = mediaContentTypeCache.keys().next().value
+          if (!oldest) break
+          mediaContentTypeCache.delete(oldest)
+        }
+      }
+    }
 
     let ifRangeMismatch = false
     if (rangeHeader && ifRange) {
@@ -313,12 +332,32 @@ export const createCacheMediaRouter = (): Router => {
         ? fileCache.getCacheCover(filename, username, folder)
         : fileCache.getCacheCover(filename, username))) as any
     if (cover && cover.data) {
+      const cacheControl =
+        username === '_open' && isPublicLocalMusicAnonymous()
+          ? 'public, max-age=86400'
+          : 'private, max-age=0, must-revalidate'
+      const etag = typeof cover.etag === 'string' ? cover.etag : ''
+      const ifNoneMatch = ctx.headers.get('if-none-match')
+      if (
+        etag &&
+        ifNoneMatch
+          ?.split(',')
+          .some(value => value.trim() === '*' || value.trim() === etag || value.trim() === `W/${etag}`)
+      ) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: etag,
+            'Cache-Control': cacheControl,
+          },
+        })
+      }
       return new Response(cover.data, {
         status: 200,
         headers: {
           'Content-Type': cover.mime || 'image/jpeg',
-          'Cache-Control':
-            username === '_open' && isPublicLocalMusicAnonymous() ? 'public, max-age=86400' : 'private, no-store',
+          'Cache-Control': cacheControl,
+          ...(etag ? { ETag: etag } : {}),
         },
       })
     }

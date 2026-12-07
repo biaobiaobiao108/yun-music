@@ -15,11 +15,28 @@ export function localCacheFileUrl(item: CacheItem, fallbackUsername?: string | n
   return `/api/music/cache/file/${target}?${params.toString()}`
 }
 
+export function localCacheCoverUrl(item: CacheItem, fallbackUsername?: string | null): string | undefined {
+  if (item.coverType !== 'embedded' && item.coverType !== 'cached') return undefined
+  const params = new URLSearchParams({
+    filename: String(item.filename),
+    folder: String(item.folder || 'cache'),
+  })
+  const username = String(item.rawUsername || item.username || fallbackUsername || '_open').trim()
+  if (username) params.set('user', username)
+  if (item.location === 'data' || item.location === 'root') params.set('location', item.location)
+  return `/api/music/cache/cover?${params.toString()}`
+}
+
 export function localCacheSong(item: CacheItem, fallbackUsername?: string | null): Song {
   const metadata = item.songInfo ?? {}
-  const image = [item.img, songImage(metadata), metadata.img, metadata.pic, metadata.picUrl].find(
-    (value): value is string => typeof value === 'string' && Boolean(value.trim()),
-  )
+  const image = [
+    localCacheCoverUrl(item, fallbackUsername),
+    item.img,
+    songImage(metadata),
+    metadata.img,
+    metadata.pic,
+    metadata.picUrl,
+  ].find((value): value is string => typeof value === 'string' && Boolean(value.trim()))
   return {
     ...metadata,
     id: item.id ?? metadata.id,

@@ -46,6 +46,17 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
   let scannedFiles = 0
   let changedFiles = 0
   let deletedFiles = 0
+  let lastVisibilityNotifyAt = 0
+  let visibilityPending = false
+  const publishVisibleChanges = (force = false) => {
+    if (!changed || !visibilityPending) return
+    const now = Date.now()
+    if (!force && now - lastVisibilityNotifyAt < 1000) return
+    lastVisibilityNotifyAt = now
+    visibilityPending = false
+    indexManager.touchRevision(normalizedUsername)
+    notifyCacheChanges(normalizedUsername)
+  }
   const reportProgress = (force = false) => {
     if (!force && scannedFiles % 250 !== 0) return
     const current = cacheSyncStatus.get(normalizedUsername)
@@ -59,15 +70,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
   }
   for (const location of getCacheLocations()) {
     for (const folder of roots) {
-      const index = indexManager.load(normalizedUsername, folder, location)
-
-      const existingKeysInIndex = new Set(index.keys())
-
-      // Pre-build a filename to Item map within this folder for fast lookup
-      const filenameToItemMap = new Map<string, { key: string; item: CacheItem }>()
-      for (const [key, item] of index.entries()) {
-        filenameToItemMap.set(item.filename, { key, item })
-      }
+      const seenKeys = new Set<string>()
       const dir = getCacheDir(normalizedUsername, folder === 'music', location, false)
       const lyricNamesByDirectory = new Map<string, Promise<Map<string, string>>>()
       const getLyricNames = (relativeDirectory: string) => {
@@ -105,8 +108,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         const ext = fileExtension.toLowerCase()
         if (!CACHE_AUDIO_EXTENSIONS.has(ext)) continue
 
-        const filePath = resolveCacheRelativePath(dir, file)
-        if (!filePath) continue
+        const filePath = discoveredPath
         let stats: fs.Stats
         try {
           stats = await fs.promises.lstat(filePath)
@@ -117,10 +119,8 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         }
         if (stats.isSymbolicLink() || !stats.isFile()) continue
 
-        // Try to find if this file is already known in index by its filename
-        const existingEntry = filenameToItemMap.get(file)
-        let existing = existingEntry?.item
-        const oldKey = existingEntry?.key
+        let existing = indexManager.findByFilename(normalizedUsername, file, folder, location)
+        const oldKey = existing ? `${existing.id}_${existing.quality || 'unknown'}` : undefined
         const originalItemId = existing?.id
         const originalItemQuality = existing?.quality
         let itemChanged = false
@@ -369,7 +369,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
         }
 
         let compositeKey = `${normalizedId}_${finalQuality || 'unknown'}`
-        const owner = index.get(compositeKey)
+        const owner = indexManager.get(normalizedUsername, normalizedId, folder, finalQuality, true, location)
         if (existing && owner && owner.filename !== file) {
           // Preserve the original row even when two files share a provider ID and quality.
           normalizedId = `local:${file}`
@@ -378,66 +378,48 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
           if (existing.source === 'unknown') existing.songmid = normalizedId
           itemChanged = true
         }
-        if (oldKey) existingKeysInIndex.delete(oldKey)
+        seenKeys.add(compositeKey)
 
-        if (oldKey && oldKey !== compositeKey) {
-          index.delete(oldKey)
-          index.set(compositeKey, existing!)
-        } else if (!oldKey) {
-          index.set(compositeKey, existing!)
-        }
-
-        // The SQLite-backed index does not persist the in-memory Map from
-        // `load()`. Write each changed item explicitly so disk discovery
-        // repairs lyric/cover flags in the actual database.
         if (itemChanged && existing && fs.existsSync(filePath)) {
           indexManager.update(normalizedUsername, existing, folder, location, true, false)
           if (oldKey && oldKey !== compositeKey && originalItemId && originalItemQuality) {
             indexManager.remove(normalizedUsername, originalItemId, folder, originalItemQuality, location, false)
           }
           changed = true
+          visibilityPending = true
           changedFiles++
+          publishVisibleChanges()
         }
 
         if (scannedFiles % 100 === 0) await new Promise(resolve => setImmediate(resolve))
       }
 
-      for (const key of existingKeysInIndex) {
-        const staleItem = index.get(key)
-        if (staleItem) {
-          // A download can install this key after the disk walk took its
-          // snapshot. Re-read the index and keep the new row when its file is
-          // already present; otherwise this stale pass can erase a fresh item.
-          const latestItem = indexManager.get(
-            normalizedUsername,
-            staleItem.id,
-            folder,
-            staleItem.quality,
-            true,
-            location,
-          )
-          const latestPath = latestItem ? resolveCacheRelativePath(dir, latestItem.filename) : null
-          let latestFileExists = false
-          if (latestPath) {
-            try {
-              const latestStats = await fs.promises.stat(latestPath)
-              latestFileExists = latestStats.isFile() && latestStats.size > 0
-            } catch {
-              latestFileExists = false
-            }
-          }
-          if (latestItem && latestFileExists) {
-            index.set(key, latestItem)
-            continue
-          }
-          const staleId = latestItem?.id ?? staleItem.id
-          const staleQuality = latestItem?.quality ?? staleItem.quality
-          if (indexManager.remove(normalizedUsername, staleId, folder, staleQuality, location, false)) {
-            changed = true
-            deletedFiles++
+      for (const indexed of indexManager.listKeys(normalizedUsername, folder, location)) {
+        const key = `${indexed.songId}_${indexed.quality}`
+        if (seenKeys.has(key)) continue
+        // A download can install this key after the disk walk took its
+        // snapshot. Re-read the index and keep the new row when its file is
+        // already present; otherwise this stale pass can erase a fresh item.
+        const latestItem = indexManager.get(normalizedUsername, indexed.songId, folder, indexed.quality, true, location)
+        const latestPath = latestItem ? resolveCacheRelativePath(dir, latestItem.filename) : null
+        let latestFileExists = false
+        if (latestPath) {
+          try {
+            const latestStats = await fs.promises.lstat(latestPath)
+            latestFileExists = latestStats.isFile() && latestStats.size > 0
+          } catch {
+            latestFileExists = false
           }
         }
-        index.delete(key)
+        if (latestItem && latestFileExists) continue
+        const staleId = latestItem?.id ?? indexed.songId
+        const staleQuality = latestItem?.quality ?? indexed.quality
+        if (indexManager.remove(normalizedUsername, staleId, folder, staleQuality, location, false)) {
+          changed = true
+          visibilityPending = true
+          deletedFiles++
+          publishVisibleChanges()
+        }
       }
     }
 
@@ -447,10 +429,7 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
     cacheListSyncState.set(syncKey, syncState)
   }
   reportProgress(true)
-  if (changed) {
-    indexManager.touchRevision(normalizedUsername)
-    notifyCacheChanges(normalizedUsername)
-  }
+  publishVisibleChanges(true)
 }
 
 export const syncCacheIndex = async (username?: string, roots: Array<'cache' | 'music'> = ['cache', 'music']) => {

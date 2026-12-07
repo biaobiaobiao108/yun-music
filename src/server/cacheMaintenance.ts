@@ -64,7 +64,7 @@ export const cleanupStaleCacheTemps = async (username?: string): Promise<number>
       for await (const filePath of walkCacheFilesAsync(dir)) {
         if (path.extname(filePath).toLowerCase() !== '.tmp') continue
         try {
-          const stats = await fs.promises.stat(filePath)
+          const stats = await fs.promises.lstat(filePath)
           if (!stats.isFile() || now - stats.mtimeMs < STALE_TEMP_MAX_AGE_MS) continue
           await fs.promises.unlink(filePath)
           removed++
@@ -334,11 +334,19 @@ export const clearLyricCache = (username?: string) => {
 }
 
 const activeCacheCleanups = new Map<string, Promise<void>>()
+const lastCleanupCheckAt = new Map<string, number>()
+const lastExactCleanupAt = new Map<string, number>()
+const CLEANUP_CHECK_INTERVAL_MS = 60_000
+const EXACT_CLEANUP_RECHECK_MS = 10 * 60_000
+const CLEANUP_SOFT_LIMIT_RATIO = 0.9
 
 export const checkAndCleanupCache = async (username?: string) => {
   const config = (global as any).lx.config
   if (!config || !config['user.enableCacheSizeLimit']) return
   const normalizedUsername = normalizeCacheUsername(username)
+  const now = Date.now()
+  if (now - (lastCleanupCheckAt.get(normalizedUsername) ?? 0) < CLEANUP_CHECK_INTERVAL_MS) return
+  lastCleanupCheckAt.set(normalizedUsername, now)
   const existing = activeCacheCleanups.get(normalizedUsername)
   if (existing) return existing
 
@@ -354,6 +362,13 @@ export const checkAndCleanupCache = async (username?: string) => {
 const runCheckAndCleanupCache = async (normalizedUsername: string) => {
   const config = (global as any).lx.config
   if (!config || !config['user.enableCacheSizeLimit']) return
+  const limitBytes = (config['user.cacheSizeLimit'] || 2000) * 1024 * 1024
+  const now = Date.now()
+  const indexedCacheSize = indexManager.getStats(normalizedUsername).stats.cache.totalSize
+  const lastExactScanAt = lastExactCleanupAt.get(normalizedUsername) ?? 0
+  if (indexedCacheSize < limitBytes * CLEANUP_SOFT_LIMIT_RATIO && now - lastExactScanAt < EXACT_CLEANUP_RECHECK_MS)
+    return
+  lastExactCleanupAt.set(normalizedUsername, now)
   scheduleCacheIndexSync(normalizedUsername)
 
   type CleanupCandidate = {
@@ -375,7 +390,7 @@ const runCheckAndCleanupCache = async (normalizedUsername: string) => {
     for await (const filePath of walkCacheFilesAsync(dir)) {
       const ext = path.extname(filePath).toLowerCase()
       try {
-        const fileStat = await fs.promises.stat(filePath)
+        const fileStat = await fs.promises.lstat(filePath)
         if (ext === '.tmp') {
           if (Date.now() - fileStat.mtime.getTime() > 3600_000) await fs.promises.unlink(filePath)
           continue
@@ -444,7 +459,6 @@ const runCheckAndCleanupCache = async (normalizedUsername: string) => {
     }
   }
 
-  const limitBytes = (config['user.cacheSizeLimit'] || 2000) * 1024 * 1024
   if (cacheSize <= limitBytes) return
 
   allFiles.sort((a, b) => a.lastPlayedAt - b.lastPlayedAt || a.mtime - b.mtime)

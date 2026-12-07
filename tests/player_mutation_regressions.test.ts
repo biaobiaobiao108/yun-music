@@ -154,6 +154,29 @@ test('keeps duplicate local songs when appending remote queue pages', async () =
   }
 })
 
+test('prefers the local cover endpoint for indexed embedded or cached covers', () => {
+  const song = localCacheSong(
+    {
+      id: 'cover-song',
+      name: 'Cover Song',
+      singer: 'Singer',
+      source: 'wy',
+      quality: 'flac',
+      filename: 'album/cover-song.flac',
+      folder: 'music',
+      location: 'root',
+      rawUsername: 'alice',
+      img: 'https://example.com/remote.jpg',
+      coverType: 'cached',
+    },
+    'alice',
+  )
+
+  expect(song.img).toContain('/api/music/cache/cover?')
+  expect(song.img).toContain('filename=album%2Fcover-song.flac')
+  expect(song.img).toContain('user=alice')
+})
+
 test('random local playback can jump to a page outside the attached window', async () => {
   const cacheItem = (id: string) => ({
     id,

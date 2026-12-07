@@ -760,6 +760,7 @@ describe('cache list user scope', () => {
     const getCacheCover = spyOn(fileCache, 'getCacheCover').mockResolvedValue({
       data: Buffer.from('cover'),
       mime: 'image/png',
+      etag: '"cover-etag"',
     })
     try {
       const response = await createCacheRouter().handle(
@@ -770,7 +771,7 @@ describe('cache list user scope', () => {
 
       expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toBe('image/png')
-      expect(response.headers.get('cache-control')).toBe('private, no-store')
+      expect(response.headers.get('cache-control')).toBe('private, max-age=0, must-revalidate')
       expect(Buffer.from(await response.arrayBuffer())).toEqual(Buffer.from('cover'))
       expect(getCacheCover).toHaveBeenCalledWith('album/song.mp3', username)
     } finally {
@@ -1098,6 +1099,7 @@ test('cover routes forward the requested folder and return public cache headers 
   const getCacheCover = spyOn(fileCache, 'getCacheCover').mockResolvedValue({
     data: Buffer.from('cover'),
     mime: 'image/png',
+    etag: '"cover-etag"',
   })
 
   try {
@@ -1107,14 +1109,26 @@ test('cover routes forward the requested folder and return public cache headers 
       }),
     )
     expect(response.status).toBe(200)
-    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(response.headers.get('cache-control')).toBe('private, max-age=0, must-revalidate')
+    expect(response.headers.get('etag')).toBe('"cover-etag"')
     expect(getCacheCover).toHaveBeenCalledWith('album/song.mp3', username, 'music')
+
+    const cachedResponse = await createCacheRouter().handle(
+      new Request(`http://localhost/api/music/cache/cover?filename=album/song.mp3&user=${username}&folder=music`, {
+        headers: {
+          cookie: `lx_user_session=${sessionId}`,
+          'if-none-match': '"other", "cover-etag"',
+        },
+      }),
+    )
+    expect(cachedResponse.status).toBe(304)
+    expect(cachedResponse.headers.get('etag')).toBe('"cover-etag"')
 
     const deniedPublicResponse = await createCacheRouter().handle(
       new Request('http://localhost/api/music/cache/cover?filename=album/song.mp3&user=_open&folder=cache'),
     )
     expect(deniedPublicResponse.status).toBe(403)
-    expect(getCacheCover).toHaveBeenCalledTimes(1)
+    expect(getCacheCover).toHaveBeenCalledTimes(2)
 
     global.lx.config['user.enablePublicNonAdminLocalMusic'] = true
     const publicResponse = await createCacheRouter().handle(

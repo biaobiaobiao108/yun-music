@@ -742,6 +742,7 @@ describe('React player settings reset', () => {
     let now = Date.now() + 100_000
     const clock = spyOn(Date, 'now').mockImplementation(() => now)
     const storageKey = scopedStorageKey('lx_playback_state')
+    const timeStorageKey = scopedStorageKey('lx_playback_time')
     const cases = [
       { queueLength: 301, currentIndex: 300, expectedIndex: 299 },
       { queueLength: 1000, currentIndex: 850, expectedIndex: 150 },
@@ -756,8 +757,12 @@ describe('React player settings reset', () => {
         }))
         const currentSong = queue[currentIndex]!
         usePlaybackStore.setState({ queue, currentIndex, currentSong, currentTime: 0 })
+        const snapshotBeforeProgress = values.get(storageKey)
         usePlaybackStore.getState().setProgress(42, 120)
         await Promise.resolve()
+        expect(values.get(storageKey)).toBe(snapshotBeforeProgress)
+        expect(values.get(timeStorageKey)).toBe('42')
+        usePlaybackStore.getState().setQuality('flac')
 
         const saved = JSON.parse(values.get(storageKey)!) as {
           song: Song

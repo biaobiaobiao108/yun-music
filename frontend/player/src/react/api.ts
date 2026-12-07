@@ -83,6 +83,8 @@ export type CacheItem = Record<string, unknown> & {
   username?: string
   size?: number
   mtime?: number
+  hasCover?: boolean
+  coverType?: 'embedded' | 'cached' | 'remote' | 'none'
   hasLyric?: boolean
   songInfo?: Song
 }

@@ -45,6 +45,9 @@ export const getCoverCacheUserDirs = (username: string, create = false): string[
   getCoverCacheBaseDirs().map(baseDir => getCoverCacheUserDir(baseDir, username, create))
 
 export const COVER_CHECK_VERSION = 5
+const COVER_MISS_TTL_MS = 15 * 60 * 1000
+const COVER_MISS_MAX = 2048
+const coverMissCache = new Map<string, number>()
 
 export const getCoverCacheHash = (filename: string, stats?: Stats) => {
   const version = stats ? `${stats.size}:${stats.mtimeMs}` : ''
@@ -60,17 +63,52 @@ const getCoverCachePaths = (filename: string, username: string, stats?: Stats) =
   }
 }
 
+const getCoverCacheCandidateDirs = (username: string): string[] => {
+  const primaryDir = getCoverCacheDir(username, false)
+  return [primaryDir, ...getCoverCacheUserDirs(username, false).filter(dir => dir !== primaryDir)]
+}
+
+const coverMissKey = (username: string, folder: CacheFolder, location: string, etag: string) =>
+  `${username}\u0000${folder}\u0000${location}\u0000${etag}`
+
+const hasCoverMiss = (key: string): boolean => {
+  const expiresAt = coverMissCache.get(key)
+  if (!expiresAt) return false
+  if (expiresAt > Date.now()) return true
+  coverMissCache.delete(key)
+  return false
+}
+
+const setCoverMiss = (key: string): void => {
+  coverMissCache.delete(key)
+  coverMissCache.set(key, Date.now() + COVER_MISS_TTL_MS)
+  while (coverMissCache.size > COVER_MISS_MAX) {
+    const oldest = coverMissCache.keys().next().value
+    if (!oldest) break
+    coverMissCache.delete(oldest)
+  }
+}
+
+const clearCoverMisses = (filename: string, username: string, stats?: Stats): void => {
+  const normalizedUsername = normalizeCacheUsername(username)
+  const prefix = `${normalizedUsername}\u0000`
+  const suffix = `\u0000"${getCoverCacheHash(filename, stats)}"`
+  for (const key of coverMissCache.keys()) {
+    if (key.startsWith(prefix) && key.endsWith(suffix)) coverMissCache.delete(key)
+  }
+}
+
 export const readCoverCache = (filename: string, username: string, stats?: Stats) => {
   const hash = getCoverCacheHash(filename, stats)
-  const primaryDir = getCoverCacheDir(username, false)
-  const candidateDirs = [primaryDir, ...getCoverCacheUserDirs(username, false).filter(dir => dir !== primaryDir)]
-  for (const dir of candidateDirs) {
+  for (const dir of getCoverCacheCandidateDirs(username)) {
     const candidate = {
       binPath: path.join(dir, `${hash}.bin`),
       mimePath: path.join(dir, `${hash}.mime`),
     }
     try {
-      if (!fs.existsSync(candidate.binPath) || !fs.existsSync(candidate.mimePath)) continue
+      const binStats = fs.statSync(candidate.binPath)
+      const mimeStats = fs.statSync(candidate.mimePath)
+      if (!binStats.isFile() || binStats.size <= 0 || !mimeStats.isFile() || mimeStats.size <= 0) continue
       const data = fs.readFileSync(candidate.binPath)
       const detectedMime = detectImageMime(data)
       if (!detectedMime) continue
@@ -89,8 +127,17 @@ export const readCoverCache = (filename: string, username: string, stats?: Stats
   return null
 }
 
-export const hasCachedCover = (filename: string, username: string, stats?: Stats) =>
-  !!readCoverCache(filename, username, stats)
+export const hasCachedCover = (filename: string, username: string, stats?: Stats) => {
+  const hash = getCoverCacheHash(filename, stats)
+  for (const dir of getCoverCacheCandidateDirs(username)) {
+    try {
+      const binStats = fs.statSync(path.join(dir, `${hash}.bin`))
+      const mimeStats = fs.statSync(path.join(dir, `${hash}.mime`))
+      if (binStats.isFile() && binStats.size > 0 && mimeStats.isFile() && mimeStats.size > 0) return true
+    } catch {}
+  }
+  return false
+}
 
 export const writeCoverCache = (
   filename: string,
@@ -104,6 +151,7 @@ export const writeCoverCache = (
   const { binPath, mimePath } = getCoverCachePaths(filename, username, stats)
   fs.writeFileSync(binPath, data, { mode: 0o600 })
   fs.writeFileSync(mimePath, detectedMime || mime || 'image/jpeg', { mode: 0o600 })
+  clearCoverMisses(filename, username, stats)
   return true
 }
 
@@ -183,14 +231,29 @@ const setIndexCoverState = (
   for (const folder of folders) {
     const item = indexManager.findByFilename(username, filename, folder, location)
     if (!item) continue
+    const hasCover = coverType !== 'none'
+    const coverCheckedMtime = stats?.mtimeMs
+    const coverCheckedSize = stats?.size
+    const etag = `"${getCoverCacheHash(filename, stats)}"`
+    const missKey = coverMissKey(username, folder, location || getCacheLocation(), etag)
+    if (coverType === 'none') setCoverMiss(missKey)
+    else coverMissCache.delete(missKey)
+    if (
+      item.coverType === coverType &&
+      item.hasCover === hasCover &&
+      item.coverCheckedVersion === COVER_CHECK_VERSION &&
+      item.coverCheckedMtime === coverCheckedMtime &&
+      item.coverCheckedSize === coverCheckedSize
+    )
+      return item
     item.coverType = coverType
-    item.hasCover = coverType !== 'none'
+    item.hasCover = hasCover
     item.coverCheckedVersion = COVER_CHECK_VERSION
     if (stats) {
-      item.coverCheckedMtime = stats.mtimeMs
-      item.coverCheckedSize = stats.size
+      item.coverCheckedMtime = coverCheckedMtime
+      item.coverCheckedSize = coverCheckedSize
     }
-    indexManager.update(username, item, folder, location)
+    indexManager.update(username, item, folder, location, false, false)
     return item
   }
   return null
@@ -215,17 +278,23 @@ export const getCacheCover = async (
       const filePath = resolveCacheRelativePath(dir, filename)
 
       if (filePath && fs.existsSync(filePath)) {
-        let stats: Stats | undefined
+        let stats: Stats
         try {
           stats = fs.statSync(filePath)
+        } catch {
+          continue
+        }
+        const etag = `"${getCoverCacheHash(filename, stats)}"`
+        try {
           const cachedCover = readCoverCache(filename, normalizedUsername, stats)
           if (cachedCover) {
             setIndexCoverState(filename, normalizedUsername, 'cached', stats, loc, folder)
-            return cachedCover
+            return { ...cachedCover, etag }
           }
         } catch (e) {
           console.error(`[Cache] Error reading cover cache for: ${filename}`, e)
         }
+        if (hasCoverMiss(coverMissKey(normalizedUsername, folder, loc, etag))) return null
 
         try {
           const picData = await withCachePostProcess(undefined, 'read cover tags', async () => {
@@ -252,20 +321,21 @@ export const getCacheCover = async (
             const data = picData.data
             writeCoverCache(filename, normalizedUsername, data, mime, stats)
             setIndexCoverState(filename, normalizedUsername, 'embedded', stats, loc, folder)
-            return { data, mime: detectImageMime(data) || mime }
+            return { data, mime: detectImageMime(data) || mime, etag }
           }
-        } catch (e) {
+        } catch {
           // Embedded cover is optional; fall through to remote artwork.
         }
 
         const item = roots
           .map(folderName => indexManager.findByFilename(normalizedUsername, filename, folderName, loc))
           .find(candidate => candidate !== undefined)
-        if (item && hasUsableRemoteCover(item.img)) {
-          const remoteCover = await downloadCoverImage(item.img!)
+        const remoteImage = typeof item?.img === 'string' ? item.img : ''
+        if (hasUsableRemoteCover(remoteImage)) {
+          const remoteCover = await downloadCoverImage(remoteImage)
           if (remoteCover && writeCoverCache(filename, normalizedUsername, remoteCover.data, remoteCover.mime, stats)) {
             setIndexCoverState(filename, normalizedUsername, 'cached', stats, loc, folder)
-            return remoteCover
+            return { ...remoteCover, etag }
           }
         }
 
