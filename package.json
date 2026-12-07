@@ -1,6 +1,6 @@
 {
   "name": "yun-yin-web-server",
-  "version": "2.1.10",
+  "version": "2.1.11",
   "private": true,
   "scripts": {
     "prestart": "bun run build:frontend && bun run scripts/download-binary.js",
