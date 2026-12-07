@@ -149,4 +149,10 @@ describe('cache query index', () => {
     expect(result.filtered).toBe(1)
     expect(result.data[0]?.name).toBe('100% Love')
   })
+
+  it('counts Unicode code points when routing short queries to substring matching', () => {
+    indexManager.update('alice', item({ id: 'song-1', filename: 'A𠮷.flac', name: 'A𠮷' }), 'music', 'root')
+
+    expect(indexManager.getPage(['alice'], { folder: 'all', page: 0, query: 'A𠮷', sort: 'default' }).filtered).toBe(1)
+  })
 })

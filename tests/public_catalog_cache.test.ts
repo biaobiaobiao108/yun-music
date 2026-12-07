@@ -3,6 +3,7 @@ import {
   cachedPublicCatalog,
   clearPublicCatalogCache,
   getPublicCatalogCacheStats,
+  normalizeCatalogSearchKey,
 } from '@/server/services/publicCatalogCache'
 
 test('public catalog cache reuses results without sharing mutable objects', async () => {
@@ -21,13 +22,25 @@ test('public catalog cache reuses results without sharing mutable objects', asyn
     first.list[0]!.id = 'mutated'
     const second = await cachedPublicCatalog({
       policy: 'search',
-      keyParts: ['search', '  CACHED  '],
+      keyParts: ['search', normalizeCatalogSearchKey('  CACHED  ')],
       load,
     })
 
     expect(calls).toBe(1)
     expect(second.list[0]!.id).toBe('song-1')
     expect(getPublicCatalogCacheStats().search.entries).toBe(1)
+  } finally {
+    clearPublicCatalogCache()
+  }
+})
+
+test('public catalog cache keeps case-sensitive provider IDs distinct', async () => {
+  clearPublicCatalogCache()
+  try {
+    const loadAlbum = (id: string) =>
+      cachedPublicCatalog({ policy: 'detail', keyParts: ['album', 'tx', id], load: async () => ({ id }) })
+    expect(await loadAlbum('AlbumAbC')).toEqual({ id: 'AlbumAbC' })
+    expect(await loadAlbum('AlbumaBc')).toEqual({ id: 'AlbumaBc' })
   } finally {
     clearPublicCatalogCache()
   }

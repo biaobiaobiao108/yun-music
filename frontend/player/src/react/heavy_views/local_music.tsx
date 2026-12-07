@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { playerApi, type CacheItem, type CachePage, type CacheSyncStatus } from '../api'
+import { playerApi, type CacheItem, type CachePage, type CacheSyncStatus, type LocalQueueFilter } from '../api'
 import { Button, Icon, Loading, Modal, SafeImage, SelectMenu, SelectionDock } from '../components'
 import { useAuthStore, usePlaybackStore, usePlayerUiStore } from '../store'
 import {
@@ -25,7 +25,7 @@ const isCacheFilter = (value: string): value is 'all' | 'cache' | 'music' =>
 
 export function LocalMusicView() {
   const userName = useAuthStore(state => state.userName)
-  const [cachePage, setCachePage] = useState<CachePage | null>(null)
+  const [cachePage, setCachePage] = useState<(CachePage & { filter: LocalQueueFilter }) | null>(null)
   const [cacheLoading, setCacheLoading] = useState(false)
   const [cacheScanning, setCacheScanning] = useState(false)
   const [cacheScanStatus, setCacheScanStatus] = useState<CacheSyncStatus>({ state: 'idle' })
@@ -59,19 +59,18 @@ export function LocalMusicView() {
       }
 
       try {
+        const filter = { folder: cacheFilter, query: debouncedKeyword, sort: 'default' }
         const result = await playerApi.cachePage(
           userName || undefined,
           {
             page,
             pageSize: LOCAL_MUSIC_PAGE_SIZE,
-            folder: cacheFilter,
-            query: debouncedKeyword,
-            sort: 'default',
+            ...filter,
           },
           controller.signal,
         )
         if (controller.signal.aborted) return
-        setCachePage(result)
+        setCachePage({ ...result, filter: { ...filter, revision: result.revision } })
         setPage(result.page)
         setCacheError('')
         if (currentRevision.current !== null && currentRevision.current !== result.revision) {
@@ -190,7 +189,7 @@ export function LocalMusicView() {
   const pageItems = useMemo(() => cachePage?.data ?? [], [cachePage])
   const filteredCount = cachePage?.filtered ?? 0
   const pageCount = Math.max(1, Math.ceil(filteredCount / LOCAL_MUSIC_PAGE_SIZE))
-  const pageIndex = Math.min(page, pageCount - 1)
+  const pageIndex = cachePage?.page ?? 0
   const selectionCount = selectAllMatching ? Math.max(0, filteredCount - excluded.size) : selected.size
   const isItemSelected = (item: CacheItem) => {
     const key = localCacheItemKey(item, userName)
@@ -235,16 +234,21 @@ export function LocalMusicView() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [batchMode])
   const deleteSelected = async () => {
-    if (selectAllMatching) {
+    if (selectAllMatching && cachePage) {
       try {
         const result = await playerApi.cacheRemoveFilter({
-          folder: cacheFilter,
-          query: debouncedKeyword,
-          sort: 'default',
+          folder: cachePage.filter.folder,
+          query: cachePage.filter.query,
           exclude: [...excluded],
-          revision: cachePage?.revision ?? 0,
+          revision: cachePage.revision,
         })
-        notify(`已删除 ${result.deletedCount ?? 0} 个本地文件`)
+        const deletedCount = result.deletedCount ?? 0
+        const failedCount = result.failedCount ?? 0
+        notify(
+          failedCount
+            ? `已删除 ${deletedCount} 个文件，${failedCount} 个文件未删除`
+            : `已删除 ${deletedCount} 个本地文件`,
+        )
         setConfirmOpen(false)
         setSelected(new Map())
         setSelectAllMatching(false)
@@ -396,29 +400,32 @@ export function LocalMusicView() {
                           .catch(() => undefined)
                         playSong(song, serverSongs, offset)
                         const startedKey = songKey(song)
+                        const filter = cachePage.filter
                         void playerApi
-                          .localQueueSnapshot({
-                            folder: cacheFilter,
-                            query: debouncedKeyword,
-                            sort: 'default',
-                            revision: cachePage?.revision ?? 0,
-                          })
+                          .localQueueSnapshot(filter)
                           .then(result => {
                             const snapshot = result.data
-                            const current = usePlaybackStore.getState().currentSong
-                            if (!snapshot || !current || songKey(current) !== startedKey) return
+                            const current = usePlaybackStore.getState()
+                            if (
+                              !snapshot ||
+                              current.queue !== serverSongs ||
+                              !current.currentSong ||
+                              songKey(current.currentSong) !== startedKey
+                            )
+                              return
                             attachRemoteQueue({
                               token: snapshot.token,
                               total: snapshot.total,
                               pageSize: snapshot.pageSize,
                               revision: snapshot.revision,
                               baseOffset: pageIndex * LOCAL_MUSIC_PAGE_SIZE,
-                              loading: false,
+                              filter,
                             })
                           })
-                          .catch(() => {
-                            const current = usePlaybackStore.getState().currentSong
-                            if (current && songKey(current) === startedKey) attachRemoteQueue(null)
+                          .catch((error: unknown) => {
+                            const current = usePlaybackStore.getState()
+                            if (current.queue === serverSongs && !current.remoteQueue)
+                              notify(error instanceof Error ? error.message : '无法创建本地播放队列')
                           })
                       }}
                     >

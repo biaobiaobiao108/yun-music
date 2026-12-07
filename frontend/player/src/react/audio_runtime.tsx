@@ -678,7 +678,15 @@ export function AudioRuntime() {
         return
       }
       const expectedNaturalFadeTarget = naturalFadeNextSongKey.current
-      state.next()
+      const transition = state.next()
+      if (transition) {
+        void transition.then(() => {
+          if (audio.ended && usePlaybackStore.getState().currentSong === state.currentSong) {
+            setMediaSessionPlaybackState('paused')
+            setPlaying(false)
+          }
+        })
+      }
       const nextSong = usePlaybackStore.getState().currentSong
       const nextSongKey = nextSong ? songKey(nextSong) : ''
       if (expectedNaturalFadeTarget && expectedNaturalFadeTarget !== nextSongKey) {

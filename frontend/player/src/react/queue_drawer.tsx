@@ -177,7 +177,7 @@ export function QueueDrawer({ open, onClose }: { open: boolean; onClose: () => v
                     aria-describedby="queue-reorder-help"
                     aria-keyshortcuts="ArrowUp ArrowDown"
                     onKeyDown={event => reorderByKeyboard(event, key)}
-                    onClick={() => playSong(song, queue, index)}
+                    onClick={() => playSong(song, queue, index, usePlaybackStore.getState().remoteQueue)}
                   >
                     <span className="react-queue-cover">
                       <SafeImage src={songImage(song)} width="48" height="48" loading="lazy" draggable={false} alt="" />

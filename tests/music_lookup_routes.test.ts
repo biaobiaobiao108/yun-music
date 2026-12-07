@@ -159,6 +159,24 @@ describe('music lookup route validation', () => {
     }
   })
 
+  test('fills a large search page when its offset spans six upstream pages', async () => {
+    const router = createMusicLookupRouter()
+    const source = spyOn(sdk, 'getBuiltinSource').mockReturnValue({
+      musicSearch: {
+        search: async (_name: string, page: number, limit: number) => ({
+          list: Array.from({ length: limit }, (_, index) => ({ id: (page - 1) * limit + index })),
+        }),
+      },
+    } as any)
+    try {
+      const response = await router.handle(new Request('http://localhost/api/music/search?name=test&limit=99&page=2'))
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual(Array.from({ length: 99 }, (_, index) => ({ id: 99 + index })))
+    } finally {
+      source.mockRestore()
+    }
+  })
+
   test('ignores an unneeded follow-up page failure when the first source page is short', async () => {
     const router = createMusicLookupRouter()
     const source = spyOn(sdk, 'getBuiltinSource').mockReturnValue({

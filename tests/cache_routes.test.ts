@@ -218,140 +218,83 @@ describe('cache list user scope', () => {
     })
   })
 
-  test('removes the current filtered local music set and honors explicit exclusions', async () => {
-    const keyFor = (filename: string) => `${username}:root:music:${filename}`
-    const page = {
-      data: [
-        {
-          id: 'first',
-          name: 'First',
-          singer: 'Singer',
-          albumName: '',
-          source: 'wy',
-          quality: 'mp3',
-          filename: 'first.mp3',
-          folder: 'music' as const,
-          location: 'root' as const,
-          username,
-          rawUsername: username,
-          mtime: 1,
-          size: 10,
-          ext: 'mp3',
-        },
-        {
-          id: 'second',
-          name: 'Second',
-          singer: 'Singer',
-          albumName: '',
-          source: 'wy',
-          quality: 'mp3',
-          filename: 'second.mp3',
-          folder: 'music' as const,
-          location: 'root' as const,
-          username,
-          rawUsername: username,
-          mtime: 1,
-          size: 10,
-          ext: 'mp3',
-        },
-        {
-          id: 'third',
-          name: 'Third',
-          singer: 'Singer',
-          albumName: '',
-          source: 'wy',
-          quality: 'mp3',
-          filename: 'third.mp3',
-          folder: 'music' as const,
-          location: 'root' as const,
-          username,
-          rawUsername: username,
-          mtime: 1,
-          size: 10,
-          ext: 'mp3',
-        },
-      ],
-      page: 0,
-      pageSize: 200,
-      total: 3,
-      filtered: 3,
-      size: 30,
-      counts: { all: 3, cache: 0, music: 3 },
-      filteredCounts: { all: 3, cache: 0, music: 3 },
-      revision: 7,
-    }
-    const getPage = spyOn(fileCache, 'getCachePage')
-      .mockReturnValueOnce(page)
-      .mockReturnValue({ ...page, data: [], filtered: 0 })
-    const remove = spyOn(fileCache, 'removeCacheFile').mockImplementation((_filename, _user, folder) => ({
-      deleted: true,
-      folder: folder || 'music',
-    }))
-    try {
-      const response = await createCacheRouter().handle(
-        new Request('http://localhost/api/music/cache/remove-filter', {
-          method: 'POST',
-          headers: {
-            cookie: `lx_user_session=${sessionId}`,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            folder: 'music',
-            query: '',
-            sort: 'default',
-            exclude: [keyFor('second.mp3')],
-            revision: 7,
-          }),
-        }),
-      )
+  const addRemovalTrack = (id: string) => {
+    fileCache.indexManager.update(
+      username,
+      {
+        id,
+        name: `Track ${id}`,
+        filename: `${id}.mp3`,
+        singer: 'Singer',
+        albumName: '',
+        source: 'wy',
+        quality: 'mp3',
+        folder: 'music',
+        mtime: 1,
+        size: 10,
+        ext: 'mp3',
+      },
+      'music',
+      'root',
+    )
+  }
 
-      expect(response.status).toBe(200)
-      expect(await response.json()).toMatchObject({ success: true, deletedCount: 2, failedCount: 0 })
-      expect(remove).toHaveBeenCalledWith('first.mp3', username, 'music', 'root', expect.anything(), false)
-      expect(remove).toHaveBeenCalledWith('third.mp3', username, 'music', 'root', expect.anything(), false)
-      expect(remove).not.toHaveBeenCalledWith(
-        'second.mp3',
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
+  const removeFilteredTracks = (revision: number, exclude: string[] = []) =>
+    createCacheRouter().handle(
+      new Request('http://localhost/api/music/cache/remove-filter', {
+        method: 'POST',
+        headers: { cookie: `lx_user_session=${sessionId}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ folder: 'music', query: 'Track', exclude, revision }),
+      }),
+    )
+
+  test('removes a match beyond the first 200 explicitly excluded files', async () => {
+    const excluded = Array.from({ length: 200 }, (_, index) => String(index).padStart(3, '0'))
+    for (const id of [...excluded, 'last']) addRemovalTrack(id)
+    const revision = fileCache.indexManager.getRevision([username])
+    const remove = spyOn(fileCache, 'removeCacheFile').mockReturnValue({ deleted: true, folder: 'music' })
+    try {
+      const response = await removeFilteredTracks(
+        revision,
+        excluded.map(id => `${username}:root:music:${id}.mp3`),
       )
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ success: true, deletedCount: 1, failedCount: 0 })
+      expect(remove.mock.calls.map(([filename]) => filename)).toEqual(['last.mp3'])
     } finally {
-      getPage.mockRestore()
+      remove.mockRestore()
+    }
+  })
+
+  test('keeps the original removal targets and publishes successful deletes around failures', async () => {
+    const ids = Array.from({ length: 52 }, (_, index) => String(index).padStart(3, '0'))
+    for (const id of ids) addRemovalTrack(id)
+    const revision = fileCache.indexManager.getRevision([username])
+    const remove = spyOn(fileCache, 'removeCacheFile').mockImplementation(filename => {
+      if (filename === '000.mp3') setImmediate(() => addRemovalTrack('new'))
+      if (filename === '050.mp3') throw new Error('simulated read-only file')
+      return { deleted: true, folder: 'music' }
+    })
+    try {
+      const response = await removeFilteredTracks(revision)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ success: false, deletedCount: 51, failedCount: 1 })
+      expect(remove.mock.calls.map(([filename]) => filename).sort()).toEqual(ids.map(id => `${id}.mp3`))
+      expect(fileCache.indexManager.findByFilename(username, 'new.mp3', 'music', 'root')).toBeDefined()
+      expect(fileCache.indexManager.getRevision([username])).toBe(revision + 3)
+    } finally {
       remove.mockRestore()
     }
   })
 
   test('rejects filtered removal when the list revision changed', async () => {
-    const getPage = spyOn(fileCache, 'getCachePage').mockReturnValue({
-      data: [],
-      page: 0,
-      pageSize: 200,
-      total: 0,
-      filtered: 0,
-      size: 0,
-      counts: { all: 0, cache: 0, music: 0 },
-      filteredCounts: { all: 0, cache: 0, music: 0 },
-      revision: 8,
-    })
-    const remove = spyOn(fileCache, 'removeCacheFile')
+    addRemovalTrack('first')
+    const remove = spyOn(fileCache, 'removeCacheFile').mockReturnValue({ deleted: false })
     try {
-      const response = await createCacheRouter().handle(
-        new Request('http://localhost/api/music/cache/remove-filter', {
-          method: 'POST',
-          headers: {
-            cookie: `lx_user_session=${sessionId}`,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ folder: 'music', query: '', sort: 'default', exclude: [], revision: 7 }),
-        }),
-      )
-
+      const response = await removeFilteredTracks(0)
       expect(response.status).toBe(409)
       expect(remove).not.toHaveBeenCalled()
     } finally {
-      getPage.mockRestore()
       remove.mockRestore()
     }
   })

@@ -27,11 +27,6 @@ const removeExpiredSnapshots = () => {
   for (const [token, snapshot] of snapshots) {
     if (snapshot.expiresAt <= now) snapshots.delete(token)
   }
-  while (snapshots.size > MAX_SNAPSHOTS) {
-    const oldest = snapshots.keys().next().value
-    if (!oldest) break
-    snapshots.delete(oldest)
-  }
 }
 
 export const createLocalPlaybackQueueSnapshot = (input: {
@@ -52,14 +47,19 @@ export const createLocalPlaybackQueueSnapshot = (input: {
   if (page.revision !== input.revision) {
     return { ok: false as const, revision: page.revision }
   }
+  if (snapshots.size >= MAX_SNAPSHOTS) {
+    const oldest = snapshots.keys().next().value
+    if (oldest !== undefined) snapshots.delete(oldest)
+  }
   const token = randomUUID()
+  const expiresAt = Date.now() + SNAPSHOT_TTL_MS
   snapshots.set(token, {
     token,
     username: input.username,
     filter: { folder: input.folder, query: input.query, sort: input.sort },
     revision: page.revision,
     total: page.filtered,
-    expiresAt: Date.now() + SNAPSHOT_TTL_MS,
+    expiresAt,
   })
   return {
     ok: true as const,
@@ -68,7 +68,7 @@ export const createLocalPlaybackQueueSnapshot = (input: {
       total: page.filtered,
       pageSize: PAGE_SIZE,
       revision: page.revision,
-      expiresAt: Date.now() + SNAPSHOT_TTL_MS,
+      expiresAt,
     },
   }
 }
@@ -84,10 +84,13 @@ export const getLocalPlaybackQueuePage = (input: { token: string; username: stri
     query: snapshot.filter.query,
     sort: snapshot.filter.sort,
   })
-  if (page.revision !== snapshot.revision) {
+  if (page.revision !== snapshot.revision || page.filtered !== snapshot.total) {
     snapshots.delete(input.token)
     return { ok: false as const, reason: 'stale' as const }
   }
+  snapshot.expiresAt = Date.now() + SNAPSHOT_TTL_MS
+  snapshots.delete(input.token)
+  snapshots.set(input.token, snapshot)
   return {
     ok: true as const,
     data: {

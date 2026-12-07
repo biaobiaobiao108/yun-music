@@ -84,6 +84,34 @@ export type CachePageResult = {
   revision: number
 }
 
+type CacheRemovalTarget = Pick<CacheItem, 'id' | 'quality' | 'filename' | 'size' | 'mtime'> & {
+  folder: CacheFolder
+  location: string
+}
+
+const cacheQuery = (usernames: string[], folder: CacheFolderFilter, text: string) => {
+  const folderClause = folder === 'all' ? "folder IN ('cache', 'music')" : 'folder = ?'
+  const folderParams = folder === 'all' ? [] : [folder]
+  const scope = `${folderClause} AND user_name IN (SELECT value FROM json_each(?))`
+  const scopeParams = [...folderParams, JSON.stringify(usernames)]
+  const query = text.trim().toLowerCase().slice(0, 256)
+  const useFts = [...query].length >= 3
+  const source = useFts
+    ? 'cache_index JOIN cache_index_fts ON cache_index_fts.rowid = cache_index.rowid'
+    : 'cache_index'
+  let match = ''
+  let queryParams: string[] = []
+  if (useFts) {
+    match = ' AND cache_index_fts MATCH ?'
+    queryParams = [`"${query.replaceAll('"', '""')}"`]
+  } else if (query) {
+    match =
+      ' AND (instr(name_key, ?) OR instr(singer_key, ?) OR instr(album_key, ?) OR instr(filename_key, ?) OR instr(source_key, ?))'
+    queryParams = [query, query, query, query, query]
+  }
+  return { source, scope, scopeParams, where: `${scope} AND json_valid(data)${match}`, queryParams }
+}
+
 export interface CacheStatsSummary {
   cache: { totalSize: number; fileCount: number }
   music: { totalSize: number; fileCount: number }
@@ -153,29 +181,11 @@ class CacheIndexManager {
   getPage(usernames: string[], request: CachePageRequest): CachePageResult {
     const db = getDb()
     const pageSize = Math.min(200, Math.max(1, Math.trunc(request.pageSize ?? 100)))
-    const folderClause = request.folder === 'all' ? "folder IN ('cache', 'music')" : 'folder = ?'
-    const folderParams = request.folder === 'all' ? [] : [request.folder]
-    const scope = `${folderClause} AND user_name IN (SELECT value FROM json_each(?))`
-    const scopeParams: Array<string | number> = [...folderParams, JSON.stringify(usernames)]
-    const query = request.query.trim().toLowerCase().slice(0, 256)
-    const useFts = query.length >= 3
-    const source = useFts
-      ? 'cache_index JOIN cache_index_fts ON cache_index_fts.rowid = cache_index.rowid'
-      : 'cache_index'
-    const condition = query
-      ? useFts
-        ? ' AND cache_index_fts MATCH ?'
-        : ` AND (instr(name_key, ?) OR instr(singer_key, ?) OR instr(album_key, ?) OR instr(filename_key, ?) OR instr(source_key, ?))`
-      : ''
-    const queryParams = query
-      ? useFts
-        ? [`"${query.replaceAll('"', '""')}"`]
-        : [query, query, query, query, query]
-      : []
+    const { source, scope, scopeParams, where, queryParams } = cacheQuery(usernames, request.folder, request.query)
     const countsSql = `
       SELECT folder, COUNT(*) AS count, COALESCE(SUM(audio_size), 0) AS size
       FROM ${source}
-      WHERE ${scope} AND json_valid(data)${condition}
+      WHERE ${where}
       GROUP BY folder
     `
     const emptyCounts = () => ({ all: 0, cache: 0, music: 0 })
@@ -199,7 +209,7 @@ class CacheIndexManager {
            WHERE ${scope}`,
         )
         .all(...scopeParams)
-      const filteredRows = query
+      const filteredRows = queryParams.length
         ? db
             .query<{ folder: string; count: number; size: number }, Array<string | number>>(countsSql)
             .all(...scopeParams, ...queryParams)
@@ -216,7 +226,6 @@ class CacheIndexManager {
       ])
       const stableOrder = 'user_name ASC, folder ASC, location ASC, song_id ASC, quality ASC'
       const order = `${orders.get(request.sort) ?? ''}${stableOrder}`
-      const where = `${scope} AND json_valid(data)${condition}`
       const rows = db
         .query<{ data: string; lyric_size: number; location: string; user_name: string }, Array<string | number>>(
           `
@@ -263,6 +272,28 @@ class CacheIndexManager {
       filteredCounts,
       revision,
     }
+  }
+
+  getRemovalTargets(
+    username: string,
+    folder: CacheFolderFilter,
+    query: string,
+    exclude: string[],
+    revision?: number,
+  ): CacheRemovalTarget[] | null {
+    const db = getDb()
+    const { source, scopeParams, where, queryParams } = cacheQuery([username], folder, query)
+    return db.transaction(() => {
+      if (revision !== undefined && this.getRevision([username]) !== revision) return null
+      return db
+        .query<CacheRemovalTarget, string[]>(
+          `SELECT song_id AS id, quality, filename, folder, location, mtime_ms AS mtime, audio_size AS size
+           FROM ${source}
+           WHERE ${where}
+             AND user_name || ':' || location || ':' || folder || ':' || filename NOT IN (SELECT value FROM json_each(?))`,
+        )
+        .all(...scopeParams, ...queryParams, JSON.stringify(exclude))
+    })()
   }
 
   private itemCacheKey(

@@ -117,6 +117,12 @@ export type CacheSyncStatus = {
   deletedFiles?: number
   error?: string
 }
+export type LocalQueueFilter = {
+  folder: 'all' | 'cache' | 'music'
+  query: string
+  sort: string
+  revision: number
+}
 export type LocalQueueSnapshot = {
   token: string
   total: number
@@ -349,15 +355,7 @@ export const playerApi = {
       signal,
     })
   },
-  localQueueSnapshot: (
-    request: {
-      folder: 'all' | 'cache' | 'music'
-      query: string
-      sort: string
-      revision: number
-    },
-    signal?: AbortSignal,
-  ) =>
+  localQueueSnapshot: (request: LocalQueueFilter, signal?: AbortSignal) =>
     requestJson<{ success?: boolean; data?: LocalQueueSnapshot }>('/api/music/cache/local/queue-snapshot', {
       method: 'POST',
       body: JSON.stringify(request),
@@ -394,7 +392,6 @@ export const playerApi = {
   cacheRemoveFilter: (request: {
     folder: 'all' | 'cache' | 'music'
     query: string
-    sort: string
     exclude: string[]
     revision: number
   }) =>

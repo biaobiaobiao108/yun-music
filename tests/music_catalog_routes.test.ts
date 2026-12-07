@@ -29,7 +29,10 @@ test('catalog routes forward the browser abort signal to built-in SDK adapters',
       getList: (_uid: string, _page: number, signal?: AbortSignal) => capture(signal, { list: [], source: 'tx' }),
     },
     leaderboard: {
-      getBoards: (signal?: AbortSignal) => capture(signal, { list: [], source: 'wy' }),
+      boards: ['board-1'],
+      getBoards(signal?: AbortSignal) {
+        return capture(signal, { list: this.boards, source: 'wy' })
+      },
       getList: (_id: string, page: number, signal?: AbortSignal) => capture(signal, { list: [], total: 0, page }),
     },
     comment: {

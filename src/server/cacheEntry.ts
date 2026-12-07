@@ -12,7 +12,7 @@ export const removeCacheFile = (
   username?: string,
   requestedFolder?: CacheFolder,
   requestedLocation?: string,
-  knownItem?: CacheItem,
+  knownItem?: Pick<CacheItem, 'id' | 'quality' | 'filename'>,
   notifyChanges = true,
 ): RemoveCacheFileResult => {
   if (!filename || typeof filename !== 'string') throw new Error('Invalid filename')
@@ -82,16 +82,18 @@ export const removeCacheFile = (
 
   // Cover cache is shared by filename. Preserve it while the same relative
   // file still exists in any other cache/download location.
-  const hasCounterpart = getCacheLocations().some(otherLocation =>
-    (['cache', 'music'] as const).some(otherFolder => {
-      if (otherLocation === location && otherFolder === folder) return false
-      const otherDir = getCacheDir(normalizedUsername, otherFolder === 'music', otherLocation, false)
-      const otherPath = resolveCacheRelativePath(otherDir, filename)
-      return !!otherPath && fs.existsSync(otherPath)
-    }),
-  )
-  if (!hasCounterpart) {
-    removeCoverCacheFiles(filename, normalizedUsername, coverCacheHash)
+  try {
+    const hasCounterpart = getCacheLocations().some(otherLocation =>
+      (['cache', 'music'] as const).some(otherFolder => {
+        if (otherLocation === location && otherFolder === folder) return false
+        const otherDir = getCacheDir(normalizedUsername, otherFolder === 'music', otherLocation, false)
+        const otherPath = resolveCacheRelativePath(otherDir, filename)
+        return !!otherPath && fs.existsSync(otherPath)
+      }),
+    )
+    if (!hasCounterpart) removeCoverCacheFiles(filename, normalizedUsername, coverCacheHash)
+  } catch (error) {
+    console.warn(`[FileCache] Failed to clean cover beside ${filename}:`, error)
   }
 
   invalidateGlobalCacheStats()

@@ -54,14 +54,10 @@ const pendingCaches = {
   }),
 }
 
-const normalizeKeyPart = (value: unknown): unknown => {
-  if (typeof value === 'string') return value.trim().replace(/\s+/g, ' ').toLowerCase()
-  if (Array.isArray(value)) return value.map(normalizeKeyPart)
-  return value
-}
+export const normalizeCatalogSearchKey = (query: string): string => query.trim().replace(/\s+/g, ' ').toLowerCase()
 
 const cacheKey = (policy: PublicCatalogCachePolicy, keyParts: readonly unknown[]): string =>
-  `v1\0${policy}\0${JSON.stringify(keyParts.map(normalizeKeyPart))}`
+  `v1\0${policy}\0${JSON.stringify(keyParts)}`
 
 /**
  * Short-lived shared cache for public source metadata. Non-cancellable

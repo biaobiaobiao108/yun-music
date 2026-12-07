@@ -1,5 +1,6 @@
 import { afterEach, expect, spyOn, test } from 'bun:test'
-import { playerApi } from '../frontend/player/src/react/api'
+import { playerApi, type LocalQueueFilter } from '../frontend/player/src/react/api'
+import { ApiRequestError } from '../frontend/player/src/react/data/request'
 import { getSessionGeneration, setSessionScope } from '../frontend/player/src/react/session'
 import { usePlaybackStore } from '../frontend/player/src/react/store/playback'
 import { useMediaLibraryStore } from '../frontend/player/src/react/store/media_library'
@@ -8,6 +9,7 @@ import { songKey, type Song } from '../frontend/player/src/react/types'
 
 const first: Song = { id: 'first', source: 'wy', name: '第一项' }
 const second: Song = { id: 'second', source: 'wy', name: '第二项' }
+const filter: LocalQueueFilter = { folder: 'music', query: '', sort: 'default', revision: 1 }
 
 function markMediaLibraryLoaded(): void {
   useMediaLibraryStore.setState({ loadedAt: Date.now() })
@@ -66,7 +68,7 @@ test('appends and prepends local queue pages without losing the current position
   const first = cacheItem('first')
   const second = cacheItem('second')
   const queue = [localCacheSong(first, 'alice')]
-  const remoteQueue = { token: 'queue-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, loading: false }
+  const remoteQueue = { token: 'queue-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, filter }
   const page = spyOn(playerApi, 'localQueuePage').mockResolvedValue({
     data: { data: [second], page: 1, pageSize: 1, total: 2, revision: 1 },
   })
@@ -140,7 +142,7 @@ test('keeps duplicate local songs when appending remote queue pages', async () =
       currentIndex: 0,
       currentSong: first,
       mode: 'list',
-      remoteQueue: { token: 'queue-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, loading: false },
+      remoteQueue: { token: 'queue-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, filter },
     })
 
     usePlaybackStore.getState().next()
@@ -207,7 +209,7 @@ test('random local playback can jump to a page outside the attached window', asy
       currentIndex: 0,
       currentSong: queue[0],
       mode: 'random',
-      remoteQueue: { token: 'queue-token', total: 5, pageSize: 1, revision: 1, baseOffset: 0, loading: false },
+      remoteQueue: { token: 'queue-token', total: 5, pageSize: 1, revision: 1, baseOffset: 0, filter },
     })
 
     usePlaybackStore.getState().next()
@@ -232,7 +234,7 @@ test('clears a local remote queue when the server revision changes', async () =>
       currentIndex: 0,
       currentSong: first,
       mode: 'list',
-      remoteQueue: { token: 'queue-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, loading: false },
+      remoteQueue: { token: 'queue-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, filter },
     })
 
     usePlaybackStore.getState().next()
@@ -242,6 +244,81 @@ test('clears a local remote queue when the server revision changes', async () =>
     expect(usePlaybackStore.getState().currentSong).toBe(first)
   } finally {
     page.mockRestore()
+  }
+})
+
+test('wraps local playback at both ends of the complete queue', async () => {
+  const items = ['first', 'middle', 'last'].map(id => ({
+    id,
+    name: id,
+    singer: '歌手',
+    filename: `${id}.flac`,
+    folder: 'music',
+    location: 'root',
+    rawUsername: 'alice',
+  }))
+  const page = spyOn(playerApi, 'localQueuePage').mockImplementation(async (_token, index) => ({
+    data: { data: [items[index]], page: index, pageSize: 1, total: items.length, revision: 1 },
+  }))
+  try {
+    const last = localCacheSong(items[2])
+    usePlaybackStore.setState({
+      queue: [last],
+      currentSong: last,
+      currentIndex: 0,
+      remoteQueue: { token: 'queue-token', total: items.length, pageSize: 1, revision: 1, baseOffset: 2, filter },
+    })
+    await usePlaybackStore.getState().next()
+    expect(usePlaybackStore.getState().currentSong?.id).toBe('first')
+    usePlaybackStore.getState().previous()
+    await Bun.sleep(1)
+    expect(usePlaybackStore.getState().currentSong?.id).toBe('last')
+  } finally {
+    page.mockRestore()
+  }
+})
+
+test('preserves the local queue after a temporary failure and renews its expired token on retry', async () => {
+  const remoteQueue = { token: 'expired-token', total: 2, pageSize: 1, revision: 1, baseOffset: 0, filter }
+  const page = spyOn(playerApi, 'localQueuePage')
+    .mockRejectedValueOnce(new Error('temporary network failure'))
+    .mockRejectedValueOnce(new ApiRequestError('expired', 410, '/api/music/cache/local/queue'))
+    .mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 'second',
+            name: 'second',
+            singer: '歌手',
+            filename: 'second.flac',
+            folder: 'music',
+            location: 'root',
+            rawUsername: 'alice',
+          },
+        ],
+        page: 1,
+        pageSize: 1,
+        revision: 1,
+        total: 2,
+      },
+    })
+  const renew = spyOn(playerApi, 'localQueueSnapshot').mockResolvedValue({
+    data: { token: 'renewed-token', total: 2, pageSize: 1, revision: 1, expiresAt: Date.now() + 600_000 },
+  })
+  try {
+    usePlaybackStore.setState({ queue: [first], currentSong: first, currentIndex: 0, remoteQueue })
+    await usePlaybackStore.getState().next()
+    expect(usePlaybackStore.getState().remoteQueue).toBe(remoteQueue)
+    expect(usePlaybackStore.getState().currentSong).toBe(first)
+
+    await usePlaybackStore.getState().next()
+    expect(renew).toHaveBeenCalledWith(filter)
+    expect(page).toHaveBeenLastCalledWith('renewed-token', 1)
+    expect(usePlaybackStore.getState().currentSong?.id).toBe('second')
+    expect(usePlaybackStore.getState().remoteQueue?.token).toBe('renewed-token')
+  } finally {
+    page.mockRestore()
+    renew.mockRestore()
   }
 })
 

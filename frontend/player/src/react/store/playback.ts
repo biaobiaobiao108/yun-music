@@ -5,8 +5,10 @@ import { getSessionGeneration, scopedStorageKey } from '../session'
 import type { PlayMode, Song } from '../types'
 import { songKey } from '../types'
 import { localCacheSong } from '../local_cache'
-import { playerApi } from '../api'
+import { playerApi, type LocalQueueFilter } from '../api'
+import { ApiRequestError } from '../data/request'
 import { browserStorage } from './shared'
+import { usePlayerUiStore } from './ui'
 
 export type RemoteQueueState = {
   token: string
@@ -14,7 +16,7 @@ export type RemoteQueueState = {
   pageSize: number
   revision: number
   baseOffset: number
-  loading: boolean
+  filter: LocalQueueFilter
 }
 
 export type PlaybackState = {
@@ -49,7 +51,7 @@ export type PlaybackState = {
   setRandomNextSongKey: (key: string | null) => void
   setSongUrl: (song: Song, url: string, sessionGeneration: number) => void
   seek: (time: number) => void
-  next: () => void
+  next: () => void | Promise<void>
   previous: () => void
   enqueue: (songs: Song[]) => void
   moveQueueItem: (fromIndex: number, toIndex: number) => void
@@ -66,6 +68,7 @@ let seekCommand: (time: number) => void = () => undefined
 let volumeCommand: (volume: number) => void = () => undefined
 let readAudioPosition: (() => number | null) | null = null
 let lastPlaybackPersistAt = 0
+let playbackSelection = 0
 type PersistedPlaybackState = Pick<
   PlaybackState,
   'currentSong' | 'currentIndex' | 'currentTime' | 'queue' | 'mode' | 'quality' | 'priorityNextSongKey'
@@ -235,6 +238,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
   // Loading a new song is asynchronous. AudioRuntime owns the actual play
   // call after the new source is ready.
   playSong: (song, queue = get().queue, index, remoteQueue = null) => {
+    playbackSelection++
     const wasPlaying = get().isPlaying
     const sameCurrentSong = Boolean(get().currentSong && songKey(get().currentSong as Song) === songKey(song))
     const immediateUrl = typeof song.url === 'string' && song.url ? song.url : undefined
@@ -266,7 +270,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     }
     set(next)
     persistPlaybackNow({ ...get(), ...next })
-    if (remoteQueue && nextIndex >= nextQueue.length - 20) void appendRemoteQueuePage()
+    if (remoteQueue && nextIndex >= nextQueue.length - 20) prefetchRemoteQueuePage()
   },
   toggle: () => {
     if (!get().currentSong) return
@@ -323,7 +327,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
   attachRemoteQueue: remoteQueue => {
     set({ remoteQueue })
     const state = get()
-    if (remoteQueue && state.currentIndex >= state.queue.length - 20) void appendRemoteQueuePage()
+    if (remoteQueue && state.currentIndex >= state.queue.length - 20) prefetchRemoteQueuePage()
   },
   setRandomNextSongKey: key => {
     const state = get()
@@ -363,7 +367,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       const priorityIndex = queue.findIndex(song => songKey(song) === priorityNextSongKey)
       if (priorityIndex >= 0) {
         const prioritySong = queue[priorityIndex]
-        if (prioritySong) get().playSong(prioritySong, queue, priorityIndex)
+        if (prioritySong) get().playSong(prioritySong, queue, priorityIndex, remoteQueue)
         return
       }
       set({ priorityNextSongKey: null })
@@ -372,22 +376,18 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       const randomIndex = queue.findIndex(song => songKey(song) === randomNextSongKey)
       if (randomIndex >= 0 && randomIndex !== currentIndex) {
         const song = queue[randomIndex]
-        if (song) get().playSong(song, queue, randomIndex)
+        if (song) get().playSong(song, queue, randomIndex, remoteQueue)
         return
       }
       set({ randomNextSongKey: null })
     }
     if (mode === 'random' && remoteQueue && remoteQueue.total > queue.length) {
-      const globalIndex = Math.floor(Math.random() * remoteQueue.total)
-      void playRemoteQueuePosition(globalIndex)
-      return
+      const current = remoteQueue.baseOffset + currentIndex
+      const random = Math.floor(Math.random() * (remoteQueue.total - 1))
+      return loadRemoteQueuePosition(random >= current ? random + 1 : random, true)
     }
-    if (currentIndex + 1 >= queue.length && remoteQueue && remoteQueue.baseOffset + queue.length < remoteQueue.total) {
-      void appendRemoteQueuePage().then(appended => {
-        if (appended) get().next()
-        else if (!get().remoteQueue) get().next()
-      })
-      return
+    if (remoteQueue && remoteQueue.total > queue.length && mode !== 'random' && currentIndex + 1 >= queue.length) {
+      return loadRemoteQueuePosition((remoteQueue.baseOffset + currentIndex + 1) % remoteQueue.total, true)
     }
     let index = (currentIndex + 1) % queue.length
     if (mode === 'random') {
@@ -401,21 +401,14 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     }
     const song = queue[index]
     if (song) get().playSong(song, queue, index, remoteQueue)
+    return undefined
   },
   previous: () => {
     const { queue, currentIndex, remoteQueue } = get()
     if (!queue.length) return
-    if (currentIndex === 0 && remoteQueue && remoteQueue.baseOffset > 0) {
-      void prependRemoteQueuePage().then(prepended => {
-        if (!prepended) {
-          if (!get().remoteQueue && get().queue.length) get().previous()
-          return
-        }
-        const state = get()
-        const index = state.currentIndex - 1
-        const song = state.queue[index]
-        if (song) state.playSong(song, state.queue, index, state.remoteQueue)
-      })
+    if (currentIndex === 0 && remoteQueue && remoteQueue.total > queue.length) {
+      const globalIndex = (remoteQueue.baseOffset + remoteQueue.total - 1) % remoteQueue.total
+      void loadRemoteQueuePosition(globalIndex, true)
       return
     }
     const index = (currentIndex - 1 + queue.length) % queue.length
@@ -432,7 +425,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       return true
     })
     const queue = [...current, ...additions]
-    set({ queue })
+    set({ queue, ...(additions.length ? { remoteQueue: null } : {}) })
     persistPlaybackNow({ ...get(), queue })
   },
   moveQueueItem: (fromIndex, toIndex) => {
@@ -620,87 +613,106 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
   },
 }))
 
-async function fetchRemoteQueuePage(remoteQueue: RemoteQueueState, page: number): Promise<Song[] | null> {
+type RemoteQueuePageResult =
+  { kind: 'page'; token: string; songs: Song[] } | { kind: 'stale' } | { kind: 'unavailable' }
+
+const pendingRemotePages = new Map<string, Promise<RemoteQueuePageResult>>()
+
+async function fetchRemoteQueuePage(remoteQueue: RemoteQueueState, page: number): Promise<RemoteQueuePageResult> {
+  let token = remoteQueue.token
   try {
-    const result = await playerApi.localQueuePage(remoteQueue.token, page)
-    const data = result.data
-    if (!data || data.revision !== remoteQueue.revision) return null
-    return data.data.map(item => localCacheSong(item, String(item.rawUsername || '')))
-  } catch {
-    return null
+    const response = await playerApi.localQueuePage(token, page).catch(async (error: unknown) => {
+      if (!(error instanceof ApiRequestError) || error.status !== 410) throw error
+      const { data: renewed } = await playerApi.localQueueSnapshot(remoteQueue.filter)
+      if (!renewed) throw new Error('无法恢复本地播放队列')
+      if (
+        renewed.revision !== remoteQueue.revision ||
+        renewed.total !== remoteQueue.total ||
+        renewed.pageSize !== remoteQueue.pageSize
+      )
+        return null
+      token = renewed.token
+      return playerApi.localQueuePage(token, page)
+    })
+    if (response === null || (response.data && response.data.revision !== remoteQueue.revision))
+      return { kind: 'stale' }
+
+    const data = response.data
+    const expectedLength = Math.min(remoteQueue.pageSize, remoteQueue.total - page * remoteQueue.pageSize)
+    if (!data || data.page !== page || data.total !== remoteQueue.total || data.data.length !== expectedLength)
+      return { kind: 'unavailable' }
+
+    return { kind: 'page', token, songs: data.data.map(item => localCacheSong(item, item.rawUsername)) }
+  } catch (error) {
+    return error instanceof ApiRequestError && error.status === 409 ? { kind: 'stale' } : { kind: 'unavailable' }
   }
 }
 
-async function appendRemoteQueuePage(): Promise<boolean> {
-  const state = usePlaybackStore.getState()
-  const remoteQueue = state.remoteQueue
-  if (!remoteQueue || remoteQueue.loading) return false
-  const nextOffset = remoteQueue.baseOffset + state.queue.length
-  if (nextOffset >= remoteQueue.total) return false
-  const page = Math.floor(nextOffset / remoteQueue.pageSize)
-  usePlaybackStore.setState({ remoteQueue: { ...remoteQueue, loading: true } })
-  const songs = await fetchRemoteQueuePage(remoteQueue, page)
-  const latest = usePlaybackStore.getState()
-  if (latest.remoteQueue?.token !== remoteQueue.token) return false
-  if (!songs) {
-    usePlaybackStore.setState({ remoteQueue: null })
-    return false
-  }
-  usePlaybackStore.setState({
-    queue: [...latest.queue, ...songs],
-    remoteQueue: { ...remoteQueue, loading: false },
-  })
-  return songs.length > 0
+function prefetchRemoteQueuePage() {
+  const { remoteQueue, queue } = usePlaybackStore.getState()
+  if (!remoteQueue) return
+  const nextOffset = remoteQueue.baseOffset + queue.length
+  if (nextOffset < remoteQueue.total) void loadRemoteQueuePosition(nextOffset, false)
 }
 
-async function prependRemoteQueuePage(): Promise<boolean> {
+async function loadRemoteQueuePosition(position: number, play: boolean): Promise<void> {
   const state = usePlaybackStore.getState()
   const remoteQueue = state.remoteQueue
-  if (!remoteQueue || remoteQueue.loading || remoteQueue.baseOffset <= 0) return false
-  const page = Math.max(0, Math.floor((remoteQueue.baseOffset - 1) / remoteQueue.pageSize))
-  usePlaybackStore.setState({ remoteQueue: { ...remoteQueue, loading: true } })
-  const songs = await fetchRemoteQueuePage(remoteQueue, page)
-  const latest = usePlaybackStore.getState()
-  if (latest.remoteQueue?.token !== remoteQueue.token) return false
-  if (!songs) {
-    usePlaybackStore.setState({ remoteQueue: null })
-    return false
-  }
-  usePlaybackStore.setState({
-    queue: [...songs, ...latest.queue],
-    currentIndex: latest.currentIndex + songs.length,
-    remoteQueue: {
-      ...remoteQueue,
-      baseOffset: page * remoteQueue.pageSize,
-      loading: false,
-    },
-  })
-  return songs.length > 0
-}
+  if (!remoteQueue || position < 0 || position >= remoteQueue.total) return
 
-async function playRemoteQueuePosition(globalIndex: number) {
-  const state = usePlaybackStore.getState()
-  const remoteQueue = state.remoteQueue
-  if (!remoteQueue || globalIndex < 0 || globalIndex >= remoteQueue.total) return
-  const localIndex = globalIndex - remoteQueue.baseOffset
+  const localIndex = position - remoteQueue.baseOffset
   if (localIndex >= 0 && localIndex < state.queue.length) {
-    const song = state.queue[localIndex]
-    if (song) state.playSong(song, state.queue, localIndex, remoteQueue)
+    if (play) state.playSong(state.queue[localIndex], state.queue, localIndex, remoteQueue)
     return
   }
-  const page = Math.floor(globalIndex / remoteQueue.pageSize)
-  const songs = await fetchRemoteQueuePage(remoteQueue, page)
+
+  const selection = playbackSelection
+  const page = Math.floor(position / remoteQueue.pageSize)
+  const requestKey = `${remoteQueue.token}:${page}`
+  let pending = pendingRemotePages.get(requestKey)
+  if (!pending) {
+    pending = fetchRemoteQueuePage(remoteQueue, page).finally(() => pendingRemotePages.delete(requestKey))
+    pendingRemotePages.set(requestKey, pending)
+  }
+  const result = await pending
   const latest = usePlaybackStore.getState()
-  if (latest.remoteQueue?.token !== remoteQueue.token) return
-  if (!songs) {
-    usePlaybackStore.setState({ remoteQueue: null })
-    usePlaybackStore.getState().next()
+  const active = latest.remoteQueue
+  if (!active || active.filter !== remoteQueue.filter || (play && playbackSelection !== selection)) return
+
+  if (result.kind !== 'page') {
+    if (!play) return
+    if (result.kind === 'stale') {
+      usePlaybackStore.setState({ remoteQueue: null })
+      usePlayerUiStore.getState().notifyPlayback('本地音乐已更新，请重新选择歌曲', 'warning')
+    } else {
+      usePlayerUiStore.getState().notifyPlayback('暂时无法加载播放队列，请重试', 'warning')
+    }
     return
   }
-  const index = globalIndex - page * remoteQueue.pageSize
-  const song = songs[index]
-  if (!song) return
-  latest.playSong(song, songs, index, { ...remoteQueue, baseOffset: page * remoteQueue.pageSize, loading: false })
+
+  const pageOffset = page * active.pageSize
+  let queue = latest.queue
+  let baseOffset = active.baseOffset
+  if (pageOffset === baseOffset + queue.length) {
+    queue = [...queue, ...result.songs]
+  } else if (pageOffset + result.songs.length === baseOffset) {
+    if (!play) return
+    queue = [...result.songs, ...queue]
+    baseOffset = pageOffset
+  } else if (position < baseOffset || position >= baseOffset + queue.length) {
+    if (!play) return
+    queue = result.songs
+    baseOffset = pageOffset
+  }
+
+  const token = active.token === remoteQueue.token ? result.token : active.token
+  const nextQueue = { ...active, token, baseOffset }
+  if (play) {
+    const index = position - baseOffset
+    latest.playSong(queue[index], queue, index, nextQueue)
+  } else if (queue !== latest.queue) {
+    usePlaybackStore.setState({ queue, remoteQueue: nextQueue })
+  }
 }
 
 export function connectPlaybackServiceStore(): () => void {

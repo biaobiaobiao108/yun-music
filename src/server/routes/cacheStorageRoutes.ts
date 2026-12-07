@@ -145,7 +145,11 @@ export const createCacheStorageRouter = (): Router => {
     const page = Number(ctx.query.get('page'))
     if (!token || !Number.isSafeInteger(page) || page < 0) return ctx.fail(400, '播放队列参数无效')
     const result = getLocalPlaybackQueuePage({ token, username, page })
-    if (!result.ok) return ctx.fail(409, '本地音乐已更新，请重新选择歌曲')
+    if (!result.ok) {
+      return result.reason === 'expired'
+        ? ctx.fail(410, '本地播放队列已过期')
+        : ctx.fail(409, '本地音乐已更新，请重新选择歌曲')
+    }
     return ctx.json({ success: true, data: result.data })
   })
 
@@ -479,71 +483,66 @@ export const createCacheStorageRouter = (): Router => {
       const body = await ctx.bodyJson<{
         folder?: string
         query?: string
-        sort?: string
         exclude?: string[]
         revision?: number
       }>()
       const folder = body.folder ?? 'all'
       if (folder !== 'all' && folder !== 'cache' && folder !== 'music') return ctx.fail(400, '目录类型不合法')
-      const folderFilter: 'all' | 'cache' | 'music' = folder === 'cache' || folder === 'music' ? folder : 'all'
-      const query = String(body.query ?? '')
-        .trim()
-        .slice(0, 256)
-      const sort = String(body.sort ?? 'default')
       const revision = body.revision === undefined ? undefined : Number(body.revision)
       if (revision !== undefined && (!Number.isSafeInteger(revision) || revision < 0)) {
         return ctx.fail(400, '批量删除参数无效')
       }
-      const exclude = new Set(Array.isArray(body.exclude) ? body.exclude.map(String) : [])
+      const exclude = Array.isArray(body.exclude) ? body.exclude.map(String) : []
+      const targets = fileCache.indexManager.getRemovalTargets(
+        username,
+        folder,
+        String(body.query ?? ''),
+        exclude,
+        revision,
+      )
+      if (targets === null) return ctx.fail(409, '本地音乐已更新，请重新选择歌曲')
+
       let deletedCount = 0
       let failedCount = 0
-      let processedCount = 0
-      const pageRequest = { folder: folderFilter, page: 0, pageSize: 200, query, sort }
-      const firstPage = fileCache.getCachePage(username, pageRequest)
-      if (revision !== undefined && firstPage.revision !== revision) {
-        return ctx.fail(409, '本地音乐已更新，请重新选择歌曲')
-      }
-      const initialTotal = firstPage.filtered
-      let page = firstPage
-      let changed = false
-      while (processedCount < initialTotal) {
-        const items = page.data.filter(item => {
-          const key = `${item.rawUsername}:${item.location}:${item.folder}:${item.filename}`
-          return !exclude.has(key)
-        })
-        if (!items.length) break
-        for (const item of items) {
-          if (processedCount >= initialTotal) break
-          const key = `${item.rawUsername}:${item.location}:${item.folder}:${item.filename}`
-          processedCount++
-          if (item.folder !== 'cache' && item.folder !== 'music') {
-            failedCount++
-            exclude.add(key)
-            continue
-          }
-          const result = fileCache.removeCacheFile(
-            String(item.filename),
-            username,
-            item.folder,
-            item.location,
-            item,
-            false,
-          )
-          if (result.deleted) {
-            deletedCount++
-            changed = true
-          } else {
-            failedCount++
-            exclude.add(key)
-          }
-          if (processedCount % 50 === 0) await new Promise(resolve => setImmediate(resolve))
-        }
-        if (processedCount >= initialTotal) break
-        page = fileCache.getCachePage(username, { ...pageRequest, page: 0 })
-      }
-      if (changed) {
+      let publishedCount = 0
+      const publishDeletions = () => {
+        if (publishedCount === deletedCount) return
         fileCache.indexManager.touchRevision(username)
         fileCache.invalidateCacheListSync(username)
+        publishedCount = deletedCount
+      }
+      try {
+        for (const [index, item] of targets.entries()) {
+          try {
+            const current = fileCache.indexManager.findByFilename(username, item.filename, item.folder, item.location)
+            const sameFile =
+              current?.id === item.id &&
+              current.quality === item.quality &&
+              Math.trunc(Number(current.mtime) || 0) === item.mtime &&
+              Math.trunc(Number(current.size) || 0) === item.size
+            if (
+              sameFile &&
+              fileCache.removeCacheFile(item.filename, username, item.folder, item.location, item, false).deleted
+            ) {
+              deletedCount++
+            } else {
+              failedCount++
+            }
+          } catch (error) {
+            failedCount++
+            accessLog.warn(
+              `music file delete failed user=${username} filename=${JSON.stringify(item.filename)} reason=${JSON.stringify(
+                error instanceof Error ? error.message : String(error),
+              )}`,
+            )
+          }
+          if ((index + 1) % 50 === 0 && index + 1 < targets.length) {
+            publishDeletions()
+            await new Promise(resolve => setImmediate(resolve))
+          }
+        }
+      } finally {
+        publishDeletions()
       }
       return ctx.json({ success: failedCount === 0, deletedCount, failedCount })
     } catch (error) {

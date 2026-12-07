@@ -3,7 +3,7 @@ import { Router } from '../core'
 import { toUserMessage } from '../core/context'
 import { getBuiltinSource } from '@/modules/utils/musicSdk'
 import { boundedInt } from './musicRouteShared'
-import { cachedPublicCatalog } from '../services/publicCatalogCache'
+import { cachedPublicCatalog, normalizeCatalogSearchKey } from '../services/publicCatalogCache'
 
 const SEARCH_TYPES = new Set(['song', 'singer', 'album', 'playlist'])
 
@@ -29,7 +29,7 @@ export const createMusicLookupRouter = (): Router => {
     try {
       const result = await cachedPublicCatalog({
         policy: 'search',
-        keyParts: ['music-search', source, type, page, limit, fetchPages, name],
+        keyParts: ['music-search', source, type, page, limit, fetchPages, normalizeCatalogSearchKey(name)],
         signal: ctx.request.signal,
         load: async signal => {
           if (type === 'song') {
@@ -40,10 +40,7 @@ export const createMusicLookupRouter = (): Router => {
             const startIndex = (page - 1) * limit
             const firstUpstreamPage = Math.floor(startIndex / UPSTREAM_PAGE_SIZE) + 1
             const offsetInFirstPage = startIndex % UPSTREAM_PAGE_SIZE
-            const pagesNeeded = Math.ceil((offsetInFirstPage + limit) / UPSTREAM_PAGE_SIZE)
-            const pagesToFetch = Math.min(5, Math.max(1, pagesNeeded))
-            // A 40-result web page needs two 20-result upstream pages. Start
-            // both together so the browser does not pay two serial round trips.
+            const pagesToFetch = Math.ceil((offsetInFirstPage + limit) / UPSTREAM_PAGE_SIZE)
             const pageResults = await Promise.allSettled(
               Array.from({ length: pagesToFetch }, (_, offset) =>
                 sourceApi.musicSearch!.search(name, firstUpstreamPage + offset, UPSTREAM_PAGE_SIZE, signal),
@@ -89,7 +86,7 @@ export const createMusicLookupRouter = (): Router => {
     try {
       const tips = await cachedPublicCatalog({
         policy: 'search',
-        keyParts: ['tip-search', source, name],
+        keyParts: ['tip-search', source, normalizeCatalogSearchKey(name)],
         signal: ctx.request.signal,
         load: async signal => (await sourceApi.tipSearch!.search(name, signal)) || [],
       })

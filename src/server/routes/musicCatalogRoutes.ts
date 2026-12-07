@@ -3,7 +3,7 @@ import { toUserMessage } from '../core/context'
 import { normalizeSongInfo } from '../services/musicResolver'
 import { getBuiltinSource } from '@/modules/utils/musicSdk'
 import { boundedInt, normalizeSongListId, MAX_MUSIC_JSON_BODY_BYTES } from './musicRouteShared'
-import { cachedPublicCatalog } from '../services/publicCatalogCache'
+import { cachedPublicCatalog, normalizeCatalogSearchKey } from '../services/publicCatalogCache'
 
 export const createMusicCatalogRouter = (): Router => {
   const router = new Router()
@@ -116,7 +116,7 @@ export const createMusicCatalogRouter = (): Router => {
       }
       const result = await cachedPublicCatalog({
         policy: 'search',
-        keyParts: ['song-list-search', source, text, page, limit],
+        keyParts: ['song-list-search', source, normalizeCatalogSearchKey(text), page, limit],
         signal: ctx.request.signal,
         load: signal => sourceApi.songList!.search!(text, page, limit, signal),
       })
@@ -154,15 +154,15 @@ export const createMusicCatalogRouter = (): Router => {
     const source = ctx.query.get('source') || 'wy'
     try {
       const sourceApi = getBuiltinSource(source)
-      if (!sourceApi?.leaderboard?.getBoards) {
+      const leaderboard = sourceApi?.leaderboard
+      if (!leaderboard?.getBoards) {
         throw new Error(`Source ${source} does not support leaderboard`)
       }
-      const getBoards = sourceApi.leaderboard.getBoards
       const result = await cachedPublicCatalog({
         policy: 'discovery',
         keyParts: ['leaderboard-boards', source],
         signal: ctx.request.signal,
-        load: signal => getBoards(signal),
+        load: signal => leaderboard.getBoards!(signal),
       })
       return ctx.json(result, 200, { 'Cache-Control': 'public, max-age=600' })
     } catch (err: any) {
