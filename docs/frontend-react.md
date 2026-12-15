@@ -5,7 +5,7 @@
 ## 入口
 
 - 播放器：`frontend/player/src/react/index.tsx` → `player_app.tsx` → `shell.tsx`。`shell` 装配页面和弹层，并连接播放运行时、History 与全局快捷键。
-- 登录页：`frontend/player/src/react/login.tsx`。
+- 登录页：`frontend/player/src/react/login.ts`（原生 DOM，无 React，减小未登录首屏体积）。
 - 管理后台：`frontend/admin/src/react/index.tsx`。
 - 样式源在 `frontend/styles/`；播放器通过 `player.css` 按顺序导入 `player/` 下的样式，调整导入顺序前检查跨页面和主题覆盖。
 - `public/` 是构建产物；不要直接编辑其中的 hash JS/CSS 或 HTML。

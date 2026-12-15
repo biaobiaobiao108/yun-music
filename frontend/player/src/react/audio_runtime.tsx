@@ -29,11 +29,14 @@ import {
   useMediaSessionIntegration,
 } from './audio/media_session'
 import { useScreenWakeLock } from './audio/wake_lock'
+import { NextSongPrefetcher } from './audio/next_prefetch'
+import { VolumeFade } from './audio/volume_fade'
+import { useCrossfadeCleanup } from './audio/crossfade_cleanup'
+import { ProgressPublisher, PROGRESS_EMIT_INTERVAL_MS } from './audio/progress_publisher'
+import { usePlayRequest } from './audio/play_request'
 
 const QUALITY_FALLBACKS = ['hires', 'flac', '320k', '128k']
 const CROSSFADE_DURATION_MS = 300
-/** Store/React publish cadence for playback progress; shared by events and the timer. */
-const PROGRESS_EMIT_INTERVAL_MS = 200
 
 export function AudioRuntime() {
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -57,11 +60,8 @@ export function AudioRuntime() {
   const session = useRef(new PlaybackSession()).current
   const cacheQueued = useRef(new Set<string>())
   const historyRecordedKey = useRef('')
-  const prefetchTriggeredKey = useRef('')
-  const prefetchIdleHandle = useRef<number | null>(null)
-  const prefetchController = useRef<AbortController | null>(null)
   const playbackStatusKey = useRef('')
-  const lastProgressEmitAt = useRef(0)
+  const progressPublisher = useRef(new ProgressPublisher()).current
   const confirmedAudioPosition = useRef(0)
   const pendingSeek = useRef<SeekHold | null>(null)
   const lastMediaSessionAt = useRef(0)
@@ -69,94 +69,19 @@ export function AudioRuntime() {
     ? `yun-music:play:${encodeURIComponent(songId).slice(0, 120)}:${encodeURIComponent(quality)}`
     : ''
   const volumeTarget = useRef(muted ? 0 : volume)
-  const fadeFactor = useRef(1)
-  const volumeAnimation = useRef<{ cancel: () => void; finish: () => void } | null>(null)
+  const volumeFade = useRef(
+    new VolumeFade(
+      () => audioRef.current,
+      () => volumeTarget.current,
+    ),
+  ).current
+  const prefetcher = useRef(new NextSongPrefetcher()).current
   const crossfadeTransition = useRef<{ from: string; to: string } | null>(null)
   const crossfadeIncoming = useRef(false)
   const naturalFadeKey = useRef('')
   const naturalFadeNextSongKey = useRef('')
   const lastSwitchWasPlaying = useRef(false)
   volumeTarget.current = muted ? 0 : volume
-
-  const syncAudioVolume = () => {
-    const audio = audioRef.current
-    if (audio) {
-      try {
-        audio.volume = Math.max(0, Math.min(1, volumeTarget.current * fadeFactor.current))
-      } catch {
-        // iOS Safari throws or ignores volume modification on HTMLMediaElement
-      }
-    }
-  }
-
-  const cancelVolumeAnimation = () => {
-    const animation = volumeAnimation.current
-    if (!animation) return
-    volumeAnimation.current = null
-    animation.cancel()
-    animation.finish()
-  }
-
-  const animateVolumeFactor = (target: number, duration: number) =>
-    new Promise<void>(resolve => {
-      const audio = audioRef.current
-      const isBackground = typeof document !== 'undefined' && document.hidden
-      if (!audio || duration <= 0 || isBackground) {
-        fadeFactor.current = target
-        syncAudioVolume()
-        resolve()
-        return
-      }
-      cancelVolumeAnimation()
-      const startFactor = fadeFactor.current
-      const startTime = performance.now()
-      const stepInterval = 20
-      let timer: ReturnType<typeof setTimeout> | null = null
-      let settled = false
-      const finish = () => {
-        if (settled) return
-        settled = true
-        if (timer !== null) {
-          clearTimeout(timer)
-          timer = null
-        }
-        if (volumeAnimation.current?.finish === finish) volumeAnimation.current = null
-        resolve()
-      }
-      const cancel = () => {
-        if (timer !== null) {
-          clearTimeout(timer)
-          timer = null
-        }
-      }
-      const tick = () => {
-        const now = performance.now()
-        const progress = Math.min(1, Math.max(0, (now - startTime) / duration))
-        fadeFactor.current = startFactor + (target - startFactor) * progress
-        syncAudioVolume()
-        if (progress >= 1) {
-          fadeFactor.current = target
-          syncAudioVolume()
-          finish()
-        } else if (volumeAnimation.current?.finish === finish) {
-          timer = setTimeout(tick, stepInterval)
-        }
-      }
-      volumeAnimation.current = { cancel, finish }
-      timer = setTimeout(tick, stepInterval)
-    })
-
-  const cancelScheduledPrefetch = () => {
-    prefetchController.current?.abort()
-    prefetchController.current = null
-    if (prefetchIdleHandle.current === null) return
-    const idleWindow = window as Window & {
-      cancelIdleCallback?: (handle: number) => void
-    }
-    if (idleWindow.cancelIdleCallback) idleWindow.cancelIdleCallback(prefetchIdleHandle.current)
-    else window.clearTimeout(prefetchIdleHandle.current)
-    prefetchIdleHandle.current = null
-  }
 
   /** Single reader for the lyric view, the footer and media session progress. */
   const samplePosition = (): number | null => {
@@ -169,112 +94,35 @@ export function AudioRuntime() {
     return confirmedAudioPosition.current
   }
 
-  useEffect(() => () => cancelVolumeAnimation(), [])
+  useEffect(() => () => volumeFade.cancelAnimation(), [volumeFade])
 
   useEffect(() => {
     session.resetUser()
     cacheQueued.current.clear()
-    prefetchTriggeredKey.current = ''
+    prefetcher.reset()
     historyRecordedKey.current = ''
     playbackStatusKey.current = ''
-  }, [session, userName])
+  }, [prefetcher, session, userName])
 
   useScreenWakeLock(keepScreenAwake && isPlaying)
 
-  const prefetchNext = () => {
-    const state = usePlaybackStore.getState()
-    const { enablePreloader: preloaderEnabled, enableAutoSwitchSource: autoSwitchEnabled } =
-      useSettingsStore.getState().settings
-    const duration = state.duration
-    if (
-      !preloaderEnabled ||
-      !state.currentSong ||
-      !Number.isFinite(duration) ||
-      duration <= 0 ||
-      state.currentTime / duration < 0.8
-    )
-      return
-    if (state.queue.length <= 1) return
-    const currentPlaybackKey = `${songKey(state.currentSong)}:${quality}`
-    const priorityNextIndex = state.priorityNextSongKey
-      ? state.queue.findIndex(song => songKey(song) === state.priorityNextSongKey)
-      : -1
-    const randomNextIndex =
-      state.mode === 'random' && state.randomNextSongKey
-        ? state.queue.findIndex(song => songKey(song) === state.randomNextSongKey)
-        : -1
-    const queuedNextIndex = priorityNextIndex >= 0 ? priorityNextIndex : randomNextIndex
-    const nextIndex =
-      queuedNextIndex >= 0
-        ? queuedNextIndex
-        : state.mode === 'random'
-          ? (state.queue.map((_, index) => index).filter(index => index !== state.currentIndex)[
-              Math.floor(Math.random() * (state.queue.length - 1))
-            ] ?? -1)
-          : (state.currentIndex + 1) % state.queue.length
-    const nextSong = state.queue[nextIndex]
-    if (state.mode === 'random' && nextSong && queuedNextIndex < 0) {
-      usePlaybackStore.getState().setRandomNextSongKey(songKey(nextSong))
-    }
-    if (!nextSong || nextIndex === state.currentIndex) return
-    const prefetchKey = `${currentPlaybackKey}:${songKey(nextSong)}`
-    if (prefetchTriggeredKey.current === prefetchKey) return
-    cancelScheduledPrefetch()
-    prefetchTriggeredKey.current = prefetchKey
-    if (nextSong.url) return
-    if (
-      playbackSourceResolver.peek(nextSong, {
-        quality,
-        enableAutoSwitchSource: autoSwitchEnabled !== false,
-      })
-    )
-      return
-
-    const isBackground = typeof document !== 'undefined' && document.hidden
-    const runPrefetch = () => {
-      prefetchIdleHandle.current = null
-      const controller = new AbortController()
-      prefetchController.current = controller
-      void playbackSourceResolver
-        .resolve(
-          nextSong,
-          {
-            quality,
-            enableAutoSwitchSource: autoSwitchEnabled !== false,
-            priority: 'low',
-          },
-          controller.signal,
-        )
-        .catch(() => undefined)
-        .finally(() => {
-          if (prefetchController.current === controller) prefetchController.current = null
-        })
-    }
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
-    }
-    if (isBackground || !idleWindow.requestIdleCallback) {
-      prefetchIdleHandle.current = window.setTimeout(runPrefetch, 0)
-    } else {
-      prefetchIdleHandle.current = idleWindow.requestIdleCallback(runPrefetch, { timeout: 1500 })
-    }
-  }
-
   const onSamplePosition = useEffectEvent(samplePosition)
-  const onAnimateVolumeFactor = useEffectEvent(animateVolumeFactor)
-  const onPrefetchNext = useEffectEvent(prefetchNext)
+  const onAnimateVolumeFactor = useEffectEvent((target: number, duration: number) =>
+    volumeFade.animateTo(target, duration),
+  )
+  const onPrefetchNext = useEffectEvent(() => prefetcher.maybePrefetch(quality))
 
   useEffect(() => {
     historyRecordedKey.current = ''
     playbackStatusKey.current = ''
-    lastProgressEmitAt.current = 0
+    progressPublisher.reset()
     confirmedAudioPosition.current = 0
     pendingSeek.current = null
     lastMediaSessionAt.current = 0
     naturalFadeKey.current = ''
-    cancelScheduledPrefetch()
-    return cancelScheduledPrefetch
-  }, [quality, songId])
+    prefetcher.cancel()
+    return () => prefetcher.cancel()
+  }, [prefetcher, progressPublisher, quality, songId])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -367,9 +215,9 @@ export function AudioRuntime() {
         if (naturalFadeKey.current) {
           naturalFadeKey.current = ''
           naturalFadeNextSongKey.current = ''
-          cancelVolumeAnimation()
-          fadeFactor.current = 1
-          syncAudioVolume()
+          volumeFade.cancelAnimation()
+          volumeFade.factor = 1
+          volumeFade.sync()
         }
         const target = Math.max(0, Number.isFinite(audio.duration) ? Math.min(time, audio.duration) : time)
         // Safari reports the pre-seek position for a while after a jump and can
@@ -381,10 +229,10 @@ export function AudioRuntime() {
       },
       volume: next => {
         volumeTarget.current = next
-        syncAudioVolume()
+        volumeFade.sync()
       },
     })
-    syncAudioVolume()
+    volumeFade.sync()
     const onPlay = () => {
       const state = usePlaybackStore.getState()
       if (
@@ -562,18 +410,16 @@ export function AudioRuntime() {
         ) {
           naturalFadeKey.current = ''
           naturalFadeNextSongKey.current = ''
-          cancelVolumeAnimation()
-          fadeFactor.current = 1
-          syncAudioVolume()
+          volumeFade.cancelAnimation()
+          volumeFade.factor = 1
+          volumeFade.sync()
         }
       }
       const now = Date.now()
       // Safari can dispatch timeupdate more often than the footer needs. Keep
       // the imperative audio element smooth while limiting store, React and
       // synchronous localStorage work to a modest update rate.
-      if (now - lastProgressEmitAt.current >= PROGRESS_EMIT_INTERVAL_MS) {
-        lastProgressEmitAt.current = now
-        emitPlaybackService({ type: 'progress', currentTime, duration })
+      if (progressPublisher.maybeEmit(currentTime, duration)) {
         onPrefetchNext()
       }
       if (
@@ -617,7 +463,7 @@ export function AudioRuntime() {
       const currentTime = keepAnchor ? hold.target : (reading ?? confirmedAudioPosition.current)
       confirmedAudioPosition.current = currentTime
       const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
-      lastProgressEmitAt.current = Date.now()
+      progressPublisher.markEmitted()
       emitPlaybackService({ type: 'progress', currentTime, duration })
     }
     const onLoaded = () => {
@@ -663,11 +509,11 @@ export function AudioRuntime() {
       )
         return
       if (state.mode === 'single' && !state.priorityNextSongKey) {
-        cancelVolumeAnimation()
+        volumeFade.cancelAnimation()
         naturalFadeKey.current = ''
         naturalFadeNextSongKey.current = ''
-        fadeFactor.current = 1
-        syncAudioVolume()
+        volumeFade.factor = 1
+        volumeFade.sync()
         audio.currentTime = 0
         void audio.play().catch(error => {
           if (error instanceof DOMException && error.name === 'NotAllowedError') {
@@ -694,9 +540,9 @@ export function AudioRuntime() {
         // fade target into a different song and leave its volume ramp behind.
         naturalFadeKey.current = ''
         naturalFadeNextSongKey.current = ''
-        cancelVolumeAnimation()
-        fadeFactor.current = 1
-        syncAudioVolume()
+        volumeFade.cancelAnimation()
+        volumeFade.factor = 1
+        volumeFade.sync()
       }
     }
     const reportPlaybackError = () => {
@@ -832,11 +678,14 @@ export function AudioRuntime() {
     session,
     songId,
     userName,
+    prefetcher,
+    progressPublisher,
+    volumeFade,
   ])
 
   useEffect(() => {
-    if (!volumeAnimation.current) syncAudioVolume()
-  }, [muted, volume])
+    if (!volumeFade.isAnimating) volumeFade.sync()
+  }, [muted, volume, volumeFade])
 
   // Safari can throttle or skip `timeupdate` around a FLAC seek, which froze the
   // footer and the scrolling lyrics until the next event arrived. A 200ms timer
@@ -847,58 +696,23 @@ export function AudioRuntime() {
     const tick = () => {
       const audio = audioRef.current
       if (!audio || !session.isResolvedFor(songId, quality)) return
-      const now = Date.now()
-      if (now - lastProgressEmitAt.current < PROGRESS_EMIT_INTERVAL_MS) return
       const position = onSamplePosition()
-      if (position === null) return
-      lastProgressEmitAt.current = now
       const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
-      emitPlaybackService({ type: 'progress', currentTime: position, duration })
+      progressPublisher.maybeEmit(position, duration)
     }
     const timer = window.setInterval(tick, PROGRESS_EMIT_INTERVAL_MS)
     return () => window.clearInterval(timer)
-  }, [isPlaying, quality, session, songId])
+  }, [isPlaying, progressPublisher, quality, session, songId])
 
-  useEffect(() => {
-    if (enableCrossfade || (!crossfadeTransition.current && !naturalFadeKey.current)) return
-    cancelVolumeAnimation()
-    naturalFadeKey.current = ''
-    naturalFadeNextSongKey.current = ''
-    const hadTransition = Boolean(crossfadeTransition.current)
-    crossfadeTransition.current = null
-    crossfadeIncoming.current = false
-    fadeFactor.current = 1
-    syncAudioVolume()
-    const audio = audioRef.current
-    if (audio && hadTransition) {
-      audio.pause()
-      audio.removeAttribute('src')
-      audio.load()
-    }
-  }, [enableCrossfade])
-
-  useEffect(() => {
-    const handleVisibility = () => {
-      if (typeof document === 'undefined') return
-      if (!document.hidden) {
-        const state = usePlaybackStore.getState()
-        if (state.isPlaying && !crossfadeTransition.current && fadeFactor.current < 1) {
-          cancelVolumeAnimation()
-          crossfadeIncoming.current = false
-          naturalFadeKey.current = ''
-          naturalFadeNextSongKey.current = ''
-          fadeFactor.current = 1
-          syncAudioVolume()
-        }
-      }
-    }
-    document.addEventListener('visibilitychange', handleVisibility)
-    window.addEventListener('pageshow', handleVisibility)
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility)
-      window.removeEventListener('pageshow', handleVisibility)
-    }
-  }, [])
+  useCrossfadeCleanup({
+    enableCrossfade,
+    volumeFade,
+    crossfadeTransition,
+    crossfadeIncoming,
+    naturalFadeKey,
+    naturalFadeNextSongKey,
+    audioRef,
+  })
 
   useEffect(() => {
     const audio = audioRef.current
@@ -934,17 +748,12 @@ export function AudioRuntime() {
         const isBackground = typeof document !== 'undefined' && document.hidden
         const state = usePlaybackStore.getState()
         const canCrossfade =
-          crossfadeEnabled &&
-          state.isPlaying &&
-          !isBackground &&
-          !audio.paused &&
-          !audio.ended &&
-          fadeFactor.current > 0
+          crossfadeEnabled && state.isPlaying && !isBackground && !audio.paused && !audio.ended && volumeFade.factor > 0
         const completedNaturalFade = naturalFadeNextSongKey.current === songId
         if (completedNaturalFade) naturalFadeKey.current = ''
         if (transition?.to === songId && (canCrossfade || completedNaturalFade)) {
           if (crossfadeEnabled && state.isPlaying && !isBackground) {
-            if (completedNaturalFade || audio.paused || audio.ended || fadeFactor.current <= 0) fadeFactor.current = 0
+            if (completedNaturalFade || audio.paused || audio.ended || volumeFade.factor <= 0) volumeFade.factor = 0
             else await onAnimateVolumeFactor(0, CROSSFADE_DURATION_MS)
             if (cancelled || controller.signal.aborted || !isCurrentSelection()) return
             const latestState = usePlaybackStore.getState()
@@ -956,30 +765,30 @@ export function AudioRuntime() {
               audio.pause()
               crossfadeTransition.current = null
               crossfadeIncoming.current = true
-              fadeFactor.current = 0
+              volumeFade.factor = 0
               naturalFadeNextSongKey.current = ''
             } else {
-              cancelVolumeAnimation()
+              volumeFade.cancelAnimation()
               crossfadeTransition.current = null
               crossfadeIncoming.current = false
-              fadeFactor.current = 1
+              volumeFade.factor = 1
               naturalFadeNextSongKey.current = ''
             }
           } else {
-            cancelVolumeAnimation()
+            volumeFade.cancelAnimation()
             if (transition?.to === songId && !isBackground) audio.pause()
             crossfadeTransition.current = null
             crossfadeIncoming.current = false
-            fadeFactor.current = 1
+            volumeFade.factor = 1
             naturalFadeNextSongKey.current = ''
           }
         } else {
           crossfadeIncoming.current = false
-          fadeFactor.current = 1
+          volumeFade.factor = 1
           naturalFadeKey.current = ''
           naturalFadeNextSongKey.current = ''
         }
-        syncAudioVolume()
+        volumeFade.sync()
         session.markResolved({
           songKey: songId,
           quality,
@@ -1023,11 +832,11 @@ export function AudioRuntime() {
       } catch (error) {
         if (cancelled || !isCurrentSelection()) return
         if (crossfadeTransition.current?.to === songId) {
-          cancelVolumeAnimation()
+          volumeFade.cancelAnimation()
           crossfadeTransition.current = null
           crossfadeIncoming.current = false
-          fadeFactor.current = 1
-          syncAudioVolume()
+          volumeFade.factor = 1
+          volumeFade.sync()
           audio.pause()
           audio.removeAttribute('src')
           audio.load()
@@ -1068,11 +877,11 @@ export function AudioRuntime() {
       session.clearResolved(songId)
       if (playbackUrl && usePlaybackStore.getState().resolvedUrl === playbackUrl) setResolvedUrl(null)
       if (!startTransition && !preserveTransition) {
-        cancelVolumeAnimation()
+        volumeFade.cancelAnimation()
         crossfadeTransition.current = null
         crossfadeIncoming.current = false
-        fadeFactor.current = 1
-        syncAudioVolume()
+        volumeFade.factor = 1
+        volumeFade.sync()
         if (!session.isResolvedFor(selectedSongKey, quality)) {
           audio.pause()
           audio.removeAttribute('src')
@@ -1083,51 +892,29 @@ export function AudioRuntime() {
         }
       }
     }
-  }, [notify, notifyPlayback, playbackTraceName, quality, session, setPlaying, setResolvedUrl, songId, userName])
+  }, [
+    notify,
+    notifyPlayback,
+    playbackTraceName,
+    quality,
+    session,
+    setPlaying,
+    setResolvedUrl,
+    songId,
+    userName,
+    volumeFade,
+  ])
 
-  useEffect(() => {
-    const audio = audioRef.current
-    const state = usePlaybackStore.getState()
-    if (
-      !audio ||
-      !state.currentSong ||
-      !state.isPlaying ||
-      !session.isResolvedFor(songKey(state.currentSong), state.quality)
-    ) {
-      if (audio && !state.isPlaying) {
-        audio.pause()
-        if (naturalFadeKey.current) {
-          naturalFadeKey.current = ''
-          naturalFadeNextSongKey.current = ''
-          cancelVolumeAnimation()
-          fadeFactor.current = 1
-          syncAudioVolume()
-        }
-        if (crossfadeTransition.current) {
-          cancelVolumeAnimation()
-          crossfadeTransition.current = null
-          crossfadeIncoming.current = false
-          fadeFactor.current = 1
-          syncAudioVolume()
-          audio.removeAttribute('src')
-          audio.load()
-        }
-      }
-      return
-    }
-    const requestedSource = currentMediaSource(audio)
-    void audio.play().catch(error => {
-      if (
-        !isSameMediaSource(currentMediaSource(audio), requestedSource) ||
-        !usePlaybackStore.getState().isPlaying ||
-        (error instanceof DOMException && error.name === 'AbortError')
-      )
-        return
-      setPlaying(false)
-      if (error instanceof DOMException && error.name === 'NotAllowedError')
-        notify('浏览器阻止了自动播放，请点击播放按钮')
-    })
-  }, [isPlaying, notify, session, setPlaying])
+  usePlayRequest({
+    isPlaying,
+    session,
+    volumeFade,
+    crossfadeTransition,
+    crossfadeIncoming,
+    naturalFadeKey,
+    naturalFadeNextSongKey,
+    audioRef,
+  })
   useMediaSessionIntegration(currentSong, audioRef)
   return (
     <>

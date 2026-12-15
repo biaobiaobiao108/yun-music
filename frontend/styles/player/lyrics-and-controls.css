@@ -397,7 +397,7 @@
     align-items: center;
     gap: 0.4rem;
     min-width: 0;
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     font-size: 0.64rem;
 }
 
@@ -1278,7 +1278,7 @@ textarea:focus-visible {
 
 .react-local-search.react-global-search input::placeholder,
 .react-search-input.react-global-search input::placeholder {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
 }
 
 .react-search-input.react-global-search button {
@@ -2735,9 +2735,9 @@ textarea:focus-visible {
 
 .react-local-toolbar .react-local-search.react-global-search input::placeholder {
     background: transparent;
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     opacity: 1;
-    -webkit-text-fill-color: var(--app-text-dim);
+    -webkit-text-fill-color: var(--app-text-muted);
 }
 
 @media (max-width: 760px) {

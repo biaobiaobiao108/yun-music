@@ -515,7 +515,7 @@ body {
 
 .react-toolbar-field > span,
 .react-setting-field > span {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     font-size: 0.68rem;
     letter-spacing: 0.04em;
     text-transform: uppercase;

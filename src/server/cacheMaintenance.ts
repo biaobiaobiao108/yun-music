@@ -341,7 +341,7 @@ const EXACT_CLEANUP_RECHECK_MS = 10 * 60_000
 const CLEANUP_SOFT_LIMIT_RATIO = 0.9
 
 export const checkAndCleanupCache = async (username?: string) => {
-  const config = (global as any).lx.config
+  const config = getConfig()
   if (!config || !config['user.enableCacheSizeLimit']) return
   const normalizedUsername = normalizeCacheUsername(username)
   const now = Date.now()
@@ -360,7 +360,7 @@ export const checkAndCleanupCache = async (username?: string) => {
 }
 
 const runCheckAndCleanupCache = async (normalizedUsername: string) => {
-  const config = (global as any).lx.config
+  const config = getConfig()
   if (!config || !config['user.enableCacheSizeLimit']) return
   const limitBytes = (config['user.cacheSizeLimit'] || 2000) * 1024 * 1024
   const now = Date.now()

@@ -2,7 +2,8 @@ import { describe, test, expect, beforeEach, afterEach } from 'bun:test'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { createStaticRouter, isPathInside } from '@/server/routes/static'
+import { createStaticRouter } from '@/server/routes/static'
+import { isPathInside } from '@/utils/pathSecurity'
 import { ADMIN_SESSION_COOKIE_NAME, createAdminSession } from '@/server/auth'
 import { Router } from '@/server/core'
 import { closeDb } from '@/database'
@@ -37,10 +38,10 @@ describe('Static Routing & Frontend Serving (routes/static.ts)', () => {
   })
 
   test('isPathInside prevents directory traversal attacks', () => {
-    expect(isPathInside(path.join(publicDir, 'app.js'), publicDir)).toBe(true)
-    expect(isPathInside(path.join(publicDir, 'music/index.html'), publicDir)).toBe(true)
-    expect(isPathInside(path.join(publicDir, '../config.js'), publicDir)).toBe(false)
-    expect(isPathInside('/etc/passwd', publicDir)).toBe(false)
+    expect(isPathInside(publicDir, path.join(publicDir, 'app.js'))).toBe(true)
+    expect(isPathInside(publicDir, path.join(publicDir, 'music/index.html'))).toBe(true)
+    expect(isPathInside(publicDir, path.join(publicDir, '../config.js'))).toBe(false)
+    expect(isPathInside(publicDir, '/etc/passwd')).toBe(false)
   })
 
   test('GET /js/config.js returns dynamic runtime configuration', async () => {

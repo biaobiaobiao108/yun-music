@@ -5,7 +5,6 @@ import path from 'node:path'
 const root = path.join(import.meta.dir, '..')
 const SOURCE_DIRECTORIES = ['src', 'frontend']
 const MAX_LINES = 950
-const LEGACY_ALLOWLIST = new Set(['frontend/player/src/react/audio_runtime.tsx'])
 
 const sourceFiles = (directory: string): string[] =>
   fs.readdirSync(path.join(root, directory), { withFileTypes: true }).flatMap(entry => {
@@ -17,7 +16,6 @@ const sourceFiles = (directory: string): string[] =>
 describe('module size budget', () => {
   it('keeps new source modules below the reviewable line budget', () => {
     const oversized = SOURCE_DIRECTORIES.flatMap(sourceFiles)
-      .filter(file => !LEGACY_ALLOWLIST.has(file.replaceAll(path.sep, '/')))
       .map(file => ({
         file,
         lines: fs.readFileSync(path.join(root, file), 'utf8').split('\n').length,

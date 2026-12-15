@@ -29,6 +29,57 @@ export function isAbortError(error: unknown): boolean {
       )
 }
 
+export function createAbortError(): DOMException {
+  return new DOMException('The operation was aborted.', 'AbortError')
+}
+
+/** Race a promise against a caller signal without cancelling the shared work. */
+export function withAbortSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) return Promise.reject(createAbortError())
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      signal.removeEventListener('abort', onAbort)
+      reject(createAbortError())
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      value => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      error => {
+        signal.removeEventListener('abort', onAbort)
+        reject(error)
+      },
+    )
+  })
+}
+
+export type PendingSharedRequest<T> = {
+  promise: Promise<T>
+  controller: AbortController
+  consumers: number
+  settled: boolean
+}
+
+/**
+ * Attach one consumer to a shared in-flight request. The underlying fetch is
+ * aborted only when the last consumer releases before settlement, so one
+ * caller cancelling never kills work other callers still need.
+ */
+export function joinPendingRequest<T>(entry: PendingSharedRequest<T>, signal?: AbortSignal): Promise<T> {
+  entry.consumers += 1
+  let released = false
+  const release = () => {
+    if (released) return
+    released = true
+    entry.consumers -= 1
+    if (!entry.settled && entry.consumers <= 0) entry.controller.abort()
+  }
+  return withAbortSignal(entry.promise, signal).finally(release)
+}
+
 export function resolveApiError(status: number, rawBody: string): string {
   const body = rawBody.trim()
   if (body) {

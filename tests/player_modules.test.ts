@@ -77,7 +77,7 @@ describe('React player module boundaries', () => {
   it('does not expose UI actions through window and preserves runtime-only access', () => {
     const files = [
       'frontend/player/src/react/index.tsx',
-      'frontend/player/src/react/login.tsx',
+      'frontend/player/src/react/login.ts',
       'frontend/player/src/react/shell.tsx',
       'frontend/player/src/react/player_app.tsx',
       'frontend/player/src/react/player_navigation.tsx',

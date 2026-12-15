@@ -252,7 +252,7 @@ textarea:focus-visible {
 
 .react-sidebar-label {
     margin: 1rem 0.65rem 0.35rem;
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.1em;
@@ -382,11 +382,11 @@ textarea:focus-visible {
 
 .react-sidebar-playlist small {
     margin-left: auto;
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
 }
 
 .react-sidebar-playlist-empty {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
 }
 
 .react-player-main {
@@ -457,7 +457,7 @@ textarea:focus-visible {
 }
 
 .react-global-search input::placeholder {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
 }
 
 .react-global-search button {
@@ -987,7 +987,7 @@ textarea:focus-visible {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.4rem;
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     font-size: 0.68rem;
 }
 

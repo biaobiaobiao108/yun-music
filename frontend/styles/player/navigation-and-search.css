@@ -521,5 +521,5 @@
 
 :root[data-appearance="dark"] .react-sidebar-playlist small,
 :root[data-appearance="dark"] .react-sidebar-nav > .react-sidebar-label {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
 }

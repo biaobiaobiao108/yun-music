@@ -228,7 +228,7 @@
 
 :root[data-appearance="dark"] .react-home-chart-copy li > span:first-child,
 :root[data-appearance="dark"] .react-home-chart-copy li small {
-    color: var(--app-text-dim, #888890);
+    color: var(--app-text-muted, #888890);
 }
 
 #player-main-content.react-player-content:has(#react-view-leaderboard) {

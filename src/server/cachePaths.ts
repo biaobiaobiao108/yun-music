@@ -1,7 +1,7 @@
 import { getAppRootPath, getDataPath } from '@/runtime/appContext'
 import fs from 'fs'
 import path from 'path'
-import { assertSafePathSegment, isPathInside, resolveInside } from '@/utils/pathSecurity'
+import { assertSafePathSegment, getCachedRealpathSync, isPathInside, resolveInside } from '@/utils/pathSecurity'
 import { CACHE_ROOTS, currentCacheLocation } from './cacheIndex'
 
 export const getRootPath = (): string => getAppRootPath()
@@ -26,14 +26,14 @@ export const assertCachePathInside = (baseDir: string, fullPath: string, message
   // ancestor with the real base directory. This keeps the symlink boundary
   // check while avoiding the macOS /var -> /private/var false positive.
   if (!fs.existsSync(baseDir)) return
-  const resolvedBase = fs.realpathSync.native(baseDir)
+  const resolvedBase = getCachedRealpathSync(baseDir)
   let probe = fullPath
   while (!fs.existsSync(probe)) {
     const parent = path.dirname(probe)
     if (parent === probe) break
     probe = parent
   }
-  const resolvedProbe = fs.realpathSync.native(probe)
+  const resolvedProbe = getCachedRealpathSync(probe)
   if (!isPathInside(resolvedBase, resolvedProbe)) {
     throw new Error(message)
   }

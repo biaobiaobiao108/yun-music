@@ -1528,7 +1528,7 @@ textarea:focus-visible {
 
 .admin-react-nav-label {
     margin: 0.25rem 0.65rem 0.35rem;
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.1em;
@@ -1948,8 +1948,8 @@ textarea:focus-visible {
 }
 
 .admin-react-login-form input::placeholder {
-    color: var(--app-text-dim) !important;
-    -webkit-text-fill-color: var(--app-text-dim) !important;
+    color: var(--app-text-muted) !important;
+    -webkit-text-fill-color: var(--app-text-muted) !important;
 }
 
 .admin-react-login-form input:focus {
@@ -2264,9 +2264,9 @@ textarea:focus-visible {
 
 .admin-react-shell input::placeholder,
 .admin-react-shell textarea::placeholder {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     opacity: 1;
-    -webkit-text-fill-color: var(--app-text-dim);
+    -webkit-text-fill-color: var(--app-text-muted);
 }
 
 .admin-data-search {
@@ -2415,7 +2415,7 @@ textarea:focus-visible {
 }
 
 .admin-react-shell .admin-storage-summary small {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
 }
 
 .admin-react-shell .admin-storage-table-wrap {
@@ -2514,7 +2514,7 @@ textarea:focus-visible {
 
 .admin-config-field > small,
 .admin-config-toggle small {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     font-size: 0.7rem;
     font-weight: 500;
     line-height: 1.45;
@@ -2722,7 +2722,7 @@ textarea:focus-visible {
 
 .admin-react-search-field input::placeholder,
 .admin-react-shell .admin-data-search input::placeholder {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
 }
 
 .admin-users-toolbar {
@@ -2939,9 +2939,9 @@ textarea:focus-visible {
 
 .admin-react-shell :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select)::placeholder,
 .admin-react-dialog :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select)::placeholder {
-    color: var(--app-text-dim) !important;
+    color: var(--app-text-muted) !important;
     opacity: 1;
-    -webkit-text-fill-color: var(--app-text-dim) !important;
+    -webkit-text-fill-color: var(--app-text-muted) !important;
 }
 
 .admin-react-shell :where(input, textarea, select):focus-visible,
@@ -3249,7 +3249,7 @@ textarea:focus-visible {
     white-space: nowrap;
 }
 .admin-custom-source-name small {
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     font-size: 0.7rem;
     font-weight: 400;
 }
@@ -3576,9 +3576,9 @@ textarea:focus-visible {
 }
 .admin-react-shell .admin-storage-toolbar .admin-data-search input::placeholder {
     background: transparent;
-    color: var(--app-text-dim);
+    color: var(--app-text-muted);
     opacity: 1;
-    -webkit-text-fill-color: var(--app-text-dim);
+    -webkit-text-fill-color: var(--app-text-muted);
 }
 
 /* Apple Music inspired administration surface. The React console owns these
@@ -3640,7 +3640,7 @@ body:has(.admin-react-login) {
 }
 .admin-react-nav-label {
     padding: 0.25rem 0.72rem 0.28rem;
-    color: var(--app-text-dim, #9d98a9);
+    color: var(--app-text-muted, #9d98a9);
     font-size: 0.68rem;
     font-weight: 750;
     letter-spacing: 0.075em;
@@ -4433,7 +4433,7 @@ body:has(.admin-react-login) {
 
 .admin-react-nav-label {
     margin: 0.18rem 0.65rem 0.25rem;
-    color: var(--app-text-dim, #86868b);
+    color: var(--app-text-muted, #86868b);
     font-size: 0.72rem;
     font-weight: 650;
     letter-spacing: 0;
@@ -4487,7 +4487,7 @@ body:has(.admin-react-login) {
 }
 
 .admin-react-shell .admin-react-topbar .admin-react-eyebrow {
-    color: var(--app-text-dim, #86868b);
+    color: var(--app-text-muted, #86868b);
     font-size: 0.72rem;
     font-weight: 500;
     letter-spacing: 0;

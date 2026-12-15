@@ -763,7 +763,7 @@ describe('React player navigation and state restoration', () => {
   it('does not retain legacy HTML event bridges in the React source or release shell', () => {
     const files = [
       'frontend/player/src/react/index.tsx',
-      'frontend/player/src/react/login.tsx',
+      'frontend/player/src/react/login.ts',
       'frontend/player/src/react/shell.tsx',
       'frontend/player/src/react/player_app.tsx',
       'frontend/player/src/react/player_navigation.tsx',

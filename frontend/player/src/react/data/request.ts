@@ -1,4 +1,10 @@
-import { resolveApiError } from '../../../../shared/src/http'
+import {
+  createAbortError,
+  joinPendingRequest,
+  resolveApiError,
+  withAbortSignal,
+  type PendingSharedRequest,
+} from '../../../../shared/src/http'
 import { getSessionGeneration } from '../session'
 
 export type RequestPolicy = {
@@ -41,7 +47,7 @@ function pruneExpiredCache(): void {
     if (entry.expiresAt <= now) responseCache.delete(key)
   }
 }
-type PendingRequest = { promise: Promise<unknown>; controller: AbortController; consumers: number; settled: boolean }
+type PendingRequest = PendingSharedRequest<unknown>
 const inFlight = new Map<string, PendingRequest>()
 
 type UnauthorizedHandler = (pathname: string) => void
@@ -73,44 +79,6 @@ function notifyUnauthorized(input: RequestInfo | URL): void {
 import { isAbortError } from '../../../../shared/src/http'
 
 export { isAbortError }
-
-function abortError(): DOMException {
-  return new DOMException('The operation was aborted.', 'AbortError')
-}
-
-function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise
-  if (signal.aborted) return Promise.reject(abortError())
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => {
-      signal.removeEventListener('abort', onAbort)
-      reject(abortError())
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    promise.then(
-      value => {
-        signal.removeEventListener('abort', onAbort)
-        resolve(value)
-      },
-      error => {
-        signal.removeEventListener('abort', onAbort)
-        reject(error)
-      },
-    )
-  })
-}
-
-function joinPending<T>(entry: PendingRequest, signal?: AbortSignal): Promise<T> {
-  entry.consumers += 1
-  let released = false
-  const release = () => {
-    if (released) return
-    released = true
-    entry.consumers -= 1
-    if (!entry.settled && entry.consumers <= 0) entry.controller.abort()
-  }
-  return withAbort(entry.promise as Promise<T>, signal).finally(release)
-}
 
 function cacheValue<T>(key: string, value: T, ttl: number): void {
   if (ttl <= 0) return
@@ -148,13 +116,14 @@ export async function requestJson<T>(input: RequestInfo | URL, init: PlayerReque
   const { cacheKey, cacheTtlMs = 0, force = false, fetcher = fetch, priority, ...requestInit } = init
   const sessionGeneration = getSessionGeneration()
   const requestCacheKey = cacheKey ? `${cacheKey}@${getSessionGeneration()}` : undefined
-  if (requestInit.signal?.aborted) throw abortError()
+  if (requestInit.signal?.aborted) throw createAbortError()
   const cached = !force && requestCacheKey ? readCached<T>(requestCacheKey) : undefined
   if (cached !== undefined) return cached
 
   if (!force && requestCacheKey) {
     const pending = inFlight.get(requestCacheKey)
-    if (pending && !pending.controller.signal.aborted) return joinPending<T>(pending, requestInit.signal ?? undefined)
+    if (pending && !pending.controller.signal.aborted)
+      return joinPendingRequest<T>(pending as PendingSharedRequest<T>, requestInit.signal ?? undefined)
   }
 
   const requestController = requestCacheKey ? new AbortController() : null
@@ -211,9 +180,9 @@ export async function requestJson<T>(input: RequestInfo | URL, init: PlayerReque
         pending.settled = true
         if (inFlight.get(requestCacheKey) === pending) inFlight.delete(requestCacheKey)
       })
-    return joinPending<T>(pending, requestInit.signal ?? undefined)
+    return joinPendingRequest<T>(pending as PendingSharedRequest<T>, requestInit.signal ?? undefined)
   }
-  return withAbort(request, requestInit.signal ?? undefined)
+  return withAbortSignal(request, requestInit.signal ?? undefined)
 }
 
 export function invalidateRequestCache(keyOrPrefix?: string): void {

@@ -55,7 +55,7 @@ async function build() {
   const startTime = performance.now()
   const adminEntry = path.join(import.meta.dir, '../frontend/admin/src/react/index.tsx')
   const playerEntry = path.join(import.meta.dir, '../frontend/player/src/react/index.tsx')
-  const playerLoginEntry = path.join(import.meta.dir, '../frontend/player/src/react/login.tsx')
+  const playerLoginEntry = path.join(import.meta.dir, '../frontend/player/src/react/login.ts')
   const adminHtmlSource = path.join(import.meta.dir, '../frontend/admin/index.html')
   const adminManifestSource = path.join(import.meta.dir, '../frontend/admin/manifest.json')
   const playerHtmlSource = path.join(import.meta.dir, '../frontend/player/index.html')

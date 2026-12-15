@@ -5,15 +5,6 @@ import { Router, type HttpContext } from '../core'
 import { canAccessPlayer, verifyAdminAuth } from '../auth'
 import { resolveInsideAsync } from '@/utils/pathSecurity'
 
-/** 防目录穿越检查：确保目标路径在安全根目录内 */
-export const isPathInside = (child: string, parent: string): boolean => {
-  const resolvedParent = path.resolve(parent)
-  const resolvedChild = path.resolve(child)
-  if (resolvedChild === resolvedParent) return true
-  const withSep = resolvedParent.endsWith(path.sep) ? resolvedParent : resolvedParent + path.sep
-  return resolvedChild.startsWith(withSep)
-}
-
 /** 静态目录只允许发布前端资产，禁止数据库、配置、日志和隐藏文件外泄。 */
 const isSensitiveStaticPath = (staticRoot: string, filePath: string): boolean => {
   const relative = path.relative(staticRoot, filePath).replaceAll('\\', '/')

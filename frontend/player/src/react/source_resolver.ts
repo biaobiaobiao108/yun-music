@@ -3,6 +3,7 @@ import type { RequestPriority } from './data/request'
 import { markPlayerPerformance, measurePlayerPerformance } from './performance'
 import { getSessionGeneration } from './session'
 import { songKey, type Song } from './types'
+import { createAbortError, joinPendingRequest, type PendingSharedRequest } from '../../../shared/src/http'
 
 export type SongUrlResult = Awaited<ReturnType<typeof playerApi.songUrl>>
 
@@ -14,12 +15,7 @@ export type SourceResolverPolicy = {
 }
 
 type CachedSongUrl = { result: SongUrlResult; expiresAt: number }
-type PendingSongUrlRequest = {
-  promise: Promise<SongUrlResult>
-  controller: AbortController
-  consumers: number
-  settled: boolean
-}
+type PendingSongUrlRequest = PendingSharedRequest<SongUrlResult>
 
 export type SongUrlRequest = (
   song: Song,
@@ -39,44 +35,6 @@ export type SourceResolverOptions = {
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000
 const DEFAULT_MAX_ENTRIES = 16
-
-function abortError(): DOMException {
-  return new DOMException('The operation was aborted.', 'AbortError')
-}
-
-function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise
-  if (signal.aborted) return Promise.reject(abortError())
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => {
-      signal.removeEventListener('abort', onAbort)
-      reject(abortError())
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    promise.then(
-      value => {
-        signal.removeEventListener('abort', onAbort)
-        resolve(value)
-      },
-      error => {
-        signal.removeEventListener('abort', onAbort)
-        reject(error)
-      },
-    )
-  })
-}
-
-function joinSongUrlRequest(entry: PendingSongUrlRequest, signal?: AbortSignal): Promise<SongUrlResult> {
-  entry.consumers += 1
-  let released = false
-  const release = () => {
-    if (released) return
-    released = true
-    entry.consumers -= 1
-    if (!entry.settled && entry.consumers <= 0) entry.controller.abort()
-  }
-  return withAbort(entry.promise, signal).finally(release)
-}
 
 function performanceName(key: string): string {
   return `yun-music:url:${encodeURIComponent(key).slice(0, 160)}`
@@ -163,7 +121,7 @@ export class SourceResolver {
 
   resolve(song: Song, policy: SourceResolverPolicy, signal?: AbortSignal): Promise<SongUrlResult> {
     const key = this.cacheKey(song, policy.quality, policy.enableAutoSwitchSource)
-    if (signal?.aborted) return Promise.reject(abortError())
+    if (signal?.aborted) return Promise.reject(createAbortError())
     if (policy.refresh) this.cache.delete(key)
 
     const cached = this.cache.get(key)
@@ -175,7 +133,7 @@ export class SourceResolver {
     if (cached) this.cache.delete(key)
 
     const pending = this.pending.get(key)
-    if (pending && !pending.controller.signal.aborted) return joinSongUrlRequest(pending, signal)
+    if (pending && !pending.controller.signal.aborted) return joinPendingRequest(pending, signal)
 
     const traceName = performanceName(key)
     markPlayerPerformance(`${traceName}:start`)
@@ -221,7 +179,7 @@ export class SourceResolver {
       if (this.pending.get(key) === entry) this.pending.delete(key)
     })
     this.pending.set(key, entry)
-    return joinSongUrlRequest(entry, signal)
+    return joinPendingRequest(entry, signal)
   }
 }
 
