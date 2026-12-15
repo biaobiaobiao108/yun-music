@@ -71,6 +71,17 @@ const MAX_LOGIN_FAILURE_KEYS = 10_000
 const LOGIN_FAILURE_PRUNE_INTERVAL_MS = 60 * 1000
 let lastLoginFailurePruneAt = 0
 
+// Session checks fail closed when SQLite is unavailable, but a silent false
+// looks identical to "logged out" in logs. Warn at most once a minute so a
+// store outage is diagnosable without one line per request.
+let lastAuthStoreLogAt = 0
+export const logAuthStoreUnavailable = (action: string): void => {
+  const now = Date.now()
+  if (now - lastAuthStoreLogAt < 60_000) return
+  lastAuthStoreLogAt = now
+  console.warn(`[Auth] ${action}时会话存储不可用，本次按未登录处理`)
+}
+
 const trimLoginFailureKeys = (): void => {
   while (loginFailures.size > MAX_LOGIN_FAILURE_KEYS) {
     const oldest = loginFailures.keys().next().value
@@ -129,6 +140,7 @@ export const reserveLoginAttempt = (address: string, domain: LoginDomain = 'admi
     })()
   } catch {
     // Keep a bounded in-memory fallback for database recovery/startup errors.
+    logAuthStoreUnavailable('登录限流')
   }
   pruneLoginFailures(now)
   const failures = getActiveLoginFailures(ip, now)
@@ -144,7 +156,9 @@ export const clearLoginFailures = (address: string, domain: LoginDomain = 'admin
   loginFailures.delete(ip)
   try {
     getDb().run('DELETE FROM login_failures WHERE ip = ?', [ip])
-  } catch {}
+  } catch {
+    logAuthStoreUnavailable('清理登录失败记录')
+  }
 }
 
 const MAX_PERSISTED_PLAYER_SESSIONS = 128
@@ -235,6 +249,7 @@ export const checkPlayerAuthSession = (cookies: Record<string, string>): boolean
     return true
   } catch {
     // Authentication fails closed when the shared session store is unavailable.
+    logAuthStoreUnavailable('播放器会话校验')
     return false
   }
 }
@@ -335,6 +350,7 @@ export const checkAdminSession = (source: HeaderSource): boolean => {
     return true
   } catch {
     // Authentication fails closed when the shared session store is unavailable.
+    logAuthStoreUnavailable('管理员会话校验')
     return false
   }
 }

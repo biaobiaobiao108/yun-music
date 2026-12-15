@@ -21,6 +21,7 @@ import {
   getCookieValue,
   trimUserSessionRows,
   type HeaderSource,
+  logAuthStoreUnavailable,
 } from '../auth'
 import { loginLog } from '@/utils/log4js'
 import { getDb } from '@/database'
@@ -131,6 +132,7 @@ export const verifyUserAuth = (ctx: HttpContext | HeaderSource): string | null =
     return persisted.user_name
   } catch {
     // Do not trust process-local state if SQLite cannot confirm the session.
+    logAuthStoreUnavailable('用户会话校验')
     userSessions.delete(sessionId)
     return null
   }

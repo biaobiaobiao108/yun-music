@@ -2,8 +2,6 @@ import fs from 'node:fs'
 import http from 'node:http'
 import https from 'node:https'
 import { type HttpContext } from '../core'
-import { verifyAdminAuth } from '../auth'
-import { verifyUserAuth } from './auth'
 import * as fileCache from '../fileCache'
 import { assertSafeRemoteHttpUrl } from '../networkSecurity'
 import { verifyDownloadToken } from '../downloadToken'
@@ -34,12 +32,12 @@ export const handleDownloadProxy = (ctx: HttpContext): Response | Promise<Respon
   if (!urlStr) return ctx.fail(400, '缺少必要参数：url')
   if (urlStr.length > 4096) return ctx.fail(413, '远程地址过长')
 
-  // This endpoint fetches any URL it is given, so it must not be reachable as
-  // an anonymous proxy. A signed token is issued with every /api/music/url
-  // result; authenticated callers (admin or a logged-in user) already can
-  // download through the cache routes.
-  const isAuthenticated = Boolean(verifyAdminAuth(ctx.request) || verifyUserAuth(ctx))
-  if (!isAuthenticated && !verifyDownloadToken(urlStr, ctx.query.get('token'))) {
+  // This endpoint fetches any URL it is given, so it must not act as a proxy
+  // for any role. A signed token is issued with every /api/music/url result
+  // and binds the relay to exactly that server-resolved URL, so a logged-in
+  // low-privilege account cannot spend server bandwidth on arbitrary URLs.
+  // Playback and server-side caching both go through that signed path.
+  if (!verifyDownloadToken(urlStr, ctx.query.get('token'))) {
     return ctx.fail(403, '下载链接已失效，请重新开始播放')
   }
 

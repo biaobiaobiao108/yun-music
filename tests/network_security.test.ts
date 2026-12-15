@@ -5,6 +5,9 @@ import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib'
 import { assertSafeRemoteHttpUrl, fetchSafeRemote, type SafeRemoteHttpUrl } from '@/server/networkSecurity'
 import { createCacheRouter } from '@/server/routes/cache'
 import { issueDownloadToken } from '@/server/downloadToken'
+import { ADMIN_SESSION_COOKIE_NAME, createAdminSession } from '@/server/auth'
+import { hashPassword } from '@/utils/passwordHash'
+import { initDatabase, closeDb } from '@/database'
 
 describe('Outbound URL network boundaries', () => {
   test.each([
@@ -102,6 +105,32 @@ describe('Outbound URL network boundaries', () => {
       expect(request).not.toHaveBeenCalled()
     } finally {
       request.mockRestore()
+      global.lx = previousLx
+    }
+  })
+
+  test('authenticated download proxy still requires a signed URL', async () => {
+    const previousLx = global.lx
+    closeDb()
+    initDatabase(':memory:')
+    global.lx = {
+      config: { 'frontend.passwordHash': await hashPassword('admin-secret'), users: [] },
+    } as unknown as typeof global.lx
+    const request = spyOn(http, 'request').mockImplementation(() => {
+      throw new Error('Unexpected outbound request')
+    })
+    try {
+      const target = 'http://example.com/audio'
+      const response = await createCacheRouter().handle(
+        new Request(`http://localhost/api/music/download?url=${encodeURIComponent(target)}`, {
+          headers: { cookie: `${ADMIN_SESSION_COOKIE_NAME}=${createAdminSession()}` },
+        }),
+      )
+      expect(response.status).toBe(403)
+      expect(request).not.toHaveBeenCalled()
+    } finally {
+      request.mockRestore()
+      closeDb()
       global.lx = previousLx
     }
   })

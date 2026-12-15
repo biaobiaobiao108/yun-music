@@ -161,4 +161,29 @@ describe('Cross-route contracts and auth alignment', () => {
     expect(parseListenPort('9527abc')).toBeUndefined()
     expect(parseListenPort(443)).toBe(443)
   })
+
+  test('readyz reports proxy trust state for misconfiguration checks', async () => {
+    const router = createRootRouter()
+    const direct = await router.handle(new Request('http://localhost:9527/readyz'), { remoteAddress: '203.0.113.9' })
+    expect(direct.status).toBe(200)
+    const directBody = (await direct.json()) as { proxy?: Record<string, unknown> }
+    expect(directBody.proxy?.enabled).toBe(false)
+    expect(directBody.proxy?.clientIpForwardingActive).toBe(false)
+
+    global.lx.config['proxy.enabled'] = true
+    global.lx.config['proxy.trustedAddresses'] = ['127.0.0.1']
+    const viaProxyBody = (await (
+      await router.handle(new Request('http://localhost:9527/readyz'), { remoteAddress: '127.0.0.1' })
+    ).json()) as { proxy?: Record<string, unknown> }
+    expect(viaProxyBody.proxy?.enabled).toBe(true)
+    expect(viaProxyBody.proxy?.trustedAddressesConfigured).toBe(true)
+    expect(viaProxyBody.proxy?.clientIpForwardingActive).toBe(true)
+    expect(viaProxyBody.proxy?.sharedRateLimitBucket).toBe(false)
+
+    global.lx.config['proxy.trustedAddresses'] = []
+    const untrustedBody = (await (
+      await router.handle(new Request('http://localhost:9527/readyz'), { remoteAddress: '203.0.113.9' })
+    ).json()) as { proxy?: Record<string, unknown> }
+    expect(untrustedBody.proxy?.sharedRateLimitBucket).toBe(true)
+  })
 })

@@ -61,3 +61,7 @@ jobs:
 
       - name: Build production server bundle
         run: bun run build
+
+      # Catch Dockerfile COPY/apks mistakes on every push, not only at tag time.
+      - name: Build Docker image
+        run: docker build --tag yun-music:ci .

@@ -7,6 +7,7 @@ import {
   apiNoStoreMiddleware,
   type Middleware,
 } from '../core'
+import { getConfig } from '@/runtime/appContext'
 import { canAccessPlayer } from '../auth'
 import { createAuthRouter } from './auth'
 import { createSystemRouter } from './system'
@@ -45,7 +46,23 @@ export const createRootRouter = (): Router => {
   root.get('/readyz', ctx => {
     try {
       getDb().query('SELECT 1').get()
-      return ctx.json({ status: 'ready', requestId: ctx.requestId })
+      const config = getConfig()
+      const proxyEnabled = Boolean(config?.['proxy.enabled'])
+      const proxyTrusted = proxyEnabled && (config?.['proxy.trustedAddresses']?.length ?? 0) > 0
+      const forwardedClientIp = proxyEnabled && !ctx.trustedProxy
+      return ctx.json({
+        status: 'ready',
+        requestId: ctx.requestId,
+        proxy: {
+          enabled: proxyEnabled,
+          trustedAddressesConfigured: (config?.['proxy.trustedAddresses']?.length ?? 0) > 0,
+          // This socket is not a trusted proxy, so forwarded client IPs are
+          // ignored and every caller shares one rate-limit bucket. Expose the
+          // state so operators can spot a misconfigured reverse proxy.
+          clientIpForwardingActive: proxyTrusted && ctx.trustedProxy,
+          sharedRateLimitBucket: forwardedClientIp && !proxyTrusted,
+        },
+      })
     } catch {
       return ctx.json({ status: 'not_ready', requestId: ctx.requestId }, 503)
     }

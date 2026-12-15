@@ -1,6 +1,18 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { getDb } from '@/database'
 
+// DB-unavailable fallback is deliberate (playback must not 500), but it must
+// not be silent: tokens minted under the ephemeral secret stop verifying once
+// the DB recovers. Log at most once a minute so a long outage stays visible
+// without flooding on every relay request.
+let lastEphemeralSecretLogAt = 0
+const logEphemeralSecretFallback = (): void => {
+  const now = Date.now()
+  if (now - lastEphemeralSecretLogAt < 60_000) return
+  lastEphemeralSecretLogAt = now
+  console.warn('[DownloadToken] 数据库不可用，中继令牌使用进程内临时密钥；恢复后已签发令牌将失效')
+}
+
 /**
  * `/api/music/download` is a relay: it fetches whatever URL it is given and
  * streams it back. Without a token the endpoint is an open proxy for anyone who
@@ -29,6 +41,7 @@ const getSecret = (): Buffer => {
     // A missing/unavailable database must not turn playback into a 500.
     // Do not cache the fallback: the database may recover and tokens should
     // return to the persistent secret without a restart.
+    logEphemeralSecretFallback()
     return ephemeralSecret
   }
   if (cachedSecret && cachedFor === db) return cachedSecret

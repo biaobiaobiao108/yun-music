@@ -69,7 +69,7 @@ docker compose logs -f yun-yin
 
 - 播放器：`http://服务器地址:9527/music`
 - 管理后台：`http://服务器地址:9527/`
-- 健康检查：`http://服务器地址:9527/healthz`
+- 健康检查：`http://服务器地址:9527/healthz`（仅进程存活）；`http://服务器地址:9527/readyz` 会查询数据库并附带代理转发状态，容器健康检查使用 `/readyz`
 
 `FRONTEND_PASSWORD` 是必填的管理员密码，请替换成高强度随机值。`LX_USER_admin` 会创建初始播放器账户，同样应换成独立的强密码。容器默认以 `bun` 用户运行，UID/GID 为 `1000:1000`；Compose 中的 `user` 设置会覆盖镜像默认身份。需要使用其他宿主机 UID/GID 时，可在 `.env` 中设置 `PUID` 和 `PGID`，并按对应 UID 调整挂载目录属主。生产环境建议经由 HTTPS 反向代理访问。
 

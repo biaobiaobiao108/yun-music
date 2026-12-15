@@ -166,6 +166,8 @@ export class HttpContext {
   readonly params: Record<string, string> = {}
   readonly remoteAddress: string
   readonly requestId: string
+  /** True when the socket peer is the configured trusted proxy. */
+  readonly trustedProxy: boolean
 
   private _cookies: Record<string, string> | null = null
   private _reservedBodyBudgetBytes = 0
@@ -179,6 +181,7 @@ export class HttpContext {
     this.headers = request.headers
     const socketAddress = options?.remoteAddress || ''
     const trustedProxy = isTrustedProxyAddress(socketAddress)
+    this.trustedProxy = trustedProxy
     this.remoteAddress = this.resolveRemoteAddress(options?.remoteAddress)
     // Client IP forwarding requires a trusted proxy socket. Origin forwarding
     // may also match the browser Origin, so Docker proxies need no fixed IPs.
