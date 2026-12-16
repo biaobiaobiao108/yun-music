@@ -7,15 +7,13 @@ export default {
   limit: 30,
   musicSearch(str: any, page: any, limit: any, signal?: AbortSignal): Promise<any> {
     const searchRequest = eapiRequest(
-      '/api/search/song/list/page',
+      '/api/cloudsearch/pc',
       {
-        keyword: str,
-        needCorrect: '1',
-        channel: 'typing',
-        offset: limit * (page - 1),
-        scene: 'normal',
-        total: page == 1,
+        s: str,
+        type: 1,
         limit,
+        total: page === 1,
+        offset: limit * (page - 1),
       },
       signal,
     )
@@ -24,8 +22,7 @@ export default {
   handleResult(rawList: any) {
     if (!Array.isArray(rawList)) return []
     const list: any[] = []
-    for (const rawItem of rawList) {
-      const item = rawItem?.baseInfo?.simpleSongData
+    for (const item of rawList) {
       if (!item) continue
       const { types, _types } = buildQualitys(item, item.privilege)
 
@@ -52,11 +49,11 @@ export default {
     const effectiveLimit = limit ?? this.limit
     return this.musicSearch(str, page, effectiveLimit, signal).then((result: any) => {
       if (signal?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'))
-      if (!result || result.code !== 200 || !result.data) {
+      if (!result || result.code !== 200 || !result.result) {
         return this.search(str, page, effectiveLimit, signal, retryNum)
       }
-      const list = this.handleResult(result.data.resources || [])
-      const total = result.data.totalCount || 0
+      const list = this.handleResult(result.result.songs || [])
+      const total = result.result.songCount || 0
       const allPage = Math.ceil(total / effectiveLimit)
 
       return {
