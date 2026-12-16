@@ -432,13 +432,14 @@ export const playerApi = {
     requestJson('/api/music/cache/queue/resume', { method: 'POST', body: JSON.stringify({ id, all }) }),
   removeQueue: (id?: string, all?: boolean, completed?: boolean) =>
     requestJson('/api/music/cache/queue/remove', { method: 'POST', body: JSON.stringify({ id, all, completed }) }),
-  download: (songInfo: Song, url: string, quality: string) =>
+  download: (songInfo: Song, url: string, quality: string, downloadToken?: string) =>
     requestJson('/api/music/cache/download', {
       method: 'POST',
       body: JSON.stringify({
         songInfo,
         url,
         quality,
+        ...(downloadToken ? { downloadToken } : {}),
         enableOnlyDownloadMode: true,
         cacheLyric: true,
         embedLyric: true,

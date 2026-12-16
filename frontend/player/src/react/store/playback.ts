@@ -35,10 +35,18 @@ export type PlaybackState = {
   quality: string
   /** The exact source URL that resolved the current track, kept in memory for download reuse. */
   resolvedUrl: string | null
+  /** Signed proof for resolvedUrl; never persisted. */
+  resolvedDownloadToken: string | null
   resolving: boolean
   error: string
   remoteQueue: RemoteQueueState | null
-  playSong: (song: Song, queue?: Song[], index?: number, remoteQueue?: RemoteQueueState | null) => void
+  playSong: (
+    song: Song,
+    queue?: Song[],
+    index?: number,
+    remoteQueue?: RemoteQueueState | null,
+    autoplay?: boolean,
+  ) => void
   toggle: () => void
   setPlaying: (isPlaying: boolean) => void
   setProgress: (time: number, duration?: number) => void
@@ -46,7 +54,7 @@ export type PlaybackState = {
   toggleMute: () => void
   setMode: (mode: PlayMode) => void
   setQuality: (quality: string) => void
-  setResolvedUrl: (url: string | null) => void
+  setResolvedUrl: (url: string | null, downloadToken?: string | null) => void
   attachRemoteQueue: (remoteQueue: RemoteQueueState | null) => void
   setRandomNextSongKey: (key: string | null) => void
   setSongUrl: (song: Song, url: string, sessionGeneration: number) => void
@@ -232,17 +240,18 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     : 'list',
   quality: 'flac',
   resolvedUrl: null,
+  resolvedDownloadToken: null,
   resolving: false,
   error: '',
   remoteQueue: null,
   // Loading a new song is asynchronous. AudioRuntime owns the actual play
   // call after the new source is ready.
-  playSong: (song, queue = get().queue, index, remoteQueue = null) => {
+  playSong: (song, queue = get().queue, index, remoteQueue = null, autoplay = true) => {
     playbackSelection++
     const wasPlaying = get().isPlaying
     const sameCurrentSong = Boolean(get().currentSong && songKey(get().currentSong as Song) === songKey(song))
     const immediateUrl = typeof song.url === 'string' && song.url ? song.url : undefined
-    primeCommand?.({ wasPlaying, immediateUrl, song })
+    if (autoplay) primeCommand?.({ wasPlaying, immediateUrl, song })
     const key = songKey(song)
     let nextQueue = queue.length ? queue : [song]
     let nextIndex = typeof index === 'number' ? index : -1
@@ -261,8 +270,9 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       currentIndex: nextIndex,
       currentTime: 0,
       duration: sameCurrentSong ? state.duration : 0,
-      isPlaying: true,
+      isPlaying: autoplay,
       resolvedUrl: sameCurrentSong ? state.resolvedUrl : null,
+      resolvedDownloadToken: sameCurrentSong ? state.resolvedDownloadToken : null,
       error: '',
       priorityNextSongKey,
       randomNextSongKey: null,
@@ -323,7 +333,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     set({ quality: next })
     persistPlaybackNow({ ...get(), quality: next })
   },
-  setResolvedUrl: resolvedUrl => set({ resolvedUrl }),
+  setResolvedUrl: (resolvedUrl, downloadToken = null) => set({ resolvedUrl, resolvedDownloadToken: downloadToken }),
   attachRemoteQueue: remoteQueue => {
     set({ remoteQueue })
     const state = get()
@@ -488,6 +498,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         currentTime: 0,
         duration: 0,
         resolvedUrl: null,
+        resolvedDownloadToken: null,
         priorityNextSongKey: null,
         randomNextSongKey: null,
         remoteQueue: null,
@@ -504,7 +515,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     }
     if (removingCurrent) {
       const nextIndex = Math.min(index, queue.length - 1)
-      get().playSong(queue[nextIndex], queue, nextIndex)
+      get().playSong(queue[nextIndex], queue, nextIndex, undefined, state.isPlaying)
       return
     }
     const currentIndex = state.currentIndex > index ? state.currentIndex - 1 : state.currentIndex
@@ -538,6 +549,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       currentTime: 0,
       duration: 0,
       resolvedUrl: null,
+      resolvedDownloadToken: null,
       resolving: false,
       error: '',
       priorityNextSongKey: null,
@@ -565,6 +577,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       mode: 'list',
       quality: 'flac',
       resolvedUrl: null,
+      resolvedDownloadToken: null,
       resolving: false,
       error: '',
       remoteQueue: null,

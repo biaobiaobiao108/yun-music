@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import * as fileCache from '@/server/fileCache'
 import { getResourceBudgetStats, tryAcquireMediaStream } from '@/server/resourceBudget'
+import { issueDownloadToken } from '@/server/downloadToken'
 import { closeDb, initDatabase } from '@/database'
 import { rebuildTaskIndexes, tasks } from '@/server/services/downloadQueue/store'
 import { taskMapKey } from '@/server/services/downloadQueue/model'
@@ -571,12 +572,14 @@ describe('Server download queue deduplication', () => {
     task.songInfo.url = 'https://cdn.example.test/song.flac?signature=secret'
     task.songInfo.meta = { url: 'https://cdn.example.test/meta.flac?signature=secret' }
     task.resolvedUrl = 'https://cdn.example.test/song.flac?signature=secret'
+    task.resolvedUrlToken = 'signed-proof-token'
     task.resolvedUrlAt = Date.now()
 
     const serialized = serializeDownloadTask(task) as Record<string, unknown>
 
     expect(serialized.background).toBe(true)
     expect(serialized).not.toHaveProperty('resolvedUrl')
+    expect(serialized).not.toHaveProperty('resolvedUrlToken')
     expect(serialized).not.toHaveProperty('resolvedUrlAt')
     expect((serialized.songInfo as Record<string, unknown>).url).toBeUndefined()
     expect((serialized.songInfo as Record<string, any>).meta.url).toBeUndefined()
@@ -799,6 +802,7 @@ describe('Server download queue deduplication', () => {
           songInfo: { source: 'wy', songmid: 'retry-song', name: 'Retry Song', singer: 'Singer' },
           quality: 'flac',
           resolvedUrl: 'https://expired.example/song.flac',
+          resolvedUrlToken: issueDownloadToken('https://expired.example/song.flac'),
           background: true,
         },
       ])
@@ -818,6 +822,52 @@ describe('Server download queue deduplication', () => {
       expect(downloadAndCache.mock.calls[1]?.[0]).toMatchObject({ source: 'wy', songmid: 'retry-song' })
       expect(task?.songInfo).toMatchObject({ source: 'wy', songmid: 'retry-song' })
       expect(task?.songKey).toBe('wy_retry-song_flac')
+    } finally {
+      await new Promise(resolve => setTimeout(resolve, 220))
+      downloadAndCache.mockRestore()
+      closeDb()
+      ;(global as any).lx = previousLx
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+    }
+  })
+
+  test('ignores a browser-supplied URL whose signed proof does not match', async () => {
+    const previousLx = (global as any).lx
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-download-queue-unsigned-'))
+    const downloadAndCache = spyOn(fileCache, 'downloadAndCache').mockResolvedValue(undefined)
+    let resolverCalls = 0
+    try {
+      ;(global as any).lx = { dataPath: path.join(root, 'data'), config: {} }
+      initialize(async task => {
+        resolverCalls++
+        return {
+          url: 'https://fresh.example/song.flac',
+          quality: task.requestedQuality,
+          songInfo: { source: 'tx', songmid: 'unsigned-song', name: 'Unsigned Song', singer: 'Singer' },
+        }
+      })
+      enqueue('unsigned-user', [
+        {
+          id: 'tx_unsigned-song_flac',
+          songInfo: { source: 'tx', songmid: 'unsigned-song', name: 'Unsigned Song', singer: 'Singer' },
+          quality: 'flac',
+          resolvedUrl: 'https://expired.example/song.flac',
+          resolvedUrlToken: issueDownloadToken('https://other.example/song.flac'),
+          background: true,
+        },
+      ])
+
+      const deadline = Date.now() + 3000
+      let task = list('unsigned-user').find(item => item.id === 'tx_unsigned-song_flac')
+      while (Date.now() < deadline && task?.status !== 'finished') {
+        await new Promise(resolve => setTimeout(resolve, 20))
+        task = list('unsigned-user').find(item => item.id === 'tx_unsigned-song_flac')
+      }
+
+      expect(task?.status).toBe('finished')
+      expect(resolverCalls).toBe(1)
+      expect(downloadAndCache).toHaveBeenCalledTimes(1)
+      expect(downloadAndCache.mock.calls[0]?.[1]).toBe('https://fresh.example/song.flac')
     } finally {
       await new Promise(resolve => setTimeout(resolve, 220))
       downloadAndCache.mockRestore()

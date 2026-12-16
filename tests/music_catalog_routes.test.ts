@@ -102,3 +102,27 @@ test('catalog routes return 499 instead of an empty success response after clien
     source.mockRestore()
   }
 })
+
+test('catalog responses stay out of shared caches', async () => {
+  const router = createMusicCatalogRouter()
+  const source = spyOn(sdk, 'getBuiltinSource').mockReturnValue({
+    hotSearch: {
+      getList: async () => ({ list: [], source: 'wy' }),
+    },
+    leaderboard: {
+      boards: [],
+      getBoards: async () => ({ list: [], source: 'wy' }),
+    },
+  } as any)
+  try {
+    const hot = await router.handle(new Request('http://localhost/api/music/hotSearch?source=wy'))
+    expect(hot.status).toBe(200)
+    expect(hot.headers.get('cache-control')).toBe('private, max-age=300')
+
+    const leaderboard = await router.handle(new Request('http://localhost/api/music/leaderboard/boards?source=wy'))
+    expect(leaderboard.status).toBe(200)
+    expect(leaderboard.headers.get('cache-control')).toBe('private, max-age=600')
+  } finally {
+    source.mockRestore()
+  }
+})

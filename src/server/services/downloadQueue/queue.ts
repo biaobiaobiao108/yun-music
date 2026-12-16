@@ -73,6 +73,7 @@ const markTaskAsExisting = (task: ServerDownloadTask, username: string, input: Q
   task.embedLyric = input.embedLyric !== false
   task.background = input.background === true
   task.resolvedUrl = undefined
+  task.resolvedUrlToken = undefined
   task.resolvedUrlAt = undefined
   task.requestedSource = input.requestedSource
   task.downloadSource = input.downloadSource
@@ -171,6 +172,7 @@ export const enqueue = (username: string, inputs: QueueInput[]) => {
         existing.background = existing.background && input.background === true
         if (input.resolvedUrl && existing.status === 'waiting') {
           existing.resolvedUrl = input.resolvedUrl
+          existing.resolvedUrlToken = input.resolvedUrlToken
           existing.resolvedUrlAt = Date.now()
         }
         continue
@@ -211,6 +213,7 @@ export const enqueue = (username: string, inputs: QueueInput[]) => {
       existing.embedLyric = input.embedLyric !== false
       existing.background = input.background === true
       existing.resolvedUrl = input.resolvedUrl
+      existing.resolvedUrlToken = input.resolvedUrlToken
       existing.resolvedUrlAt = input.resolvedUrl ? now : undefined
       existing.requestedSource = input.requestedSource
       existing.downloadSource = input.downloadSource
@@ -271,6 +274,7 @@ export const enqueue = (username: string, inputs: QueueInput[]) => {
       embedLyric: input.embedLyric !== false,
       background: input.background === true,
       resolvedUrl: input.resolvedUrl,
+      resolvedUrlToken: input.resolvedUrlToken,
       resolvedUrlAt: input.resolvedUrl ? now : undefined,
       requestedSource: input.requestedSource,
       downloadSource: input.downloadSource,
@@ -423,6 +427,7 @@ export const renameUser = async (username: string, newName: string) => {
       tasks.delete(key)
       task.username = newName
       task.resolvedUrl = undefined
+      task.resolvedUrlToken = undefined
       task.resolvedUrlAt = undefined
       tasks.set(taskMapKey(newName, task.id), task)
     }

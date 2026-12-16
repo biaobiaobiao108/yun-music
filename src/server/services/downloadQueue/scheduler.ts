@@ -1,4 +1,5 @@
 import * as fileCache from '../../fileCache'
+import { verifyDownloadToken } from '../../downloadToken'
 import { onMediaBudgetAvailable, tryAcquireDownloadSlot } from '../../resourceBudget'
 import {
   activeSettled,
@@ -83,11 +84,15 @@ const runTask = async (task: ServerDownloadTask) => {
     const hasReusableCache =
       cached.exists && !cached.isCollision && (cached.foundIn === task.username || targetOnlyDownloadMode)
     const suppliedUrl =
-      task.resolvedUrl && task.resolvedUrlAt && Date.now() - task.resolvedUrlAt <= RESOLVED_URL_TTL
+      task.resolvedUrl &&
+      task.resolvedUrlAt &&
+      Date.now() - task.resolvedUrlAt <= RESOLVED_URL_TTL &&
+      verifyDownloadToken(task.resolvedUrl, task.resolvedUrlToken)
         ? task.resolvedUrl
         : undefined
     const suppliedUrlAt = task.resolvedUrlAt
     task.resolvedUrl = undefined
+    task.resolvedUrlToken = undefined
     task.resolvedUrlAt = undefined
     scheduleSave()
     let resolved = hasReusableCache

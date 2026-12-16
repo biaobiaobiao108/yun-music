@@ -22,6 +22,7 @@ import { closeDb, getDb, initDatabase } from '@/database'
 import { syncUsersToDatabase } from '@/user'
 import { issueDownloadToken } from '@/server/downloadToken'
 import { invalidateCacheListSync } from '@/server/cacheEvents'
+import { updateServerConfig } from '@/server/services/systemConfig'
 
 const persistUserSession = (sessionId: string, username: string, createdAt = Date.now()) => {
   getDb().run('INSERT OR REPLACE INTO user_sessions (session_hash, user_name, created_at) VALUES (?, ?, ?)', [
@@ -414,6 +415,111 @@ describe('cache list user scope', () => {
     }
   })
 
+  test('rejects unsigned browser-supplied download URLs before queueing or resolving them', async () => {
+    const enqueue = spyOn(serverDownloadQueue, 'enqueue').mockReturnValue([])
+    const checkCache = spyOn(fileCache, 'checkCache').mockReturnValue({ exists: false } as any)
+    const assertSafe = spyOn(networkSecurity, 'assertSafeRemoteHttpUrl')
+    const router = createCacheRouter()
+    try {
+      const queueResponse = await router.handle(
+        new Request('http://localhost/api/music/cache/queue', {
+          method: 'POST',
+          headers: { cookie: `lx_user_session=${sessionId}`, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            tasks: [
+              {
+                id: 'unsigned-queue',
+                songInfo: { source: 'wy', songmid: 'unsigned-queue' },
+                resolvedUrl: 'https://public.example/unsigned.mp3',
+              },
+            ],
+          }),
+        }),
+      )
+      expect(queueResponse.status).toBe(403)
+
+      const downloadResponse = await router.handle(
+        new Request('http://localhost/api/music/cache/download', {
+          method: 'POST',
+          headers: { cookie: `lx_user_session=${sessionId}`, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            songInfo: { source: 'wy', songmid: 'unsigned-download' },
+            url: 'https://public.example/unsigned.mp3',
+            quality: 'flac',
+          }),
+        }),
+      )
+      expect(downloadResponse.status).toBe(403)
+      expect(enqueue).not.toHaveBeenCalled()
+      expect(assertSafe).not.toHaveBeenCalled()
+    } finally {
+      enqueue.mockRestore()
+      checkCache.mockRestore()
+      assertSafe.mockRestore()
+    }
+  })
+
+  test('accepts browser-supplied download URLs only with a matching signed proof', async () => {
+    const url = 'https://public.example/signed.mp3'
+    const checkCache = spyOn(fileCache, 'checkCache').mockReturnValue({ exists: false } as any)
+    const assertSafe = spyOn(networkSecurity, 'assertSafeRemoteHttpUrl').mockResolvedValue(new URL(url) as any)
+    const enqueue = spyOn(serverDownloadQueue, 'enqueue').mockReturnValue([])
+    const router = createCacheRouter()
+    const body = {
+      songInfo: { source: 'wy', songmid: 'signed-download', name: 'Signed Song' },
+      url,
+      downloadToken: issueDownloadToken(url),
+      quality: 'flac',
+      enableOnlyDownloadMode: true,
+    }
+    try {
+      const downloadResponse = await router.handle(
+        new Request('http://localhost/api/music/cache/download', {
+          method: 'POST',
+          headers: { cookie: `lx_user_session=${sessionId}`, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      )
+      expect(downloadResponse.status).toBe(200)
+      expect(enqueue).toHaveBeenCalledWith(
+        username,
+        expect.arrayContaining([
+          expect.objectContaining({
+            resolvedUrl: url,
+            resolvedUrlToken: body.downloadToken,
+          }),
+        ]),
+      )
+
+      enqueue.mockClear()
+      const queueResponse = await router.handle(
+        new Request('http://localhost/api/music/cache/queue', {
+          method: 'POST',
+          headers: { cookie: `lx_user_session=${sessionId}`, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            tasks: [
+              {
+                id: 'signed-queue',
+                songInfo: { source: 'wy', songmid: 'signed-queue' },
+                resolvedUrl: url,
+                resolvedUrlToken: body.downloadToken,
+              },
+            ],
+          }),
+        }),
+      )
+      expect(queueResponse.status).toBe(200)
+      expect(enqueue).toHaveBeenCalledWith(
+        username,
+        expect.arrayContaining([expect.objectContaining({ resolvedUrl: url, resolvedUrlToken: body.downloadToken })]),
+      )
+    } finally {
+      checkCache.mockRestore()
+      assertSafe.mockRestore()
+      enqueue.mockRestore()
+    }
+  })
+
   test('opens an authenticated live cache event stream', async () => {
     const response = await createCacheRouter().handle(
       new Request('http://localhost/api/music/cache/events', {
@@ -464,6 +570,78 @@ describe('cache list user scope', () => {
       setNamingPattern.mockRestore()
       setCacheLocation.mockRestore()
       global.lx.saveConfig = previousSaveConfig
+    }
+  })
+
+  test('serializes cache configuration writes with system config updates', async () => {
+    const setCacheLocation = spyOn(fileCache, 'setCacheLocation').mockImplementation(() => {})
+    const setNamingPattern = spyOn(fileCache, 'setNamingPattern').mockImplementation(pattern =>
+      fileCache.normalizeNamingPattern(pattern),
+    )
+    const lxGlobal = global.lx
+    const previousSaveConfig = lxGlobal.saveConfig
+    const savedSnapshots: Array<{ serverName: string; location?: string; namingPattern?: string }> = []
+    let markFirstSaveStarted!: () => void
+    let releaseFirstSave!: () => void
+    const firstSaveStarted = new Promise<void>(resolve => {
+      markFirstSaveStarted = resolve
+    })
+    const firstSaveGate = new Promise<void>(resolve => {
+      releaseFirstSave = resolve
+    })
+
+    try {
+      lxGlobal.saveConfig = async () => {
+        savedSnapshots.push({
+          serverName: lxGlobal.config.serverName,
+          location: lxGlobal.config.serverCacheLocation,
+          namingPattern: lxGlobal.config['cache.namingPattern'],
+        })
+        if (savedSnapshots.length === 1) {
+          markFirstSaveStarted()
+          await firstSaveGate
+        }
+      }
+
+      const systemUpdate = updateServerConfig({ serverName: 'Serialized System' })
+      await firstSaveStarted
+      const cacheUpdate = createCacheRouter().handle(
+        new Request('http://localhost/api/music/cache/config', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            cookie: `${ADMIN_SESSION_COOKIE_NAME}=${createAdminSession()}`,
+          },
+          body: JSON.stringify({
+            location: fileCache.CACHE_ROOTS.DATA,
+            namingPattern: fileCache.CACHE_NAMING_PATTERNS.SIMPLE,
+          }),
+        }),
+      )
+      await new Promise(resolve => setTimeout(resolve, 10))
+
+      expect(savedSnapshots).toHaveLength(1)
+      expect(lxGlobal.config.serverCacheLocation).toBeUndefined()
+      expect(lxGlobal.config['cache.namingPattern']).toBeUndefined()
+
+      releaseFirstSave()
+      const [cacheResponse] = await Promise.all([cacheUpdate, systemUpdate])
+      expect(cacheResponse.status).toBe(200)
+      expect(savedSnapshots).toEqual([
+        { serverName: 'Serialized System', location: undefined, namingPattern: undefined },
+        {
+          serverName: 'Serialized System',
+          location: fileCache.CACHE_ROOTS.DATA,
+          namingPattern: fileCache.CACHE_NAMING_PATTERNS.SIMPLE,
+        },
+      ])
+      expect(lxGlobal.config.serverCacheLocation).toBe(fileCache.CACHE_ROOTS.DATA)
+      expect(lxGlobal.config['cache.namingPattern']).toBe(fileCache.CACHE_NAMING_PATTERNS.SIMPLE)
+    } finally {
+      releaseFirstSave?.()
+      lxGlobal.saveConfig = previousSaveConfig
+      setNamingPattern.mockRestore()
+      setCacheLocation.mockRestore()
     }
   })
 
@@ -1802,6 +1980,7 @@ test('/api/music/lyric POST returns local lyric cache when available', async () 
       }),
     )
     expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('private, max-age=86400')
     const data = await response.json()
     expect(data.lyric).toBe('[00:01.00]Local Cached Lyric')
     expect(data._fromLocalCache).toBe(true)

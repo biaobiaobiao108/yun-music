@@ -170,6 +170,7 @@ export function AudioRuntime() {
               songKey: primedKey,
               quality,
               url: immediate.url,
+              downloadToken: immediate.downloadToken,
               fromCache: Boolean(parseCachePlaybackUrl(immediate.url)),
               sourceName: undefined,
             })
@@ -310,6 +311,7 @@ export function AudioRuntime() {
           void enqueueCache(activeSong, quality, cacheUrl, {
             cacheLyric: getSettings().enableServerLyricCache !== false,
             embedLyric: getSettings().embedLyricToFile !== false,
+            downloadToken: playback?.downloadToken,
           }).catch(() => cacheQueued.current.delete(cacheKey))
         }
       }
@@ -612,10 +614,11 @@ export function AudioRuntime() {
               songKey: songId,
               quality,
               url: result.url,
+              downloadToken: result.downloadToken,
               fromCache: Boolean(result.fromCache) || /\/api\/music\/cache\/file\//.test(result.url),
               sourceName: result.sourceName,
             })
-            setResolvedUrl(result.url)
+            setResolvedUrl(result.url, result.downloadToken)
             const targetPlaybackUrl = buildPlaybackUrl(
               result.url,
               state.currentSong,
@@ -733,7 +736,7 @@ export function AudioRuntime() {
     void (async () => {
       try {
         const result = hasStoredCacheUrl
-          ? { url: storedCacheUrl, fromCache: true, sourceName: '本地缓存' }
+          ? { url: storedCacheUrl, downloadToken: undefined, fromCache: true, sourceName: '本地缓存' }
           : await playbackSourceResolver.resolve(
               targetSong,
               {
@@ -793,10 +796,11 @@ export function AudioRuntime() {
           songKey: songId,
           quality,
           url: result.url,
+          downloadToken: result.downloadToken,
           fromCache: Boolean(result.fromCache) || /\/api\/music\/cache\/file\//.test(result.url),
           sourceName: result.sourceName,
         })
-        setResolvedUrl(result.url)
+        setResolvedUrl(result.url, result.downloadToken)
         audio.loop = false
         const targetPlaybackUrl = buildPlaybackUrl(
           result.url,

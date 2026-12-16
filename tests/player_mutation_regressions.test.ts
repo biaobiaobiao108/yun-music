@@ -31,12 +31,33 @@ test('switching songs clears the previous playback duration', () => {
 
 test('replaying the current song keeps its resolved source and duration', () => {
   usePlaybackStore.getState().playSong(first, [first], 0)
-  usePlaybackStore.setState({ currentTime: 30, duration: 180, resolvedUrl: '/first.mp3' })
+  usePlaybackStore.setState({
+    currentTime: 30,
+    duration: 180,
+    resolvedUrl: '/first.mp3',
+    resolvedDownloadToken: 'signed-token',
+  })
   usePlaybackStore.getState().playSong(first, [first], 0)
   const state = usePlaybackStore.getState()
   expect(state.currentTime).toBe(0)
   expect(state.duration).toBe(180)
   expect(state.resolvedUrl).toBe('/first.mp3')
+  expect(state.resolvedDownloadToken).toBe('signed-token')
+})
+
+test('removing the current song while paused does not resume playback', () => {
+  usePlaybackStore.getState().playSong(first, [first, second], 0)
+  usePlaybackStore.setState({ isPlaying: false, resolvedUrl: '/first.mp3', resolvedDownloadToken: 'signed-token' })
+
+  usePlaybackStore.getState().removeFromQueue(0)
+
+  const state = usePlaybackStore.getState()
+  expect(state.currentSong).toBe(second)
+  expect(state.queue).toEqual([second])
+  expect(state.currentIndex).toBe(0)
+  expect(state.isPlaying).toBe(false)
+  expect(state.resolvedUrl).toBeNull()
+  expect(state.resolvedDownloadToken).toBeNull()
 })
 
 test('playing a song outside the supplied queue keeps the queue index consistent', () => {

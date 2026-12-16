@@ -28,7 +28,7 @@ const testUserDir = path.join(testDataDir, 'users')
 }
 
 const { createSystemRouter } = await import('@/server/routes/system')
-const { reloadServerData } = await import('@/server/services/systemConfig')
+const { reloadServerData, updateServerConfig } = await import('@/server/services/systemConfig')
 
 describe('System Routes (routes/system.ts)', () => {
   beforeEach(() => {
@@ -224,6 +224,99 @@ describe('System Routes (routes/system.ts)', () => {
       }),
     )
     expect(res.status).toBe(404)
+  })
+
+  test('serializes concurrent config updates until the previous save completes', async () => {
+    const lxGlobal = (global as any).lx
+    const previousConfig = { ...lxGlobal.config }
+    const previousSaveConfig = lxGlobal.saveConfig
+    const savedNames: string[] = []
+    let persistedName = ''
+    let markFirstSaveStarted!: () => void
+    let releaseFirstSave!: () => void
+    const firstSaveStarted = new Promise<void>(resolve => {
+      markFirstSaveStarted = resolve
+    })
+    const firstSaveGate = new Promise<void>(resolve => {
+      releaseFirstSave = resolve
+    })
+
+    try {
+      lxGlobal.saveConfig = async () => {
+        savedNames.push(lxGlobal.config.serverName)
+        if (savedNames.length === 1) {
+          markFirstSaveStarted()
+          await firstSaveGate
+        }
+        persistedName = lxGlobal.config.serverName
+      }
+
+      const first = updateServerConfig({ serverName: 'First Server' })
+      await firstSaveStarted
+      const second = updateServerConfig({ serverName: 'Second Server' })
+      await new Promise(resolve => setTimeout(resolve, 10))
+
+      expect(savedNames).toEqual(['First Server'])
+      expect(lxGlobal.config.serverName).toBe('First Server')
+      expect(persistedName).toBe('')
+
+      releaseFirstSave()
+      await Promise.all([first, second])
+
+      expect(savedNames).toEqual(['First Server', 'Second Server'])
+      expect(lxGlobal.config.serverName).toBe('Second Server')
+      expect(persistedName).toBe('Second Server')
+    } finally {
+      releaseFirstSave?.()
+      lxGlobal.saveConfig = previousSaveConfig
+      for (const key of Object.keys(lxGlobal.config)) delete lxGlobal.config[key]
+      Object.assign(lxGlobal.config, previousConfig)
+    }
+  })
+
+  test('rolls back config and keeps sessions when saving config fails', async () => {
+    const lxGlobal = (global as any).lx
+    const previousConfig = { ...lxGlobal.config }
+    const previousSaveConfig = lxGlobal.saveConfig
+
+    try {
+      lxGlobal.config['player.enableAuth'] = true
+      lxGlobal.config['player.passwordHash'] = await hashPassword('existing-player-secret')
+      const baselineConfig = { ...lxGlobal.config }
+      const adminCookie = `${ADMIN_SESSION_COOKIE_NAME}=${createAdminSession()}`
+      const playerCookie = `${SESSION_COOKIE_NAME}=${createPlayerSession()}`
+      lxGlobal.saveConfig = async () => {
+        throw new Error('模拟配置写盘失败')
+      }
+      const router = createSystemRouter()
+      const response = await router.handle(
+        new Request('http://localhost:9527/api/config', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', cookie: adminCookie },
+          body: JSON.stringify({
+            serverName: 'Failed Server',
+            'frontend.password': 'new-admin-secret',
+            'player.enableAuth': true,
+            'player.password': 'new-player-secret',
+          }),
+        }),
+      )
+
+      expect(response.status).toBe(500)
+      expect(lxGlobal.config.serverName).toBe(baselineConfig.serverName)
+      expect(lxGlobal.config['frontend.password']).toBe(baselineConfig['frontend.password'])
+      expect(lxGlobal.config['frontend.passwordHash']).toBeUndefined()
+      expect(lxGlobal.config['player.enableAuth']).toBe(true)
+      expect(lxGlobal.config['player.passwordHash']).toBe(baselineConfig['player.passwordHash'])
+      expect(checkAdminSession(new Request('http://localhost/api/status', { headers: { cookie: adminCookie } }))).toBe(
+        true,
+      )
+      expect(checkPlayerAuthSession({ [SESSION_COOKIE_NAME]: playerCookie.split('=')[1] })).toBe(true)
+    } finally {
+      lxGlobal.saveConfig = previousSaveConfig
+      for (const key of Object.keys(lxGlobal.config)) delete lxGlobal.config[key]
+      Object.assign(lxGlobal.config, previousConfig)
+    }
   })
 
   afterAll(() => {

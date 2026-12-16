@@ -7,7 +7,7 @@ import { usePlayerUiStore } from './ui'
 
 export type CacheTaskAction = 'pause' | 'resume' | 'remove'
 export type CacheBatchAction = 'pause' | 'resume' | 'removeCompleted' | null
-export type PlaybackCacheOptions = { cacheLyric?: boolean; embedLyric?: boolean }
+export type PlaybackCacheOptions = { cacheLyric?: boolean; embedLyric?: boolean; downloadToken?: string }
 
 export type CacheState = {
   tasks: CacheTask[]
@@ -86,6 +86,7 @@ export const useCacheStore = create<CacheState>((set, get) => ({
         cacheLyric: options.cacheLyric ?? true,
         embedLyric: options.embedLyric ?? true,
         ...(resolvedUrl ? { resolvedUrl } : {}),
+        ...(resolvedUrl && options.downloadToken ? { resolvedUrlToken: options.downloadToken } : {}),
       },
     ])
     if (sessionGeneration === getSessionGeneration()) await get().load({ force: true })

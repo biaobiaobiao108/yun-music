@@ -160,7 +160,13 @@ export const sanitizeSongInfo = (songInfo: any, strict = false) => {
 }
 
 export const serializeDownloadTask = (task: ServerDownloadTask) => {
-  const { resolvedUrl: _resolvedUrl, resolvedUrlAt: _resolvedUrlAt, progressKey: _progressKey, ...persistedTask } = task
+  const {
+    resolvedUrl: _resolvedUrl,
+    resolvedUrlToken: _resolvedUrlToken,
+    resolvedUrlAt: _resolvedUrlAt,
+    progressKey: _progressKey,
+    ...persistedTask
+  } = task
   return {
     ...persistedTask,
     quality: limitText(persistedTask.quality, MAX_QUALITY_LENGTH, 'quality', false),
@@ -208,6 +214,9 @@ export const normalizeQueueInput = (input: QueueInput): QueueInput => {
   }
   if (input.resolvedUrl !== undefined) {
     normalized.resolvedUrl = limitText(input.resolvedUrl, MAX_RESOLVED_URL_LENGTH, 'resolvedUrl', true)
+  }
+  if (input.resolvedUrlToken !== undefined) {
+    normalized.resolvedUrlToken = limitText(input.resolvedUrlToken, 256, 'resolvedUrlToken', true)
   }
   if (Buffer.byteLength(JSON.stringify(normalized)) > MAX_TASK_INPUT_BYTES) {
     throw new Error('单个下载任务数据过大')

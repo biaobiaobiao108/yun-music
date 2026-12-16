@@ -2,6 +2,7 @@ export type ResolvedPlayback = {
   songKey: string
   quality: string
   url: string
+  downloadToken?: string
   fromCache: boolean
   sourceName?: string
 }

@@ -111,9 +111,11 @@ describe('React player download queue controls', () => {
   it('marks playback caching as background and preserves disabled lyric preferences', async () => {
     await withCacheApi([], async api => {
       const song = { id: 123, source: 'wy', name: '测试歌曲' }
-      await useCacheStore
-        .getState()
-        .enqueue(song, '128k', 'https://example.com/audio', { cacheLyric: false, embedLyric: false })
+      await useCacheStore.getState().enqueue(song, '128k', 'https://example.com/audio', {
+        cacheLyric: false,
+        embedLyric: false,
+        downloadToken: 'signed-playback-url',
+      })
       const request = api.requests.find(
         request => request.method === 'POST' && request.path === '/api/music/cache/queue',
       )
@@ -123,11 +125,26 @@ describe('React player download queue controls', () => {
           songInfo: song,
           quality: '128k',
           resolvedUrl: 'https://example.com/audio',
+          resolvedUrlToken: 'signed-playback-url',
           background: true,
           cacheLyric: false,
           embedLyric: false,
         },
       ])
+    })
+  })
+
+  it('sends the signed proof with an explicit download URL', async () => {
+    await withCacheApi([], async api => {
+      const song = { id: 'download-token', source: 'wy', name: '签名下载' }
+      await playerApi.download(song, 'https://example.com/audio', 'flac', 'signed-download-url')
+      const request = api.requests.find(
+        request => request.method === 'POST' && request.path === '/api/music/cache/download',
+      )
+      expect(request?.body).toMatchObject({
+        url: 'https://example.com/audio',
+        downloadToken: 'signed-download-url',
+      })
     })
   })
 

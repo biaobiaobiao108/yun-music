@@ -7,6 +7,7 @@ import path from 'node:path'
  */
 
 const emptyConfig = {} as LX.Config
+let configMutationQueue: Promise<void> = Promise.resolve()
 
 export const getConfig = (): LX.Config => global.lx?.config ?? emptyConfig
 
@@ -36,6 +37,16 @@ export const setManagedCredentials = (credentials: Lx['managedCredentials']): vo
 
 export const saveAppConfig = async (): Promise<void> => {
   if (global.lx?.saveConfig) await global.lx.saveConfig()
+}
+
+/** Serialize read-validate-write operations that mutate the shared runtime config. */
+export const serializeConfigMutation = <T>(operation: () => Promise<T>): Promise<T> => {
+  const result = configMutationQueue.then(operation, operation)
+  configMutationQueue = result.then(
+    () => undefined,
+    () => undefined,
+  )
+  return result
 }
 
 export const getLastCpuSample = (): Lx['lastCpuSample'] => global.lx?.lastCpuSample

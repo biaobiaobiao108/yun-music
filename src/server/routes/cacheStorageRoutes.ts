@@ -1,4 +1,4 @@
-import { getConfig, saveAppConfig } from '@/runtime/appContext'
+import { getConfig, saveAppConfig, serializeConfigMutation } from '@/runtime/appContext'
 import { Router } from '../core'
 import { toUserMessage } from '../core/context'
 import { verifyAdminAuth } from '../auth'
@@ -12,7 +12,6 @@ import { createLocalPlaybackQueueSnapshot, getLocalPlaybackQueuePage } from '../
 
 export const createCacheStorageRouter = (): Router => {
   const router = new Router()
-  let cacheConfigWrite = Promise.resolve()
 
   router.post('/api/music/cache/config', async ctx => {
     // 缓存位置与命名规则是全局设置，不能由普通用户改变整个实例的
@@ -36,7 +35,7 @@ export const createCacheStorageRouter = (): Router => {
         }
       }
 
-      const write = cacheConfigWrite.then(async () => {
+      const changed = await serializeConfigMutation(async () => {
         const config = getConfig()
         const previousLocation = config.serverCacheLocation
         const previousNamingPattern = config['cache.namingPattern']
@@ -66,11 +65,7 @@ export const createCacheStorageRouter = (): Router => {
         if (runtimeNamingChanged) fileCache.setNamingPattern(namingPattern)
         return locationChanged || namingChanged || runtimeLocationChanged || runtimeNamingChanged
       })
-      cacheConfigWrite = write.then(
-        () => {},
-        () => {},
-      )
-      return (await write) ? ctx.json({ success: true }) : ctx.json({ success: true, message: '配置未发生变化' })
+      return changed ? ctx.json({ success: true }) : ctx.json({ success: true, message: '配置未发生变化' })
     } catch (err) {
       return ctx.fail(500, toUserMessage(err, '保存缓存配置失败，请稍后重试'))
     }

@@ -6,6 +6,7 @@ import { verifyUserAuth } from './auth'
 import * as fileCache from '../fileCache'
 import * as serverDownloadQueue from '../serverDownloadQueue'
 import { assertSafeRemoteHttpUrl } from '../networkSecurity'
+import { verifyDownloadToken } from '../downloadToken'
 import { canReadPublicLocalMusic } from '../localMusicAccess'
 import { isOpaqueBrowserProgressId } from '../services/mediaRelaySupport'
 import { getCacheRequestUsername, resolveCacheTarget } from './cacheRouteShared'
@@ -194,6 +195,15 @@ export const createCacheQueueRouter = (): Router => {
       }>()
       if (!Array.isArray(tasks) || tasks.length === 0) throw new Error('Missing tasks')
       if (tasks.length > 100) throw new Error('Too many tasks')
+      if (
+        tasks.some(
+          task =>
+            task?.resolvedUrl !== undefined &&
+            (typeof task.resolvedUrl !== 'string' || !verifyDownloadToken(task.resolvedUrl, task.resolvedUrlToken)),
+        )
+      ) {
+        return ctx.fail(403, '下载链接已失效，请重新播放歌曲')
+      }
       if (concurrency !== undefined) serverDownloadQueue.setConcurrency(username, concurrency)
       if (namingPattern && verifyAdminAuth(ctx.request)) {
         const normalizedNamingPattern = fileCache.setNamingPattern(namingPattern)
@@ -261,6 +271,7 @@ export const createCacheQueueRouter = (): Router => {
       const {
         songInfo,
         url,
+        downloadToken,
         quality,
         enableOnlyDownloadMode,
         namingPattern,
@@ -274,11 +285,15 @@ export const createCacheQueueRouter = (): Router => {
 
       if (!songInfo || !url) return ctx.fail(400, '缺少必要参数')
       let requestedUrl = String(url).trim()
+      let requestedDownloadToken = typeof downloadToken === 'string' ? downloadToken.trim() : ''
       try {
         const requestOrigin = ctx.requestOrigin
         const parsed = new URL(requestedUrl, requestOrigin)
         if (parsed.origin === requestOrigin && parsed.pathname === '/api/music/download') {
-          requestedUrl = parsed.searchParams.get('url')?.trim() || requestedUrl
+          const relayUrl = parsed.searchParams.get('url')?.trim()
+          if (!relayUrl) return ctx.fail(400, '缺少必要参数')
+          requestedUrl = relayUrl
+          requestedDownloadToken = parsed.searchParams.get('token')?.trim() || requestedDownloadToken
         } else if (parsed.origin === requestOrigin && parsed.pathname.startsWith('/api/music/cache/file/')) {
           const rawPath = parsed.pathname.slice('/api/music/cache/file/'.length).split('/').filter(Boolean)
           if (!rawPath.length) return ctx.fail(400, '缓存文件路径不合法')
@@ -321,7 +336,13 @@ export const createCacheQueueRouter = (): Router => {
         preferredFolder: enableOnlyDownloadMode ? 'music' : 'cache',
       })
       const hasPrivateCache = cached.exists && !cached.isCollision && cached.foundIn === username
-      const safeDownloadUrl = hasPrivateCache ? null : await assertSafeRemoteHttpUrl(requestedUrl)
+      let safeDownloadUrl: URL | null = null
+      if (!hasPrivateCache) {
+        if (!verifyDownloadToken(requestedUrl, requestedDownloadToken)) {
+          return ctx.fail(403, '下载链接已失效，请重新播放歌曲')
+        }
+        safeDownloadUrl = await assertSafeRemoteHttpUrl(requestedUrl)
+      }
 
       if (namingPattern && verifyAdminAuth(ctx.request)) {
         const normalizedNamingPattern = fileCache.setNamingPattern(namingPattern)
@@ -334,7 +355,8 @@ export const createCacheQueueRouter = (): Router => {
           id: songKey,
           songInfo,
           quality,
-          resolvedUrl: safeDownloadUrl?.toString(),
+          resolvedUrl: safeDownloadUrl ? requestedUrl : undefined,
+          resolvedUrlToken: safeDownloadUrl ? requestedDownloadToken : undefined,
           background: background === true,
           enableOnlyDownloadMode: !!enableOnlyDownloadMode,
           cacheLyric: cacheLyric !== false,

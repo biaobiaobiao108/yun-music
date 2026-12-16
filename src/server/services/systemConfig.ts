@@ -1,4 +1,10 @@
-import { getConfig, getDataPath, getManagedCredentials, saveAppConfig } from '@/runtime/appContext'
+import {
+  getConfig,
+  getDataPath,
+  getManagedCredentials,
+  saveAppConfig,
+  serializeConfigMutation,
+} from '@/runtime/appContext'
 import fs from 'node:fs'
 import path from 'node:path'
 import { isValidHttpHeaderName, normalizeTrustedProxyAddresses, toUserMessage } from '../core/context'
@@ -226,186 +232,187 @@ export const reloadServerData = async (): Promise<void> => {
 export class SystemConfigValidationError extends Error {}
 
 /** 应用管理后台提交的运行时配置；失败时恢复完整的内存配置快照。 */
-export const updateServerConfig = async (newConfig: Record<string, any>): Promise<string> => {
-  const c = getConfig()
-  const originalConfig = { ...c }
-  const rollbackConfig = () => {
-    for (const key of Object.keys(c)) {
-      if (!(key in originalConfig)) delete (c as any)[key]
+export const updateServerConfig = (newConfig: Record<string, any>): Promise<string> =>
+  serializeConfigMutation(async () => {
+    const c = getConfig()
+    const originalConfig = { ...c }
+    const rollbackConfig = () => {
+      for (const key of Object.keys(c)) {
+        if (!(key in originalConfig)) delete (c as any)[key]
+      }
+      Object.assign(c, originalConfig)
     }
-    Object.assign(c, originalConfig)
-  }
-  const reject = (message: string): never => {
-    throw new SystemConfigValidationError(message)
-  }
+    const reject = (message: string): never => {
+      throw new SystemConfigValidationError(message)
+    }
 
-  try {
-    if (newConfig.serverName !== undefined) {
-      if (
-        typeof newConfig.serverName !== 'string' ||
-        newConfig.serverName.length > 256 ||
-        // eslint-disable-next-line no-control-regex -- 校验服务名称中的控制字符
-        /[\u0000-\u001f\u007f]/.test(newConfig.serverName)
-      ) {
-        reject('服务名称格式无效')
-      }
-      c.serverName = newConfig.serverName
-    }
-    if (newConfig['list.addMusicLocationType'] !== undefined) {
-      if (newConfig['list.addMusicLocationType'] !== 'top' && newConfig['list.addMusicLocationType'] !== 'bottom') {
-        reject('歌单添加位置格式无效')
-      }
-      c['list.addMusicLocationType'] = newConfig['list.addMusicLocationType']
-    }
-    if (newConfig['proxy.enabled'] !== undefined)
-      c['proxy.enabled'] = parseBoolean(newConfig['proxy.enabled'], c['proxy.enabled'])
-    if (newConfig['proxy.header'] !== undefined) {
-      if (!isValidHttpHeaderName(newConfig['proxy.header'])) {
-        reject('代理转发头名称格式无效')
-      }
-      c['proxy.header'] = newConfig['proxy.header']
-    }
-    if (newConfig['proxy.trustedAddresses'] !== undefined) {
-      try {
-        c['proxy.trustedAddresses'] = normalizeTrustedProxyAddresses(newConfig['proxy.trustedAddresses'])
-      } catch (error) {
-        reject(toUserMessage(error, '可信代理地址格式无效'))
-      }
-    }
-    if (newConfig['user.enablePath'] !== undefined)
-      c['user.enablePath'] = parseBoolean(newConfig['user.enablePath'], c['user.enablePath'] ?? false)
-    if (newConfig['user.enableRoot'] !== undefined)
-      c['user.enableRoot'] = parseBoolean(newConfig['user.enableRoot'], c['user.enableRoot'] ?? false)
-    if (newConfig['user.enablePublicRestriction'] !== undefined)
-      c['user.enablePublicRestriction'] = parseBoolean(
-        newConfig['user.enablePublicRestriction'],
-        c['user.enablePublicRestriction'] ?? false,
-      )
-    if (newConfig['user.enablePublicNonAdminLocalMusic'] !== undefined)
-      c['user.enablePublicNonAdminLocalMusic'] = parseBoolean(
-        newConfig['user.enablePublicNonAdminLocalMusic'],
-        c['user.enablePublicNonAdminLocalMusic'] ?? false,
-      )
-    if (newConfig['user.enablePublicFavorites'] !== undefined)
-      c['user.enablePublicFavorites'] = parseBoolean(
-        newConfig['user.enablePublicFavorites'],
-        c['user.enablePublicFavorites'] ?? false,
-      )
-    if (newConfig['user.enablePublicNonAdminAccess'] !== undefined)
-      c['user.enablePublicNonAdminAccess'] = parseBoolean(
-        newConfig['user.enablePublicNonAdminAccess'],
-        c['user.enablePublicNonAdminAccess'] ?? false,
-      )
-    if (newConfig['user.enableLoginCacheRestriction'] !== undefined)
-      c['user.enableLoginCacheRestriction'] = parseBoolean(
-        newConfig['user.enableLoginCacheRestriction'],
-        c['user.enableLoginCacheRestriction'] ?? false,
-      )
-    if (newConfig['user.enableCacheSizeLimit'] !== undefined)
-      c['user.enableCacheSizeLimit'] = parseBoolean(
-        newConfig['user.enableCacheSizeLimit'],
-        c['user.enableCacheSizeLimit'] ?? false,
-      )
-    if (newConfig['user.cacheSizeLimit'] !== undefined)
-      c['user.cacheSizeLimit'] = parseBoundedInteger(newConfig['user.cacheSizeLimit'], 1, 1024 * 1024, 2000)
-    if (newConfig['frontend.password'] !== undefined) {
-      if (typeof newConfig['frontend.password'] !== 'string') {
-        reject('管理员密码格式无效')
-      }
-      if (getManagedCredentials()?.adminPassword && newConfig['frontend.password'].trim()) {
-        reject('管理员密码由 FRONTEND_PASSWORD 环境变量管理，不能在此修改')
-      }
-      if (newConfig['frontend.password'].length > 1024) {
-        reject('管理员密码长度不能超过 1024 个字符')
-      }
-      if (newConfig['frontend.password'].trim()) {
-        if (newConfig['frontend.password'] === '123456') {
-          reject('管理员密码不能使用示例密码')
+    try {
+      if (newConfig.serverName !== undefined) {
+        if (
+          typeof newConfig.serverName !== 'string' ||
+          newConfig.serverName.length > 256 ||
+          // eslint-disable-next-line no-control-regex -- 校验服务名称中的控制字符
+          /[\u0000-\u001f\u007f]/.test(newConfig.serverName)
+        ) {
+          reject('服务名称格式无效')
         }
-        c['frontend.passwordHash'] = await hashPassword(newConfig['frontend.password'])
-        delete c['frontend.password']
+        c.serverName = newConfig.serverName
       }
-    }
-    const nextPlayerEnableAuth =
-      newConfig['player.enableAuth'] !== undefined
-        ? parseBoolean(newConfig['player.enableAuth'], false)
-        : Boolean(c['player.enableAuth'])
-    let nextPlayerPasswordHash = await getConfiguredPasswordHash(c, 'player.password', 'player.passwordHash')
-    if (newConfig['player.password'] !== undefined) {
-      if (typeof newConfig['player.password'] !== 'string') {
-        reject('播放器密码格式无效')
-      }
-      if (getManagedCredentials()?.playerPassword && newConfig['player.password'].trim()) {
-        reject('播放器密码由 WEBPLAYER_PASSWORD 环境变量管理，不能在此修改')
-      }
-      if (newConfig['player.password'].length > 1024) {
-        reject('播放器密码长度不能超过 1024 个字符')
-      }
-      if (newConfig['player.password'].trim()) {
-        if (newConfig['player.password'] === '123456') {
-          reject('播放器密码不能使用示例密码')
+      if (newConfig['list.addMusicLocationType'] !== undefined) {
+        if (newConfig['list.addMusicLocationType'] !== 'top' && newConfig['list.addMusicLocationType'] !== 'bottom') {
+          reject('歌单添加位置格式无效')
         }
-        nextPlayerPasswordHash = await hashPassword(newConfig['player.password'])
+        c['list.addMusicLocationType'] = newConfig['list.addMusicLocationType']
       }
-    }
-    if (nextPlayerEnableAuth && !nextPlayerPasswordHash) {
-      reject('播放器启用认证时必须配置密码')
-    }
-    c['player.enableAuth'] = nextPlayerEnableAuth
-    if (nextPlayerPasswordHash) c['player.passwordHash'] = nextPlayerPasswordHash
-    else delete c['player.passwordHash']
-    delete c['player.password']
-
-    if (newConfig['admin.path'] !== undefined || newConfig['player.path'] !== undefined) {
-      const normalizedAdmin = normalizeConfiguredPath(
-        newConfig['admin.path'] !== undefined ? newConfig['admin.path'] : (c['admin.path'] ?? ''),
-        '',
-        true,
-      )
-      const normalizedPlayer = normalizeConfiguredPath(
-        newConfig['player.path'] !== undefined ? newConfig['player.path'] : (c['player.path'] ?? '/music'),
-        '/music',
-      )
-
-      if (pathsOverlap(normalizedAdmin, normalizedPlayer)) {
-        reject('后台管理路径与播放器路径不能相同或互相包含')
+      if (newConfig['proxy.enabled'] !== undefined)
+        c['proxy.enabled'] = parseBoolean(newConfig['proxy.enabled'], c['proxy.enabled'])
+      if (newConfig['proxy.header'] !== undefined) {
+        if (!isValidHttpHeaderName(newConfig['proxy.header'])) {
+          reject('代理转发头名称格式无效')
+        }
+        c['proxy.header'] = newConfig['proxy.header']
       }
-      c['admin.path'] = normalizedAdmin
-      c['player.path'] = normalizedPlayer
-    }
+      if (newConfig['proxy.trustedAddresses'] !== undefined) {
+        try {
+          c['proxy.trustedAddresses'] = normalizeTrustedProxyAddresses(newConfig['proxy.trustedAddresses'])
+        } catch (error) {
+          reject(toUserMessage(error, '可信代理地址格式无效'))
+        }
+      }
+      if (newConfig['user.enablePath'] !== undefined)
+        c['user.enablePath'] = parseBoolean(newConfig['user.enablePath'], c['user.enablePath'] ?? false)
+      if (newConfig['user.enableRoot'] !== undefined)
+        c['user.enableRoot'] = parseBoolean(newConfig['user.enableRoot'], c['user.enableRoot'] ?? false)
+      if (newConfig['user.enablePublicRestriction'] !== undefined)
+        c['user.enablePublicRestriction'] = parseBoolean(
+          newConfig['user.enablePublicRestriction'],
+          c['user.enablePublicRestriction'] ?? false,
+        )
+      if (newConfig['user.enablePublicNonAdminLocalMusic'] !== undefined)
+        c['user.enablePublicNonAdminLocalMusic'] = parseBoolean(
+          newConfig['user.enablePublicNonAdminLocalMusic'],
+          c['user.enablePublicNonAdminLocalMusic'] ?? false,
+        )
+      if (newConfig['user.enablePublicFavorites'] !== undefined)
+        c['user.enablePublicFavorites'] = parseBoolean(
+          newConfig['user.enablePublicFavorites'],
+          c['user.enablePublicFavorites'] ?? false,
+        )
+      if (newConfig['user.enablePublicNonAdminAccess'] !== undefined)
+        c['user.enablePublicNonAdminAccess'] = parseBoolean(
+          newConfig['user.enablePublicNonAdminAccess'],
+          c['user.enablePublicNonAdminAccess'] ?? false,
+        )
+      if (newConfig['user.enableLoginCacheRestriction'] !== undefined)
+        c['user.enableLoginCacheRestriction'] = parseBoolean(
+          newConfig['user.enableLoginCacheRestriction'],
+          c['user.enableLoginCacheRestriction'] ?? false,
+        )
+      if (newConfig['user.enableCacheSizeLimit'] !== undefined)
+        c['user.enableCacheSizeLimit'] = parseBoolean(
+          newConfig['user.enableCacheSizeLimit'],
+          c['user.enableCacheSizeLimit'] ?? false,
+        )
+      if (newConfig['user.cacheSizeLimit'] !== undefined)
+        c['user.cacheSizeLimit'] = parseBoundedInteger(newConfig['user.cacheSizeLimit'], 1, 1024 * 1024, 2000)
+      if (newConfig['frontend.password'] !== undefined) {
+        if (typeof newConfig['frontend.password'] !== 'string') {
+          reject('管理员密码格式无效')
+        }
+        if (getManagedCredentials()?.adminPassword && newConfig['frontend.password'].trim()) {
+          reject('管理员密码由 FRONTEND_PASSWORD 环境变量管理，不能在此修改')
+        }
+        if (newConfig['frontend.password'].length > 1024) {
+          reject('管理员密码长度不能超过 1024 个字符')
+        }
+        if (newConfig['frontend.password'].trim()) {
+          if (newConfig['frontend.password'] === '123456') {
+            reject('管理员密码不能使用示例密码')
+          }
+          c['frontend.passwordHash'] = await hashPassword(newConfig['frontend.password'])
+          delete c['frontend.password']
+        }
+      }
+      const nextPlayerEnableAuth =
+        newConfig['player.enableAuth'] !== undefined
+          ? parseBoolean(newConfig['player.enableAuth'], false)
+          : Boolean(c['player.enableAuth'])
+      let nextPlayerPasswordHash = await getConfiguredPasswordHash(c, 'player.password', 'player.passwordHash')
+      if (newConfig['player.password'] !== undefined) {
+        if (typeof newConfig['player.password'] !== 'string') {
+          reject('播放器密码格式无效')
+        }
+        if (getManagedCredentials()?.playerPassword && newConfig['player.password'].trim()) {
+          reject('播放器密码由 WEBPLAYER_PASSWORD 环境变量管理，不能在此修改')
+        }
+        if (newConfig['player.password'].length > 1024) {
+          reject('播放器密码长度不能超过 1024 个字符')
+        }
+        if (newConfig['player.password'].trim()) {
+          if (newConfig['player.password'] === '123456') {
+            reject('播放器密码不能使用示例密码')
+          }
+          nextPlayerPasswordHash = await hashPassword(newConfig['player.password'])
+        }
+      }
+      if (nextPlayerEnableAuth && !nextPlayerPasswordHash) {
+        reject('播放器启用认证时必须配置密码')
+      }
+      c['player.enableAuth'] = nextPlayerEnableAuth
+      if (nextPlayerPasswordHash) c['player.passwordHash'] = nextPlayerPasswordHash
+      else delete c['player.passwordHash']
+      delete c['player.password']
 
-    if (newConfig['singer.sourcePriority'] !== undefined) {
-      const priority = String(newConfig['singer.sourcePriority'])
-        .split(',')
-        .filter(s => s === 'tx' || s === 'wy') as Array<'tx' | 'wy'>
-      if (priority.length > 0) c['singer.sourcePriority'] = priority
-    }
-    if (newConfig['artist.maxFetchPages'] !== undefined) {
-      const maxPages = Number(newConfig['artist.maxFetchPages'])
-      c['artist.maxFetchPages'] = Number.isFinite(maxPages) && maxPages > 0 ? Math.min(Math.floor(maxPages), 100) : 20
-    }
+      if (newConfig['admin.path'] !== undefined || newConfig['player.path'] !== undefined) {
+        const normalizedAdmin = normalizeConfiguredPath(
+          newConfig['admin.path'] !== undefined ? newConfig['admin.path'] : (c['admin.path'] ?? ''),
+          '',
+          true,
+        )
+        const normalizedPlayer = normalizeConfiguredPath(
+          newConfig['player.path'] !== undefined ? newConfig['player.path'] : (c['player.path'] ?? '/music'),
+          '/music',
+        )
 
-    let warning = ''
-    if (!c['user.enablePath'] && !c['user.enableRoot']) {
-      c['user.enableRoot'] = true
-      warning = '必须至少开启一种连接方式，已自动开启“根路径”模式。'
+        if (pathsOverlap(normalizedAdmin, normalizedPlayer)) {
+          reject('后台管理路径与播放器路径不能相同或互相包含')
+        }
+        c['admin.path'] = normalizedAdmin
+        c['player.path'] = normalizedPlayer
+      }
+
+      if (newConfig['singer.sourcePriority'] !== undefined) {
+        const priority = String(newConfig['singer.sourcePriority'])
+          .split(',')
+          .filter(s => s === 'tx' || s === 'wy') as Array<'tx' | 'wy'>
+        if (priority.length > 0) c['singer.sourcePriority'] = priority
+      }
+      if (newConfig['artist.maxFetchPages'] !== undefined) {
+        const maxPages = Number(newConfig['artist.maxFetchPages'])
+        c['artist.maxFetchPages'] = Number.isFinite(maxPages) && maxPages > 0 ? Math.min(Math.floor(maxPages), 100) : 20
+      }
+
+      let warning = ''
+      if (!c['user.enablePath'] && !c['user.enableRoot']) {
+        c['user.enableRoot'] = true
+        warning = '必须至少开启一种连接方式，已自动开启“根路径”模式。'
+      }
+
+      const adminPasswordChanged =
+        c['frontend.passwordHash'] !== originalConfig['frontend.passwordHash'] ||
+        c['frontend.password'] !== originalConfig['frontend.password']
+      const playerAuthChanged =
+        c['player.passwordHash'] !== originalConfig['player.passwordHash'] ||
+        c['player.password'] !== originalConfig['player.password'] ||
+        Boolean(c['player.enableAuth']) !== Boolean(originalConfig['player.enableAuth'])
+      await saveAppConfig()
+      if (adminPasswordChanged) revokeAllAdminSessions()
+      if (playerAuthChanged) revokeAllPlayerSessions()
+
+      return warning
+    } catch (error) {
+      // 配置更新是一个整体操作；任何校验、序列化或写盘失败都不能留下半套内存配置。
+      rollbackConfig()
+      throw error
     }
-
-    const adminPasswordChanged =
-      c['frontend.passwordHash'] !== originalConfig['frontend.passwordHash'] ||
-      c['frontend.password'] !== originalConfig['frontend.password']
-    const playerAuthChanged =
-      c['player.passwordHash'] !== originalConfig['player.passwordHash'] ||
-      c['player.password'] !== originalConfig['player.password'] ||
-      Boolean(c['player.enableAuth']) !== Boolean(originalConfig['player.enableAuth'])
-    if (adminPasswordChanged) revokeAllAdminSessions()
-    if (playerAuthChanged) revokeAllPlayerSessions()
-    await saveAppConfig()
-
-    return warning
-  } catch (error) {
-    // 配置更新是一个整体操作；任何校验、序列化或写盘失败都不能留下半套内存配置。
-    rollbackConfig()
-    throw error
-  }
-}
+  })

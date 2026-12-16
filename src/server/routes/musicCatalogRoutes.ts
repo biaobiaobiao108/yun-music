@@ -21,7 +21,7 @@ export const createMusicCatalogRouter = (): Router => {
         signal: ctx.request.signal,
         load: signal => sourceApi.hotSearch!.getList(signal),
       })
-      return ctx.json(result, 200, { 'Cache-Control': 'public, max-age=300' })
+      return ctx.json(result, 200, { 'Cache-Control': 'private, max-age=300' })
     } catch (err: any) {
       if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       console.error('[HotSearch] Error:', err.message)
@@ -164,7 +164,7 @@ export const createMusicCatalogRouter = (): Router => {
         signal: ctx.request.signal,
         load: signal => leaderboard.getBoards!(signal),
       })
-      return ctx.json(result, 200, { 'Cache-Control': 'public, max-age=600' })
+      return ctx.json(result, 200, { 'Cache-Control': 'private, max-age=600' })
     } catch (err: any) {
       if (ctx.request.signal.aborted) return new Response(null, { status: 499 })
       return ctx.fail(500, toUserMessage(err, '获取排行榜列表失败'))

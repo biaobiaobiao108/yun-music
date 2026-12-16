@@ -20,10 +20,11 @@ const logEphemeralSecretFallback = (): void => {
  * `player.enableAuth` is false).
  *
  * The token is minted when `/api/music/url` resolves a playable URL and signs
- * exactly that URL, so the relay can only fetch URLs this server just produced.
- * The secret lives in SQLite so tokens survive a restart. The TTL only bounds
- * how long a leaked token stays usable for that one URL; it must be generous
- * because the browser keeps sending range requests while a long track plays.
+ * exactly that URL, so the relay, explicit download trigger, and download queue
+ * can only fetch URLs this server just produced. The secret lives in SQLite so
+ * tokens survive a restart. The TTL only bounds how long a leaked token stays
+ * usable for that one URL; it must be generous because the browser keeps
+ * sending range requests while a long track plays.
  */
 const TOKEN_TTL_MS = 6 * 60 * 60 * 1000
 const SECRET_KEY = 'download_token_secret'

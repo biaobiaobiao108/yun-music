@@ -270,6 +270,7 @@ export function PlayerFooterBar({
   const mode = usePlaybackStore(state => state.mode)
   const quality = usePlaybackStore(state => state.quality)
   const resolvedUrl = usePlaybackStore(state => state.resolvedUrl)
+  const resolvedDownloadToken = usePlaybackStore(state => state.resolvedDownloadToken)
   const toggle = usePlaybackStore(state => state.toggle)
   const next = usePlaybackStore(state => state.next)
   const previous = usePlaybackStore(state => state.previous)
@@ -401,19 +402,15 @@ export function PlayerFooterBar({
         return
       }
 
-      const remoteUrl = extractRemotePlaybackUrl(resolvedUrl) ?? extractRemotePlaybackUrl(currentSong.url)
-      const result =
-        remoteUrl && quality === preferredQuality
-          ? { url: remoteUrl }
-          : await playerApi.songUrl(currentSong, preferredQuality, undefined, enableAutoSwitchSource)
+      const remoteUrl = extractRemotePlaybackUrl(resolvedUrl)
+      const reuseRemote = Boolean(remoteUrl && resolvedDownloadToken && quality === preferredQuality)
+      const result = reuseRemote
+        ? { url: remoteUrl!, downloadToken: resolvedDownloadToken! }
+        : await playerApi.songUrl(currentSong, preferredQuality, undefined, enableAutoSwitchSource)
       if (!isCurrentSession()) return
-      await playerApi.download(currentSong, result.url, preferredQuality)
+      await playerApi.download(currentSong, result.url, preferredQuality, result.downloadToken)
       if (!isCurrentSession()) return
-      notify(
-        remoteUrl && quality === preferredQuality
-          ? '已加入下载队列，继续复用当前播放链接'
-          : `已加入下载队列，音质：${preferredQuality}`,
-      )
+      notify(reuseRemote ? '已加入下载队列，继续复用当前播放链接' : `已加入下载队列，音质：${preferredQuality}`)
       setDrawer('download')
     } catch (error) {
       if (isCurrentSession()) notify(error instanceof Error ? error.message : '下载失败')
@@ -424,6 +421,7 @@ export function PlayerFooterBar({
     notify,
     preferredQuality,
     quality,
+    resolvedDownloadToken,
     resolvedUrl,
     setSongUrl,
     setDrawer,

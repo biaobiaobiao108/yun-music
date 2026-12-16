@@ -20,8 +20,10 @@ export interface ServerDownloadTask {
   cacheLyric: boolean
   embedLyric: boolean
   background: boolean
-  /** Short-lived URL from the legacy trigger endpoint; never persisted. */
+  /** Browser-supplied playback URL, accepted only with a matching signed proof; never persisted. */
   resolvedUrl?: string
+  /** Signed proof for the browser-supplied URL; never persisted. */
+  resolvedUrlToken?: string
   resolvedUrlAt?: number
   requestedSource?: string
   downloadSource?: string
@@ -39,6 +41,7 @@ export interface QueueInput {
   embedLyric?: boolean
   background?: boolean
   resolvedUrl?: string
+  resolvedUrlToken?: string
   requestedSource?: string
   downloadSource?: string
   sourceName?: string

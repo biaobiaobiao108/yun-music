@@ -22,7 +22,7 @@ export const createMusicLyricRouter = (): Router => {
       const verifiedUsername = verifyUserAuth(ctx)
       const lyricUsername = verifiedUsername || '_open'
       const canReadLocalLyricCache = lyricUsername !== '_open' || canReadPublicLocalMusic(ctx, verifiedUsername)
-      const lyricCacheControl = lyricUsername === '_open' ? 'public, max-age=86400' : 'private, no-store'
+      const lyricCacheControl = lyricUsername === '_open' ? 'private, max-age=86400' : 'private, no-store'
 
       if (canReadLocalLyricCache) {
         const localLyricResult = await fileCache.checkLyricCache(songInfo, lyricUsername)
@@ -103,7 +103,7 @@ export const createMusicLyricRouter = (): Router => {
     const verifiedUsername = verifyUserAuth(ctx)
     const lyricUsername = verifiedUsername || '_open'
     const canReadLocalLyricCache = lyricUsername !== '_open' || canReadPublicLocalMusic(ctx, verifiedUsername)
-    const lyricCacheControl = lyricUsername === '_open' ? 'public, max-age=86400' : 'private, no-store'
+    const lyricCacheControl = lyricUsername === '_open' ? 'private, max-age=86400' : 'private, no-store'
 
     const localLyricResult = canReadLocalLyricCache
       ? await fileCache.checkLyricCache(
