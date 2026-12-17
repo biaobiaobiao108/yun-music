@@ -2,17 +2,17 @@ import { expect, spyOn, test } from 'bun:test'
 import * as requestUtils from '@/modules/utils/request'
 import search from '@/modules/utils/musicSdk/tx/extendSearch'
 
-test('QQ search retries upstream rejection and maps singer and album metadata', async () => {
+test('QQ singer and album search use the working legacy CGI and map metadata', async () => {
   const fetch = spyOn(requestUtils, 'httpFetch')
-  let calls = 0
   fetch.mockImplementation((_url, options: any) => {
-    calls++
-    const type = options.body.req.param.search_type
+    void options
+    const type = new URL(String(_url)).searchParams.get('t')
     const data =
-      type === 1
-        ? { singer: { list: [{ singerMID: 'singer-mid', singerName: 'Singer' }] } }
+      type === '9'
+        ? { singer: { totalnum: 42, list: [{ singerMID: 'singer-mid', singerName: 'Singer', albumNum: 3 }] } }
         : {
             album: {
+              totalnum: 42,
               list: [
                 {
                   albumMID: 'album-mid',
@@ -26,33 +26,31 @@ test('QQ search retries upstream rejection and maps singer and album metadata', 
           }
     return {
       promise: Promise.resolve({
-        body:
-          calls === 1
-            ? { code: 0, req: { code: 2001 } }
-            : { code: 0, req: { code: 0, data: { body: data, meta: { sum: 42 } } } },
+        statusCode: 200,
+        body: { code: 0, data },
       }),
     } as any
   })
   try {
     const singer = await search.searchSinger('Singer', 1, 10)
-    expect(singer.list[0]).toMatchObject({ id: 'singer-mid', name: 'Singer' })
+    expect(singer.list[0]).toMatchObject({ id: 'singer-mid', name: 'Singer', albumSize: 3 })
     expect(singer.total).toBe(42)
-    expect(calls).toBe(2)
     const album = await search.searchAlbum('Album', 1, 10)
     expect(album.list[0]).toMatchObject({ id: 'album-mid', artistId: 'singer-mid', publishTime: '2024-01-02' })
     expect(album.allPage).toBe(5)
+    expect(new URL(String(fetch.mock.calls[0]?.[0])).searchParams.get('t')).toBe('9')
+    expect(new URL(String(fetch.mock.calls[1]?.[0])).searchParams.get('t')).toBe('8')
   } finally {
     fetch.mockRestore()
   }
 })
 
-test('QQ search reports repeated upstream rejection instead of an empty result', async () => {
+test('QQ search rejects a response without the expected result list', async () => {
   const fetch = spyOn(requestUtils, 'httpFetch').mockReturnValue({
-    promise: Promise.resolve({ body: { code: 0, req: { code: 2001 } } }),
+    promise: Promise.resolve({ statusCode: 200, body: { code: 0, data: {} } }),
   } as any)
   try {
-    await expect(search.searchSinger('Singer')).rejects.toThrow('暂时限制')
-    expect(fetch).toHaveBeenCalledTimes(3)
+    await expect(search.searchSinger('Singer')).rejects.toThrow('QQ 音乐搜索返回了无效数据')
   } finally {
     fetch.mockRestore()
   }

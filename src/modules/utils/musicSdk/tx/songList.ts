@@ -200,10 +200,14 @@ export default {
       },
       signal,
     })
-    const { body } = await requestObj_listDetail.promise
+    const { statusCode, body } = await requestObj_listDetail.promise
 
-    if (body.code !== this.successCode) return this.getListDetail(id, pageNumber, pageLimit, signal, tryNum + 1)
-    const cdlist = body.cdlist[0]
+    if (statusCode !== 200 || body?.code !== this.successCode) {
+      return this.getListDetail(id, pageNumber, pageLimit, signal, tryNum + 1)
+    }
+    if (body.subcode != null && Number(body.subcode) !== 0) throw new Error('歌单不存在或已下架')
+    const cdlist = body.cdlist?.[0]
+    if (!cdlist) throw new Error('歌单不存在或已下架')
     const allSongs = this.filterListDetail(cdlist.songlist || [])
     const rangeStart = (pageNumber - 1) * pageLimit
     return {

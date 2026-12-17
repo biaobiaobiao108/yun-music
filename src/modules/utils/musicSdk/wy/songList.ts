@@ -3,7 +3,7 @@
 // https://github.com/Binaryify/NeteaseCloudMusicApi/blob/master/module/top_playlist.js
 // https://github.com/Binaryify/NeteaseCloudMusicApi/blob/master/module/playlist_detail.js
 
-import { weapi, linuxapi } from './utils/crypto'
+import { weapi } from './utils/crypto'
 import { httpFetch } from '../../request'
 import { releaseRequestWhenSettled } from '../requestLifecycle'
 import { formatPlayTime, dateFormat, formatPlayCount } from '../../index'
@@ -63,31 +63,29 @@ export default {
     const { id, cookie } = await this.getListId(rawId)
     if (cookie) this.cookie = cookie
 
-    const requestObj_listDetail = httpFetch('https://music.163.com/api/linux/forward', {
+    const requestObj_listDetail = httpFetch('https://music.163.com/weapi/v3/playlist/detail', {
       method: 'post',
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36',
+        origin: 'https://music.163.com',
+        Referer: 'https://music.163.com/',
         Cookie: this.cookie,
       },
-      form: linuxapi({
-        method: 'POST',
-        url: 'https://music.163.com/api/v3/playlist/detail',
-        params: {
-          id,
-          // 歌曲详情按页加载；trackIds 仍用于获取总数和当前页的 ID。
-          n: pageLimit,
-          s: 8,
-        },
+      form: weapi({
+        id,
+        // 歌曲详情按页加载；trackIds 仍用于获取总数和当前页的 ID。
+        n: 100000,
+        p: 1,
       }),
       signal,
     })
     const { statusCode, body } = await requestObj_listDetail.promise
-    if (statusCode !== 200 || body.code !== this.successCode)
+    const playlist = body?.playlist
+    if (statusCode !== 200 || body?.code !== this.successCode || !playlist)
       return this.getListDetail(id, pageNumber, pageLimit, signal, tryNum + 1)
 
-    const trackIds = Array.isArray(body.playlist?.trackIds) ? body.playlist.trackIds : []
-    const total = trackIds.length || body.playlist?.tracks?.length || 0
+    const trackIds = Array.isArray(playlist.trackIds) ? playlist.trackIds : []
+    const tracks = Array.isArray(playlist.tracks) ? playlist.tracks : []
+    const total = trackIds.length || tracks.length || Number(playlist.trackCount) || 0
     const rangeStart = (pageNumber - 1) * pageLimit
     const pageIds = trackIds.slice(rangeStart, rangeStart + pageLimit).map((trackId: any) => trackId.id)
     let list: any[] = []
@@ -101,7 +99,7 @@ export default {
         if (signal?.aborted) throw err
         return this.getListDetail(id, pageNumber, pageLimit, signal, tryNum + 1)
       }
-    } else if (trackIds.length === 0 && Array.isArray(body.playlist?.tracks)) {
+    } else if (trackIds.length === 0 && tracks.length > 0) {
       // 兼容部分接口只返回 tracks、不返回 trackIds 的响应。
       list = this.filterListDetail(body).slice(rangeStart, rangeStart + pageLimit)
     }
@@ -113,11 +111,11 @@ export default {
       total,
       source: 'wy',
       info: {
-        play_count: formatPlayCount(body.playlist.playCount),
-        name: body.playlist.name,
-        img: body.playlist.coverImgUrl,
-        desc: body.playlist.description,
-        author: body.playlist.creator.nickname,
+        play_count: formatPlayCount(playlist.playCount),
+        name: playlist.name,
+        img: playlist.coverImgUrl,
+        desc: playlist.description,
+        author: playlist.creator?.nickname || '',
       },
     }
   },
