@@ -25,6 +25,7 @@ export function CustomSourcesView() {
   const notify = useAdminStore(state => state.notify)
   const [url, setUrl] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  const [fileDragOver, setFileDragOver] = useState(false)
   const [action, setAction] = useState('')
   const [draggingSourceId, setDraggingSourceId] = useState('')
   const [dragOverSourceId, setDragOverSourceId] = useState('')
@@ -216,7 +217,32 @@ export function CustomSourcesView() {
               <small>选择 .js 或 .json 文件，目标为{ownerLabel(sourceOwner)}</small>
             </div>
             <div className="admin-custom-source-input-row">
-              <label className="admin-react-file-picker">
+              <label
+                className={`admin-react-file-picker${fileDragOver ? ' is-file-drag' : ''}`}
+                onDragOver={event => {
+                  if (!event.dataTransfer.types.includes('Files')) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'copy'
+                  setFileDragOver(true)
+                }}
+                onDragLeave={() => setFileDragOver(false)}
+                onDrop={event => {
+                  event.preventDefault()
+                  setFileDragOver(false)
+                  const dropped = Array.from(event.dataTransfer.files)
+                  if (!dropped.length) return
+                  if (dropped.length > 1) {
+                    notify('一次只能选择一个文件')
+                    return
+                  }
+                  const next = dropped[0]
+                  if (!/\.(js|json)$/i.test(next.name)) {
+                    notify('请选择 .js 或 .json 文件')
+                    return
+                  }
+                  setFile(next)
+                }}
+              >
                 <Icon name="file-code" />
                 <span>{file?.name ?? '选择脚本文件'}</span>
                 <input

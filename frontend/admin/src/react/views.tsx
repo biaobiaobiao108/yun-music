@@ -430,6 +430,7 @@ export function LogsView() {
 export function BackupView() {
   const notify = useAdminStore(state => state.notify)
   const [backupFile, setBackupFile] = useState<File | null>(null)
+  const [backupDragOver, setBackupDragOver] = useState(false)
   const [playerPassword, setPlayerPassword] = useState('')
   const [databaseStats, setDatabaseStats] = useState<DatabaseStorageStats | null>(null)
   const [busyAction, setBusyAction] = useState('')
@@ -534,7 +535,32 @@ export function BackupView() {
             下载备份
           </Button>
           <form onSubmit={requestRestoreBackup} className="admin-react-upload-form admin-backup-upload">
-            <label className="admin-react-file-picker">
+            <label
+              className={`admin-react-file-picker${backupDragOver ? ' is-file-drag' : ''}`}
+              onDragOver={event => {
+                if (!event.dataTransfer.types.includes('Files')) return
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'copy'
+                setBackupDragOver(true)
+              }}
+              onDragLeave={() => setBackupDragOver(false)}
+              onDrop={event => {
+                event.preventDefault()
+                setBackupDragOver(false)
+                const dropped = Array.from(event.dataTransfer.files)
+                if (!dropped.length) return
+                if (dropped.length > 1) {
+                  notify('一次只能选择一个文件')
+                  return
+                }
+                const next = dropped[0]
+                if (!/\.zip$/i.test(next.name)) {
+                  notify('请选择 ZIP 备份文件')
+                  return
+                }
+                setBackupFile(next)
+              }}
+            >
               <Icon name="file-zipper" />
               <span>{backupFile?.name ?? '选择备份 ZIP'}</span>
               <input

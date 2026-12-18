@@ -14,6 +14,7 @@ import {
   type Song,
 } from '../types'
 import { Icon, SafeImage, SongEqualizer } from './controls'
+import { SongListSkeleton } from './meta'
 
 function songDuration(song: Song): string {
   const value = songDurationValue(song)
@@ -325,6 +326,7 @@ export function SongList({
   selected,
   onSelect,
   showFileMetadata = false,
+  loading = false,
 }: {
   songs: Song[]
   empty?: string
@@ -333,7 +335,9 @@ export function SongList({
   selected?: Set<string>
   onSelect?: (song: Song) => void
   showFileMetadata?: boolean
+  loading?: boolean
 }) {
+  if (loading && songs.length === 0) return <SongListSkeleton />
   if (!songs.length)
     return (
       <div className="react-empty">

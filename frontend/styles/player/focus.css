@@ -1,14 +1,41 @@
-/* Use a quiet neutral focus indicator throughout the player. */
+/* Focus indicator: 2px in the dim text color (AA against both themes),
+   inset so it never clips at scroll edges. Pointer modality suppresses it. */
 button:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-    outline: 1px solid var(--app-text-dim) !important;
+    outline: 2px solid var(--app-text-dim) !important;
     outline-offset: -1px !important;
     border-color: var(--app-border) !important;
     box-shadow: none !important;
+}
+
+/* Press feedback: immediate scale response on pointer-down, exits fast. */
+.react-player-button,
+.react-secondary-button,
+.react-text-button,
+.react-icon-button {
+    transition:
+        background-color var(--app-motion-fast) var(--app-motion-ease),
+        border-color var(--app-motion-fast) var(--app-motion-ease),
+        color var(--app-motion-fast) var(--app-motion-ease),
+        transform var(--app-motion-fast) var(--app-motion-ease);
+}
+.react-player-button:active:not(:disabled),
+.react-secondary-button:active:not(:disabled),
+.react-text-button:active:not(:disabled),
+.react-icon-button:active:not(:disabled) {
+    transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+    .react-player-button:active:not(:disabled),
+    .react-secondary-button:active:not(:disabled),
+    .react-text-button:active:not(:disabled),
+    .react-icon-button:active:not(:disabled) {
+        transform: none;
+    }
 }
 
 :is(.react-global-search, .react-search-input, .react-playlist-catalog-search) input:focus-visible {
@@ -16,7 +43,8 @@ textarea:focus-visible {
 }
 
 :is(.react-global-search, .react-search-input, .react-playlist-catalog-search):has(input:focus-visible) {
-    outline: 1px solid var(--app-text-dim);
+    outline: 2px solid var(--app-text-dim);
+    outline-offset: -2px;
 }
 
 .react-playlist-page .react-song-row.is-selectable:has(.react-song-select > input:focus-visible) {
@@ -31,6 +59,6 @@ textarea:focus-visible {
     select:focus-visible,
     textarea:focus-visible,
     :is(.react-global-search, .react-search-input, .react-playlist-catalog-search) input:focus-visible {
-        outline: 1px solid Highlight !important;
+        outline: 2px solid Highlight !important;
     }
 }

@@ -1,7 +1,18 @@
 /* Shared visual system for the player and admin surfaces. */
 :root {
     color-scheme: light;
-    --font-sans: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-sans: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+    /* Type scale roles (DESIGN.md §2). Fluid sizes clamp between these. */
+    --app-font-micro: 11px;
+    --app-font-caption: 12px;
+    --app-font-body: 14px;
+    --app-font-title-md: 16px;
+    --app-font-title-lg: 20px;
+    --app-font-display: 28px;
+    --app-font-display-sm: 40px;
+    --app-font-display-md: 56px;
+    --app-font-display-lg: 72px;
 
     --app-bg: #faf9f7;
     --app-bg-raised: #f2f0ea;
@@ -14,7 +25,7 @@
     --app-border-strong: rgba(45, 38, 32, .15);
     --app-text: #181615;
     --app-text-muted: #66615c;
-    --app-text-dim: #948e87;
+    --app-text-dim: #6f6862;
     --app-on-accent: #ffffff;
     --app-shadow: 0 1.25rem 3.5rem rgba(0, 0, 0, .08);
     --app-shadow-soft: 0 .45rem 1.5rem rgba(0, 0, 0, .05);
@@ -26,12 +37,15 @@
     --app-topbar-height: 4.5rem;
     --app-control-height: 2.75rem;
 
-    /* Fixed Apple Music-inspired red accent. Legacy themeColor preferences
-       remain readable for compatibility but no longer affect this token. */
+    /* Fixed red accent. --app-accent is for fills and non-text; text and
+       filled buttons use the contrast-checked roles below. */
     --app-accent: #fa243c;
+    --app-accent-text: #c8102e;
+    --app-accent-fill: #d81e35;
     --app-accent-soft: rgba(250, 36, 60, .12);
     --app-motion-fast: 140ms;
     --app-motion: 220ms;
+    --app-motion-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 :root[data-appearance="dark"] {
@@ -47,7 +61,9 @@
     --app-border-strong: rgba(255, 255, 255, .15);
     --app-text: #f4f4f6;
     --app-text-muted: #a4a4ac;
-    --app-text-dim: #707078;
+    --app-text-dim: #96969f;
+    --app-accent-text: #ff5c71;
+    --app-accent-fill: #d81e35;
     --app-on-accent: #ffffff;
     --app-shadow: 0 1.25rem 3.5rem rgba(0, 0, 0, .32);
     --app-shadow-soft: 0 .45rem 1.5rem rgba(0, 0, 0, .22);

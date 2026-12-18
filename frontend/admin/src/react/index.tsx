@@ -63,7 +63,7 @@ function LoginGate() {
     }
   }
   return (
-    <main className="admin-react-login overlay">
+    <main id="admin-main" className="admin-react-login overlay" tabIndex={-1}>
       <section className="login-box glass" aria-labelledby="login-title">
         <div className="login-header">
           <img className="logo-icon" src="/assets/yun-yin.png" width="56" height="56" alt="云鹿音乐图标" />
@@ -383,7 +383,7 @@ function App() {
   }, [hydrate])
   if (checking)
     return (
-      <main className="admin-react-loading-screen">
+      <main id="admin-main" className="admin-react-loading-screen" tabIndex={-1}>
         <Loading label="正在检查登录状态…" />
       </main>
     )

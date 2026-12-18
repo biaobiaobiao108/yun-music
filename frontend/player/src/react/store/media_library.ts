@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { playerApi } from '../api'
 import { invalidateRequestCache, isAbortError } from '../data/request'
-import { getSessionGeneration, getSessionScope } from '../session'
+import { getSessionGeneration, getSessionScope, hasUserSession } from '../session'
 import { songEntityId, songEntityName, songSource } from '../song_details'
 import { songImage, type Song } from '../types'
 
@@ -59,6 +59,7 @@ export const useMediaLibraryStore = create<MediaLibraryState>((set, get) => ({
   error: '',
   loadedAt: 0,
   hydrate: (options = {}) => {
+    if (!hasUserSession()) return Promise.resolve()
     if (mediaHydrationPromise) return mediaHydrationPromise
     const hadController = Boolean(mediaController)
     mediaController?.abort()

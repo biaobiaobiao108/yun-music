@@ -10,11 +10,11 @@
         grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.5fr) !important;
         grid-template-rows: auto auto;
         align-items: center;
-        gap: 0.55rem 0.75rem !important;
+        gap: 0.5rem 0.75rem !important;
         width: auto !important;
         max-width: none !important;
         min-height: 0;
-        padding: 0.7rem 0.8rem !important;
+        padding: 0.75rem 0.75rem !important;
         transform: none !important;
     }
 

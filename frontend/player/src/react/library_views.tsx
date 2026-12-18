@@ -107,106 +107,126 @@ export function HomeView() {
   const favoriteSongs = useLibraryStore(selectLoveList)
   const artists = useMediaLibraryStore(state => state.artists)
   const userLists = useLibraryStore(selectUserLists)
+  const libraryLoading = useLibraryStore(state => state.loading)
+  const libraryLoadedAt = useLibraryStore(state => state.loadedAt)
+  const mediaLoading = useMediaLibraryStore(state => state.loading)
+  const mediaLoadedAt = useMediaLibraryStore(state => state.loadedAt)
+  const userAuthenticated = useAuthStore(state => state.userAuthenticated)
   const playSong = usePlaybackStore(state => state.playSong)
   const recentSongs = recent.slice(0, 18)
   const visibleUserLists = userLists.slice(0, 6)
   const visibleArtists = artists.slice(0, 12)
+  // When nothing personal exists yet (the common guest/first-run state),
+  // skip the three empty rails so discovery content leads the page.
+  const personalPending =
+    userAuthenticated && (libraryLoading || libraryLoadedAt === 0 || mediaLoading || mediaLoadedAt === 0)
+  const showEmptySections =
+    personalPending || recentSongs.length > 0 || favoriteSongs.length > 0 || visibleArtists.length > 0
   const recentQueueIndex = (song: Song) => recent.findIndex(candidate => songKey(candidate) === songKey(song))
   return (
     <ViewFrame title="为你推荐" hideHeader viewId="view-首页">
       <section className="react-home-page">
-        <section className="react-home-section">
-          <div className="react-home-section-heading">
-            <h2>最近播放</h2>
-            <button type="button" className="react-text-button" onClick={() => setTab('recent')}>
-              查看全部 <Icon name="arrow-right" />
-            </button>
-          </div>
-          {recentSongs.length ? (
-            <div className="react-artwork-grid react-home-rail react-home-songs-grid">
-              {recentSongs.map(song => (
-                <ArtworkCard
-                  key={songKey(song)}
-                  song={song}
-                  onPlay={() => playSong(song, recent, recentQueueIndex(song))}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="react-home-empty">
-              <Icon name="clock" />
-              <p>暂无最近播放</p>
-              <button type="button" className="react-text-button" onClick={() => setTab('search')}>
-                去搜索音乐
+        {showEmptySections && (
+          <section className="react-home-section">
+            <div className="react-home-section-heading">
+              <h2>最近播放</h2>
+              <button type="button" className="react-text-button" onClick={() => setTab('recent')}>
+                查看全部 <Icon name="arrow-right" />
               </button>
             </div>
-          )}
-        </section>
-        <section className="react-home-section">
-          <div className="react-home-section-heading">
-            <h2>收藏歌曲</h2>
-            <button type="button" className="react-text-button" onClick={() => openFavoriteList('love')}>
-              查看全部 <Icon name="arrow-right" />
-            </button>
-          </div>
-          {favoriteSongs.length ? (
-            <div className="react-artwork-grid react-home-fixed-grid react-home-songs-grid">
-              {favoriteSongs.slice(0, 18).map(song => (
-                <ArtworkCard
-                  key={songKey(song)}
-                  song={song}
-                  onPlay={() =>
-                    playSong(
-                      song,
-                      favoriteSongs,
-                      favoriteSongs.findIndex(item => songKey(item) === songKey(song)),
-                    )
-                  }
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="react-home-empty">
-              <Icon name="heart" />
-              <p>还没有收藏的歌曲</p>
-              <button type="button" className="react-text-button" onClick={() => setTab('search')}>
-                去发现音乐
+            {recentSongs.length ? (
+              <div className="react-artwork-grid react-home-rail react-home-songs-grid">
+                {recentSongs.map(song => (
+                  <ArtworkCard
+                    key={songKey(song)}
+                    song={song}
+                    onPlay={() => playSong(song, recent, recentQueueIndex(song))}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="react-home-empty">
+                <Icon name="clock" />
+                <p>暂无最近播放</p>
+                <button type="button" className="react-text-button" onClick={() => setTab('search')}>
+                  去搜索音乐
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+        {showEmptySections && (
+          <section className="react-home-section">
+            <div className="react-home-section-heading">
+              <h2>收藏歌曲</h2>
+              <button type="button" className="react-text-button" onClick={() => openFavoriteList('love')}>
+                查看全部 <Icon name="arrow-right" />
               </button>
             </div>
-          )}
-        </section>
-        <section className="react-home-section">
-          <div className="react-home-section-heading">
-            <h2>艺人</h2>
-            <button type="button" className="react-text-button" onClick={() => setTab('artists')}>
-              查看全部 <Icon name="arrow-right" />
-            </button>
-          </div>
-          {visibleArtists.length ? (
-            <div className="react-artwork-grid react-artist-grid react-home-fixed-grid react-home-artist-row">
-              {visibleArtists.map((artist, index) => (
-                <ArtworkCard
-                  key={`${songKey(artist)}-${index}`}
-                  song={artist}
-                  kind="artist"
-                  onOpen={() => {
-                    const detail = songEntityDetail(artist, 'artist', { allowGenericId: true, allowGenericName: true })
-                    if (detail) openLibraryDetail('artists', detail)
-                    else navigateToSongEntity(artist, 'artist', { allowGenericName: true })
-                  }}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="react-home-empty">
-              <Icon name="user" />
-              <p>暂无艺人记录</p>
+            {favoriteSongs.length ? (
+              <div className="react-artwork-grid react-home-fixed-grid react-home-songs-grid">
+                {favoriteSongs.slice(0, 18).map(song => (
+                  <ArtworkCard
+                    key={songKey(song)}
+                    song={song}
+                    onPlay={() =>
+                      playSong(
+                        song,
+                        favoriteSongs,
+                        favoriteSongs.findIndex(item => songKey(item) === songKey(song)),
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="react-home-empty">
+                <Icon name="heart" />
+                <p>还没有收藏的歌曲</p>
+                <button type="button" className="react-text-button" onClick={() => setTab('search')}>
+                  去发现音乐
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+        {showEmptySections && (
+          <section className="react-home-section">
+            <div className="react-home-section-heading">
+              <h2>艺人</h2>
               <button type="button" className="react-text-button" onClick={() => setTab('artists')}>
-                打开艺人
+                查看全部 <Icon name="arrow-right" />
               </button>
             </div>
-          )}
-        </section>
+            {visibleArtists.length ? (
+              <div className="react-artwork-grid react-artist-grid react-home-fixed-grid react-home-artist-row">
+                {visibleArtists.map((artist, index) => (
+                  <ArtworkCard
+                    key={`${songKey(artist)}-${index}`}
+                    song={artist}
+                    kind="artist"
+                    onOpen={() => {
+                      const detail = songEntityDetail(artist, 'artist', {
+                        allowGenericId: true,
+                        allowGenericName: true,
+                      })
+                      if (detail) openLibraryDetail('artists', detail)
+                      else navigateToSongEntity(artist, 'artist', { allowGenericName: true })
+                    }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="react-home-empty">
+                <Icon name="user" />
+                <p>暂无艺人记录</p>
+                <button type="button" className="react-text-button" onClick={() => setTab('artists')}>
+                  打开艺人
+                </button>
+              </div>
+            )}
+          </section>
+        )}
         <section className="react-home-section react-home-playlists-section">
           <div className="react-home-section-heading">
             <h2>我的歌单</h2>

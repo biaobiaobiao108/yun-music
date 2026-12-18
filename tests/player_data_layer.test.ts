@@ -374,6 +374,7 @@ describe('React player library persistence guard', () => {
 
     useLibraryStore.setState({ data: existing, loading: false, refreshing: false, error: '', loadedAt: Date.now() })
     try {
+      setSessionScope('data-layer-user')
       const refreshing = useLibraryStore.getState().hydrate({ force: true })
       expect(useLibraryStore.getState()).toMatchObject({ data: existing, loading: false, refreshing: true })
       resolveResponse?.(new Response(JSON.stringify(existing), { status: 200 }))
@@ -383,6 +384,7 @@ describe('React player library persistence guard', () => {
       globalThis.fetch = originalFetch
       clearRequestCache()
       useLibraryStore.getState().reset()
+      setSessionScope(null)
     }
   })
 
@@ -507,6 +509,7 @@ describe('React player media library refresh', () => {
       loadedAt: Date.now(),
     })
     try {
+      setSessionScope('data-layer-user')
       const refreshing = useMediaLibraryStore.getState().hydrate({ force: true })
       expect(useMediaLibraryStore.getState()).toMatchObject({
         albums: existingAlbums,
@@ -527,6 +530,7 @@ describe('React player media library refresh', () => {
       globalThis.fetch = originalFetch
       clearRequestCache()
       useMediaLibraryStore.getState().reset()
+      setSessionScope(null)
     }
   })
 })

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { playerApi, type PlaylistIconKey, type UserListData, type UserPlaylist } from '../api'
 import { invalidateRequestCache, isAbortError } from '../data/request'
-import { getSessionGeneration } from '../session'
+import { getSessionGeneration, hasUserSession } from '../session'
 import { buildSongMatchSet, normalizeSongForList, sameSong, songListId, songMatchSetHas, type Song } from '../types'
 
 let libraryController: AbortController | null = null
@@ -140,6 +140,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   error: '',
   loadedAt: 0,
   hydrate: async (options = {}) => {
+    // Guest mode has no user data to load; fetching /api/user/* only 401s.
+    if (!hasUserSession()) {
+      set({ loading: false, refreshing: false, error: '' })
+      return
+    }
     const hadController = Boolean(libraryController)
     libraryController?.abort()
     const controller = new AbortController()

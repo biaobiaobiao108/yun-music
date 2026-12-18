@@ -22,6 +22,10 @@ export function getSessionScope(): string {
   return sessionScope
 }
 
+export function hasUserSession(): boolean {
+  return sessionScope.startsWith('user:')
+}
+
 export function getSessionGeneration(): number {
   return sessionGeneration
 }

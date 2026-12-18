@@ -463,7 +463,7 @@ function EntityDetailView({ detail }: { detail: PlayerDetail }) {
       )}
       <section className="react-content-card t-bg-panel">
         {loading ? (
-          <Loading label="正在加载详情…" />
+          <SongList loading={loading} songs={songs} empty="暂无歌曲" />
         ) : error ? (
           <p className="react-error" role="alert">
             {error}

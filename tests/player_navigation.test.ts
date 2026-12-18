@@ -285,7 +285,7 @@ describe('React player navigation and state restoration', () => {
     expect(css).not.toContain('filter: blur(1.25px);')
     expect(css).not.toContain('filter: blur(2.5px);')
     expect(css).toContain('-webkit-mask-image: none;')
-    expect(css).toContain('font-size: clamp(1.6rem, 6.8vw, 2.35rem);')
+    expect(css).toContain('font-size: var(--app-font-display);')
   })
 
   it('removes redundant page header descriptions', () => {
@@ -378,7 +378,7 @@ describe('React player navigation and state restoration', () => {
     expect(css).toContain('.react-queue-play-next {')
     expect(css).toContain('.react-queue-drawer .react-queue-list li:hover .react-queue-duration')
     expect(css).toContain('visibility 0s linear var(--app-motion-fast, 140ms)')
-    expect(css).toMatch(/padding-inline:\s*0\s+0?\.45rem;/)
+    expect(css).toMatch(/padding-inline:\s*0\s+0?\.5rem;/)
     expect(css).toContain('.react-queue-remove:hover,')
     expect(css).toMatch(/\.react-queue-remove:focus-visible\s*\{\s*outline: 0;\s*box-shadow: none;/)
     expect(css).toContain('background: transparent;')
@@ -391,7 +391,7 @@ describe('React player navigation and state restoration', () => {
     expect(css).toContain('.react-player-drawer.react-glass-drawer.is-open')
     expect(css).toMatch(/translate3d\(8px, 0, 0\) scale\(0?\.99\)/)
     expect(css).toMatch(
-      /transition:\s*opacity var\(--app-motion-fast, 140ms\) ease,\s*transform var\(--app-motion, 220ms\)/,
+      /transition:\s*\n?\s*opacity var\(--app-motion-fast\) var\(--app-motion-ease\),\s*\n?\s*transform var\(--app-motion, 220ms\) var\(--app-motion-ease\)/,
     )
     const reducedMotion = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/g)]
       .map(match => match[1])
@@ -522,10 +522,10 @@ describe('React player navigation and state restoration', () => {
     const navigation = read('frontend/player/src/react/player_navigation.tsx')
     expect(navigation).toContain('playlistIcon(list.icon)')
     expect(css).toContain('border: 0;')
-    expect(css).toMatch(/margin-top:\s*0?\.45rem;/)
+    expect(css).toMatch(/\.react-description-disclosure\s*\{[^}]*margin-top:\s*0\.5rem;/)
     expect(css).toContain('background: transparent;')
     expect(css).toContain('-webkit-appearance: none;')
-    expect(css).toMatch(/padding:\s*0?\.38rem\s+0?\.55rem\s*!important;/)
+    expect(css).toMatch(/padding:\s*0\.375rem\s+0\.5rem\s*!important;/)
     expect(css).toMatch(
       /\.react-home-fixed-grid\.react-artist-grid\s*\{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/,
     )

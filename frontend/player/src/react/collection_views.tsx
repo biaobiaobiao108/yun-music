@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { type UserPlaylist } from './api'
-import { Button, Icon, Loading, Modal, SelectMenu, SelectionDock, SongList } from './components'
+import { Button, Icon, Modal, SelectMenu, SelectionDock, SongList, SongListSkeleton } from './components'
 import {
   MUSIC_SOURCE_OPTIONS,
   normalizeMusicSource,
@@ -194,7 +194,7 @@ function SongCollectionView({ listId, name, songs, loading, error, onRename, onD
     >
       <section className={`react-content-card t-bg-panel react-playlist-page ${batchMode ? 'is-batch-selecting' : ''}`}>
         {loading ? (
-          <Loading label="正在加载歌单…" />
+          <SongListSkeleton label="正在加载歌单…" />
         ) : error ? (
           <p className="react-error" role="alert">
             {error}
@@ -321,7 +321,7 @@ function UserPlaylistView({
       <ViewFrame title="歌单">
         <section className="react-content-card t-bg-panel">
           {loading ? (
-            <Loading label="正在加载歌单…" />
+            <SongListSkeleton label="正在加载歌单…" />
           ) : (
             <div className="react-empty">
               <Icon name="list" />

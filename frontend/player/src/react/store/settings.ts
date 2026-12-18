@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { playerApi, persistLocalSettings, readLocalSettings } from '../api'
-import { getSessionGeneration, getSessionScope, scopedStorageKey } from '../session'
+import { getSessionGeneration, getSessionScope, hasUserSession, scopedStorageKey } from '../session'
 import { usePlaybackStore } from './playback'
 import { applyAppearance, DEFAULT_SETTINGS, type PlayerSettings } from './shared'
 import { readThemePreferences, updateThemePreferences } from '../../../../shared/src/theme'
@@ -96,6 +96,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     applyAppearance(local)
     usePlaybackStore.getState().setQuality(String(local.preferredQuality || 'flac'))
     const localRevision = settingsRevision
+    if (!hasUserSession()) return
     try {
       const remote = await playerApi.settings()
       if (

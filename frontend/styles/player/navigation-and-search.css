@@ -5,17 +5,17 @@
     inset-inline-start: calc(var(--app-sidebar-width) + 0.75rem);
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.375rem;
     pointer-events: none;
 }
 
 .react-floating-history {
     display: flex;
     align-items: center;
-    gap: 0.15rem;
-    padding: 0.2rem;
+    gap: 0.125rem;
+    padding: 0.25rem;
     border: 1px solid var(--app-border);
-    border-radius: 999px;
+    border-radius: 9999px;
     background: var(--app-surface-solid);
     box-shadow: 0 0.12rem 0.4rem rgba(0, 0, 0, 0.04);
     pointer-events: auto;
@@ -61,8 +61,8 @@
     display: none;
     border: 1px solid var(--app-border);
     background: color-mix(in srgb, var(--app-surface-solid) 72%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(1.1);
-    backdrop-filter: blur(14px) saturate(1.1);
+    -webkit-backdrop-filter: blur(12px) saturate(1.1);
+    backdrop-filter: blur(12px) saturate(1.1);
     pointer-events: auto;
 }
 
@@ -158,7 +158,7 @@
         grid-template-rows: repeat(3, minmax(0, auto));
         grid-auto-flow: row;
         grid-auto-rows: 0;
-        gap: 0.75rem 0.55rem;
+        gap: 0.75rem 0.5rem;
         overflow: hidden;
     }
 
@@ -178,8 +178,8 @@
 }
 
 .react-sidebar-nav .react-sidebar-playlists-heading {
-    margin: 0.9rem 0.65rem 0.35rem;
-    padding: 1.15rem 0.7rem 0.35rem;
+    margin: 0.875rem 0.625rem 0.375rem;
+    padding: 1.125rem 0.75rem 0.375rem;
 }
 
 .react-sidebar-playlists-heading .react-sidebar-label {
@@ -195,7 +195,7 @@
     min-height: 1.75rem;
     margin: 0;
     border-radius: 50%;
-    font-size: 0.7rem;
+    font-size: var(--app-font-micro);
 }
 
 .react-sidebar-playlists-heading .react-icon-button:hover {
@@ -206,25 +206,25 @@
 .react-sidebar-account {
     position: relative;
     flex: 0 0 auto;
-    margin: 0.4rem 0.3rem 0;
+    margin: 0.375rem 0.25rem 0;
     padding-top: 0.25rem;
 }
 
 .react-sidebar-account-trigger {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.625rem;
     width: 100%;
     min-width: 0;
     min-height: 3.1rem;
-    padding: 0.4rem 0.6rem;
+    padding: 0.375rem 0.625rem;
     border: 1px solid transparent;
-    border-radius: 0.8rem;
+    border-radius: var(--app-radius-lg);
     background: transparent;
     color: var(--app-text);
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--app-motion-fast) ease;
+    transition: background-color var(--app-motion-fast) var(--app-motion-ease);
 }
 
 .react-sidebar-account-trigger:is(:hover, .is-open) {
@@ -240,7 +240,7 @@
     min-width: 0;
     flex: 1 1 auto;
     overflow: hidden;
-    font-size: 0.91rem;
+    font-size: var(--app-font-body);
     font-weight: 650;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -249,7 +249,7 @@
 .react-sidebar-account-chevron {
     flex: 0 0 auto;
     color: var(--app-text-dim);
-    transition: transform var(--app-motion-fast) ease;
+    transition: transform var(--app-motion-fast) var(--app-motion-ease);
 }
 
 .react-sidebar-account-trigger.is-open .react-sidebar-account-chevron {
@@ -261,10 +261,10 @@
     z-index: 100;
     inset: auto 0 calc(100% - 0.25rem);
     display: grid;
-    gap: 0.12rem;
-    padding: 0.45rem;
+    gap: 0.125rem;
+    padding: 0.5rem;
     border: 1px solid var(--app-border-strong);
-    border-radius: 1rem;
+    border-radius: var(--app-radius-lg);
     background: var(--app-surface-solid);
     box-shadow: var(--app-shadow);
 }
@@ -276,13 +276,13 @@
 .react-account-menu > button {
     display: flex;
     align-items: center;
-    gap: 0.7rem;
+    gap: 0.75rem;
     width: 100%;
     min-width: 0;
     min-height: 2.65rem;
-    padding: 0.5rem 0.65rem;
+    padding: 0.5rem 0.625rem;
     border: 0;
-    border-radius: 0.65rem;
+    border-radius: var(--app-radius-md);
     background: transparent;
     color: var(--app-text);
     font: inherit;
@@ -308,23 +308,23 @@
 
 .react-account-menu-divider {
     height: 1px;
-    margin: 0.25rem 0.4rem;
+    margin: 0.25rem 0.375rem;
     background: var(--app-border);
 }
 
 .react-account-menu > .react-account-menu-logout:hover,
 .react-account-menu > .react-account-menu-logout:focus-visible {
-    color: var(--app-accent);
+    color: var(--app-accent-text);
 }
 
 .react-account-menu > .react-account-menu-logout:hover > .fas,
 .react-account-menu > .react-account-menu-logout:focus-visible > .fas {
-    color: var(--app-accent);
+    color: var(--app-accent-text);
 }
 
 .react-search-page {
     min-width: 0;
-    padding: 1.15rem 0.15rem 2rem;
+    padding: 1.125rem 0.125rem 2rem;
 }
 
 .react-search-page-heading {
@@ -340,16 +340,16 @@
 }
 
 .react-search-page-title p {
-    margin: 0.45rem 0 0;
+    margin: 0.5rem 0 0;
     color: var(--app-text-muted);
-    font-size: 0.9rem;
+    font-size: var(--app-font-body);
     font-weight: 550;
 }
 
 .react-search-page-title h1 {
     margin: 0;
     color: var(--app-text);
-    font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+    font-size: var(--app-font-display);
     font-weight: 700;
     letter-spacing: -0.035em;
     line-height: 1.2;
@@ -367,7 +367,7 @@
 
 .react-search-toolbar .react-search-input {
     border-color: var(--app-border);
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-solid);
 }
 
@@ -381,7 +381,7 @@
     min-width: 2.5rem;
     height: 2.5rem;
     padding: 0;
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
 }
 
 .react-search-tabs {
@@ -389,25 +389,25 @@
     align-items: center;
     width: fit-content;
     max-width: 100%;
-    gap: 0.15rem;
-    padding: 0.2rem;
-    border-radius: 0.7rem;
+    gap: 0.125rem;
+    padding: 0.25rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-soft);
 }
 
 .react-search-tabs button {
     min-width: 4.3rem;
     min-height: 2.25rem;
-    padding: 0.35rem 0.8rem;
+    padding: 0.375rem 0.75rem;
     border: 0;
-    border-radius: 0.55rem;
+    border-radius: var(--app-radius-md);
     background: transparent;
     color: var(--app-text-muted);
     font: inherit;
     cursor: pointer;
     transition:
-        background-color var(--app-motion-fast) ease,
-        color var(--app-motion-fast) ease;
+        background-color var(--app-motion-fast) var(--app-motion-ease),
+        color var(--app-motion-fast) var(--app-motion-ease);
 }
 
 .react-search-tabs button + button {
@@ -436,7 +436,7 @@
 
 .react-search-results {
     min-width: 0;
-    margin-top: 1.1rem;
+    margin-top: 1.125rem;
 }
 
 .react-search-results > .react-song-table {
@@ -459,7 +459,7 @@
 
 @media (max-width: 520px) {
     .react-search-page {
-        padding-top: 0.6rem;
+        padding-top: 0.625rem;
     }
 
     .react-search-page-heading {
@@ -467,7 +467,7 @@
     }
 
     .react-search-page-title h1 {
-        font-size: 2rem;
+        font-size: var(--app-font-display);
     }
 
     .react-search-toolbar {
@@ -486,7 +486,7 @@
     .react-search-tabs button {
         min-width: 0;
         flex: 1 1 0;
-        padding-inline: 0.35rem;
+        padding-inline: 0.375rem;
     }
 }
 
@@ -498,7 +498,7 @@
 }
 
 :root[data-appearance="dark"] .react-sidebar-nav .netease-nav-item.active-tab i {
-    color: var(--app-accent);
+    color: var(--app-accent-text);
 }
 
 :root[data-appearance="dark"] .react-sidebar-nav .netease-nav-item:not(.active-tab):is(:hover, :focus-visible) {

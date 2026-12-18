@@ -66,13 +66,7 @@
 }
 
 body {
-    font-family:
-        Inter,
-        -apple-system,
-        BlinkMacSystemFont,
-        "Segoe UI",
-        Roboto,
-        sans-serif;
+    font-family: var(--font-sans);
     background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
     color: var(--text-primary);
     min-height: 100vh;
@@ -84,19 +78,19 @@ body {
     top: 0.75rem;
     left: 0.75rem;
     z-index: 3000;
-    padding: 0.65rem 0.9rem;
-    border-radius: 0.65rem;
-    background: var(--accent-primary);
+    padding: 0.625rem 0.875rem;
+    border-radius: var(--app-radius-md);
+    background: var(--app-accent-fill);
     color: #fff;
     font-weight: 700;
     text-decoration: none;
     transform: translateY(-160%);
-    transition: transform 160ms ease;
+    transition: transform var(--app-motion-fast) var(--app-motion-ease);
 }
 
 .skip-link:focus,
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 1px solid color-mix(in srgb, var(--accent-primary) 72%, white);
+    outline: 2px solid color-mix(in srgb, var(--app-accent-text) 72%, white);
     outline-offset: -1px;
 }
 
@@ -110,10 +104,10 @@ body {
 
 .glass {
     background: var(--glass-bg);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--glass-border);
-    border-radius: 16px;
+    border-radius: var(--app-radius-lg);
     box-shadow: var(--shadow-lg);
 }
 
@@ -135,7 +129,7 @@ body {
     width: 420px;
     max-width: 90%;
     text-align: center;
-    animation: fadeInUp 0.6s ease-out;
+    animation: fadeInUp 0.6s var(--app-motion-ease);
 }
 
 .login-header {
@@ -153,17 +147,14 @@ body {
 }
 
 .login-box h1 {
-    font-size: 2rem;
+    font-size: var(--app-font-display);
     font-weight: 700;
-    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: var(--app-accent-text);
 }
 
 .login-subtitle {
     color: var(--text-secondary);
-    font-size: 0.95rem;
+    font-size: var(--app-font-title-md);
     margin-bottom: 2rem;
 }
 
@@ -173,20 +164,20 @@ body {
     margin: 0;
     background: var(--bg-tertiary);
     border: 1px solid var(--glass-border);
-    border-radius: 12px;
+    border-radius: var(--app-radius-md);
     color: var(--text-primary) !important;
     -webkit-text-fill-color: var(--text-primary) !important;
     caret-color: var(--accent-primary);
     opacity: 1;
-    font-size: 0.95rem;
+    font-size: var(--app-font-title-md);
     transition:
-        color var(--app-motion) ease,
-        background-color var(--app-motion) ease,
-        border-color var(--app-motion) ease,
-        box-shadow var(--app-motion) ease,
-        opacity var(--app-motion) ease,
-        transform var(--app-motion) ease,
-        filter var(--app-motion) ease;
+        color var(--app-motion) var(--app-motion-ease),
+        background-color var(--app-motion) var(--app-motion-ease),
+        border-color var(--app-motion) var(--app-motion-ease),
+        box-shadow var(--app-motion) var(--app-motion-ease),
+        opacity var(--app-motion) var(--app-motion-ease),
+        transform var(--app-motion) var(--app-motion-ease),
+        filter var(--app-motion) var(--app-motion-ease);
 }
 
 .login-password-field {
@@ -210,13 +201,13 @@ body {
     justify-content: center;
     transform: translateY(-50%);
     border: 0;
-    border-radius: 0.625rem;
+    border-radius: var(--app-radius-md);
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;
     transition:
-        color 0.2s ease,
-        background 0.2s ease;
+        color var(--app-motion) var(--app-motion-ease),
+        background 0.2s var(--app-motion-ease);
 }
 
 .login-password-toggle:hover {
@@ -264,7 +255,7 @@ body {
 .sidebar-header .logo-icon {
     width: 32px;
     height: 32px;
-    border-radius: 8px;
+    border-radius: var(--app-radius-sm);
     object-fit: cover;
     display: block;
     flex-shrink: 0;
@@ -272,7 +263,7 @@ body {
 }
 
 .sidebar-header h2 {
-    font-size: 1.25rem;
+    font-size: var(--app-font-title-lg);
     font-weight: 700;
     color: var(--text-primary);
     margin: 0;
@@ -305,18 +296,18 @@ body {
     align-items: center;
     gap: 0.75rem;
     padding: 0.875rem 1rem;
-    border-radius: 12px;
+    border-radius: var(--app-radius-md);
     color: var(--text-secondary);
     text-decoration: none;
     font-weight: 500;
     transition:
-        color var(--app-motion) ease,
-        background-color var(--app-motion) ease,
-        border-color var(--app-motion) ease,
-        box-shadow var(--app-motion) ease,
-        opacity var(--app-motion) ease,
-        transform var(--app-motion) ease,
-        filter var(--app-motion) ease;
+        color var(--app-motion) var(--app-motion-ease),
+        background-color var(--app-motion) var(--app-motion-ease),
+        border-color var(--app-motion) var(--app-motion-ease),
+        box-shadow var(--app-motion) var(--app-motion-ease),
+        opacity var(--app-motion) var(--app-motion-ease),
+        transform var(--app-motion) var(--app-motion-ease),
+        filter var(--app-motion) var(--app-motion-ease);
     cursor: pointer;
 }
 
@@ -332,7 +323,7 @@ body {
 }
 
 .nav-item.active {
-    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    background: var(--app-accent-fill);
     color: white;
     box-shadow: var(--shadow-md);
 }
@@ -347,7 +338,7 @@ body {
     padding: 0.875rem 1rem;
     background: rgba(239, 68, 68, 0.1);
     border: 1px solid rgba(239, 68, 68, 0.2);
-    border-radius: 12px;
+    border-radius: var(--app-radius-md);
     color: var(--accent-error);
     display: flex;
     align-items: center;
@@ -356,13 +347,13 @@ body {
     cursor: pointer;
     font-weight: 500;
     transition:
-        color var(--app-motion) ease,
-        background-color var(--app-motion) ease,
-        border-color var(--app-motion) ease,
-        box-shadow var(--app-motion) ease,
-        opacity var(--app-motion) ease,
-        transform var(--app-motion) ease,
-        filter var(--app-motion) ease;
+        color var(--app-motion) var(--app-motion-ease),
+        background-color var(--app-motion) var(--app-motion-ease),
+        border-color var(--app-motion) var(--app-motion-ease),
+        box-shadow var(--app-motion) var(--app-motion-ease),
+        opacity var(--app-motion) var(--app-motion-ease),
+        transform var(--app-motion) var(--app-motion-ease),
+        filter var(--app-motion) var(--app-motion-ease);
 }
 
 .btn-logout svg {
@@ -388,7 +379,7 @@ body {
 
 .view {
     display: none;
-    animation: fadeIn 0.4s ease-out;
+    animation: fadeIn 0.4s var(--app-motion-ease);
 }
 
 .view.active {
@@ -404,13 +395,9 @@ body {
 }
 
 .user-name {
-    font-size: 1.125rem;
+    font-size: var(--app-font-title-lg);
     font-weight: 600;
     color: var(--text-primary);
-}
-
-.custom-user-selector.open .chevron-icon {
-    transform: rotate(180deg);
 }
 
 @keyframes dropdownFade {
@@ -509,7 +496,7 @@ body {
     border-bottom: 1px solid var(--glass-border);
 }
 .admin-react-shell .sidebar-nav {
-    gap: 0.35rem;
+    gap: 0.375rem;
 }
 .admin-react-shell .sidebar-nav .nav-item {
     width: 100%;
@@ -519,9 +506,9 @@ body {
     text-align: left;
 }
 .admin-react-nav-label {
-    padding: 0.2rem 0.65rem 0.35rem;
+    padding: 0.25rem 0.625rem 0.375rem;
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: var(--app-font-caption);
     font-weight: 700;
 }
 .admin-react-icon-button,
@@ -532,7 +519,7 @@ body {
     cursor: pointer;
     min-width: 2.75rem;
     min-height: 2.75rem;
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
     display: inline-grid;
     place-items: center;
 }
@@ -560,11 +547,11 @@ body {
     padding: 0.75rem 1.25rem;
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
-    border-radius: 1rem;
+    border-radius: var(--app-radius-lg);
     box-shadow: var(--shadow-md);
 }
 .admin-react-topbar h1 {
-    font-size: 1.35rem;
+    font-size: var(--app-font-title-lg);
     line-height: 1.1;
 }
 .admin-react-top-actions {
@@ -587,17 +574,17 @@ body {
     padding: 0 0.25rem 1rem;
 }
 .admin-react-view > .view-header h1 {
-    font-size: 1.6rem;
+    font-size: var(--app-font-display);
 }
 .admin-react-view > .view-header p {
     color: var(--text-secondary);
-    margin-top: 0.35rem;
+    margin-top: 0.375rem;
 }
 .admin-react-button {
     min-height: 2.65rem;
-    padding: 0.65rem 1rem;
+    padding: 0.625rem 1rem;
     border: 1px solid var(--glass-border);
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
     background: var(--surface-translucent-42);
     color: var(--text-primary);
     font: inherit;
@@ -606,19 +593,23 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     transition:
-        transform 0.16s ease,
-        background-color 0.16s ease,
-        border-color 0.16s ease;
+        transform var(--app-motion-fast) var(--app-motion-ease),
+        background-color 0.16s var(--app-motion-ease),
+        border-color 0.16s var(--app-motion-ease);
 }
 .admin-react-button:hover:not(:disabled) {
     transform: translateY(-1px);
     border-color: var(--accent-primary);
 }
+.admin-react-button:active:not(:disabled) {
+    transform: scale(0.97);
+    border-color: var(--accent-primary);
+}
 .admin-react-button-primary {
     color: var(--on-accent);
-    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    background: var(--app-accent-fill);
     border-color: transparent;
 }
 .admin-react-button-danger {
@@ -639,27 +630,27 @@ body {
 .admin-react-stat {
     display: flex;
     align-items: center;
-    gap: 0.9rem;
-    padding: 1.2rem;
-    border-radius: 1rem;
+    gap: 0.875rem;
+    padding: 1.25rem;
+    border-radius: var(--app-radius-lg);
 }
 .admin-react-stat-icon {
     width: 2.75rem;
     height: 2.75rem;
-    border-radius: 0.85rem;
+    border-radius: var(--app-radius-lg);
     display: grid;
     place-items: center;
     background: var(--accent-tint-12);
     color: var(--accent-primary);
-    font-size: 1.15rem;
+    font-size: var(--app-font-title-lg);
 }
 .admin-react-stat p {
     color: var(--text-secondary);
-    font-size: 0.82rem;
-    margin-bottom: 0.2rem;
+    font-size: var(--app-font-body);
+    margin-bottom: 0.25rem;
 }
 .admin-react-stat strong {
-    font-size: 1.25rem;
+    font-size: var(--app-font-title-lg);
 }
 .admin-react-two-column {
     display: grid;
@@ -669,7 +660,7 @@ body {
 .admin-react-panel {
     min-width: 0;
     padding: 1.25rem;
-    border-radius: 1rem;
+    border-radius: var(--app-radius-lg);
     margin-bottom: 1rem;
 }
 .admin-react-panel-header {
@@ -680,7 +671,7 @@ body {
     margin-bottom: 1rem;
 }
 .admin-react-panel-header h2 {
-    font-size: 1.1rem;
+    font-size: var(--app-font-title-md);
 }
 .admin-react-toolbar {
     display: flex;
@@ -699,13 +690,13 @@ body {
     gap: 0.75rem;
 }
 .admin-react-definition-list div {
-    padding: 0.85rem;
-    border-radius: 0.75rem;
+    padding: 0.875rem;
+    border-radius: var(--app-radius-md);
     background: var(--accent-tint-06);
 }
 .admin-react-definition-list dt {
     color: var(--text-secondary);
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
 }
 .admin-react-definition-list dd {
     margin-top: 0.25rem;
@@ -715,7 +706,7 @@ body {
 .admin-react-quick-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem;
+    gap: 0.75rem;
 }
 .admin-react-quick-actions .admin-react-button {
     width: 100%;
@@ -723,9 +714,9 @@ body {
 .admin-react-error {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.85rem 1rem;
-    border-radius: 0.75rem;
+    gap: 0.625rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--app-radius-md);
     color: var(--accent-error);
     background: var(--accent-error-tint);
     margin-bottom: 1rem;
@@ -741,20 +732,20 @@ body {
     gap: 0.75rem;
     padding: 0.75rem;
     margin-bottom: 0.75rem;
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
     background: var(--accent-tint-06);
     color: var(--text-secondary);
-    font-size: 0.85rem;
+    font-size: var(--app-font-body);
 }
 .admin-react-batch-bar label {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.375rem;
 }
 .admin-react-table-wrap {
     overflow: auto;
     border: 1px solid var(--glass-border);
-    border-radius: 0.8rem;
+    border-radius: var(--app-radius-lg);
 }
 .admin-react-table {
     width: 100%;
@@ -764,14 +755,14 @@ body {
 }
 .admin-react-table th,
 .admin-react-table td {
-    padding: 0.8rem 0.75rem;
+    padding: 0.75rem 0.75rem;
     border-bottom: 1px solid var(--glass-border);
     vertical-align: middle;
 }
 .admin-react-table thead th {
     color: var(--text-secondary);
     background: color-mix(in srgb, var(--app-surface-soft) 85%, transparent);
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
     white-space: nowrap;
 }
 .admin-react-table tbody tr {
@@ -787,20 +778,20 @@ body {
 }
 .admin-react-row-actions {
     display: flex;
-    gap: 0.4rem;
+    gap: 0.375rem;
 }
 .admin-react-row-actions .admin-react-button {
     min-height: 2.25rem;
-    padding: 0.45rem 0.7rem;
-    font-size: 0.8rem;
+    padding: 0.5rem 0.75rem;
+    font-size: var(--app-font-caption);
 }
 .admin-react-status {
     display: inline-flex;
     padding: 0.25rem 0.5rem;
-    border-radius: 999px;
+    border-radius: 9999px;
     background: var(--neutral-tint);
     color: var(--text-secondary);
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
 }
 .admin-react-status.is-ok {
     color: var(--accent-success);
@@ -809,18 +800,18 @@ body {
 .admin-react-inline-label {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    font-size: 0.85rem;
+    gap: 0.5rem;
+    font-size: var(--app-font-body);
 }
 .admin-react-form {
     display: grid;
-    gap: 0.7rem;
+    gap: 0.75rem;
 }
 .admin-react-form label {
     display: grid;
-    gap: 0.35rem;
+    gap: 0.375rem;
     color: var(--text-secondary);
-    font-size: 0.85rem;
+    font-size: var(--app-font-body);
 }
 .admin-react-form input,
 .admin-react-form select,
@@ -828,9 +819,9 @@ body {
 .admin-react-toolbar select,
 .admin-react-inline-label select {
     width: 100%;
-    padding: 0.65rem 0.75rem;
+    padding: 0.625rem 0.75rem;
     border: 1px solid var(--glass-border);
-    border-radius: 0.6rem;
+    border-radius: var(--app-radius-md);
     background: var(--surface-translucent-58);
     color: var(--text-primary);
     font: inherit;
@@ -852,7 +843,7 @@ body {
     max-height: 65vh;
     overflow: auto;
     padding: 1rem;
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
     background: var(--log-bg);
     color: var(--log-text);
     white-space: pre-wrap;
@@ -875,7 +866,7 @@ body {
     width: min(480px, calc(100% - 2rem));
     padding: 0;
     border: 0;
-    border-radius: 1rem;
+    border-radius: var(--app-radius-lg);
     background: var(--glass-bg);
     color: var(--text-primary);
     box-shadow: var(--shadow-xl);
@@ -893,7 +884,7 @@ body {
     border-bottom: 1px solid var(--glass-border);
 }
 .admin-react-dialog-content h2 {
-    font-size: 1.1rem;
+    font-size: var(--app-font-title-md);
 }
 .admin-react-dialog-body {
     padding: 1.25rem;
@@ -914,7 +905,7 @@ body {
 .admin-react-loading-screen {
     display: grid;
     place-items: center;
-    gap: 0.6rem;
+    gap: 0.625rem;
     min-height: 180px;
     color: var(--text-secondary);
 }
@@ -927,15 +918,15 @@ body {
 }
 .admin-react-empty i {
     color: var(--text-muted);
-    font-size: 1.5rem;
+    font-size: var(--app-font-display);
 }
 .admin-react-toast {
     position: fixed;
     right: 1.25rem;
     bottom: 1.25rem;
     z-index: 3000;
-    padding: 0.8rem 1rem;
-    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--app-radius-md);
     color: var(--on-accent);
     background: var(--toast-bg);
     box-shadow: var(--shadow-lg);
@@ -945,7 +936,7 @@ body {
 }
 .admin-react-login-form {
     display: grid;
-    gap: 0.8rem;
+    gap: 0.75rem;
 }
 .admin-react-login-submit {
     width: 100%;
@@ -966,29 +957,29 @@ body {
     }
     .admin-react-topbar {
         min-height: 3.75rem;
-        border-radius: 0.75rem;
+        border-radius: var(--app-radius-md);
     }
     .admin-react-topbar h1 {
-        font-size: 1.05rem;
+        font-size: var(--app-font-title-md);
     }
     .admin-react-content {
         padding-bottom: 1rem;
     }
     .admin-react-stats-grid {
-        gap: 0.6rem;
+        gap: 0.625rem;
     }
     .admin-react-stat {
-        padding: 0.8rem;
+        padding: 0.75rem;
     }
     .admin-react-stat-icon {
         width: 2.25rem;
         height: 2.25rem;
     }
     .admin-react-stat strong {
-        font-size: 1rem;
+        font-size: var(--app-font-title-md);
     }
     .admin-react-panel {
-        padding: 0.85rem;
+        padding: 0.875rem;
     }
     .admin-react-panel-header {
         align-items: stretch;
@@ -1040,7 +1031,7 @@ body {
 /* 优化 view-header 按钮样式 */
 .view-header button {
     padding: 0.625rem 1.25rem !important;
-    font-size: 0.875rem !important;
+    font-size: var(--app-font-body) !important;
 }
 
 .view-header button svg {
@@ -1083,24 +1074,23 @@ body {
     width: 20px;
     height: 20px;
     border: 2px solid var(--glass-border);
-    border-radius: 6px;
+    border-radius: var(--app-radius-sm);
     background: rgba(255, 255, 255, 0.05);
     cursor: pointer;
     position: relative;
     transition:
-        color var(--app-motion) cubic-bezier(0.4, 0, 0.2, 1),
-        background-color var(--app-motion) cubic-bezier(0.4, 0, 0.2, 1),
-        border-color var(--app-motion) cubic-bezier(0.4, 0, 0.2, 1),
-        box-shadow var(--app-motion) cubic-bezier(0.4, 0, 0.2, 1),
-        opacity var(--app-motion) cubic-bezier(0.4, 0, 0.2, 1),
-        transform var(--app-motion) cubic-bezier(0.4, 0, 0.2, 1),
-        filter var(--app-motion) cubic-bezier(0.4, 0, 0.2, 1);
+        color var(--app-motion) var(--app-motion-ease),
+        background-color var(--app-motion) var(--app-motion-ease),
+        border-color var(--app-motion) var(--app-motion-ease),
+        box-shadow var(--app-motion) var(--app-motion-ease),
+        opacity var(--app-motion) var(--app-motion-ease),
+        transform var(--app-motion) var(--app-motion-ease),
+        filter var(--app-motion) var(--app-motion-ease);
 }
 
 #view-users input[type="checkbox"]:checked {
-    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    background: var(--app-accent);
     border-color: transparent;
-    box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
 }
 
 #view-users input[type="checkbox"]:checked::after {
@@ -1161,7 +1151,7 @@ input:-webkit-autofill:active {
     -webkit-box-shadow: 0 0 0 1000px var(--bg-tertiary) inset !important;
     /* 增加阴影大小以确保覆盖 */
     -webkit-text-fill-color: var(--text-primary) !important;
-    transition: background-color 5000s ease-in-out 0s;
+    transition: background-color 5000s var(--app-motion-ease) 0s;
     caret-color: var(--accent-primary);
     /* 确保光标颜色可见 */
 }
@@ -1180,9 +1170,9 @@ input:-webkit-autofill:active {
 }
 
 .tag {
-    font-size: 0.7rem;
-    padding: 0.1rem 0.35rem;
-    border-radius: 4px;
+    font-size: var(--app-font-micro);
+    padding: 0.125rem 0.375rem;
+    border-radius: var(--app-radius-sm);
     font-weight: 500;
     line-height: normal;
     display: inline-block;
@@ -1237,7 +1227,7 @@ input:-webkit-autofill:active {
         padding: 0.5rem !important;
         width: 38px;
         height: 38px;
-        border-radius: 10px;
+        border-radius: var(--app-radius-md);
     }
 
     .stats-grid {
@@ -1270,11 +1260,11 @@ input:-webkit-autofill:active {
         margin: 0;
         z-index: 1000;
         background: rgba(255, 255, 255, 0.96);
-        backdrop-filter: blur(30px);
-        -webkit-backdrop-filter: blur(30px);
-        transition: transform var(--app-motion) cubic-bezier(0.4, 0, 0.2, 1);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        transition: transform var(--app-motion) var(--app-motion-ease);
         border-right: 1px solid var(--glass-border);
-        border-radius: 0 16px 16px 0;
+        border-radius: 0 var(--app-radius-lg) var(--app-radius-lg) 0;
         transform: none;
         box-shadow: none;
     }
@@ -1294,7 +1284,7 @@ input:-webkit-autofill:active {
         z-index: 999;
         opacity: 0;
         pointer-events: none;
-        transition: opacity var(--app-motion) ease;
+        transition: opacity var(--app-motion) var(--app-motion-ease);
         backdrop-filter: blur(4px);
         -webkit-backdrop-filter: blur(4px);
         display: none;
@@ -1316,13 +1306,13 @@ input:-webkit-autofill:active {
 
     .view-header button {
         flex: 1;
-        font-size: 0.85rem !important;
+        font-size: var(--app-font-body) !important;
     }
 
     .user-select-card .avatar {
         width: 48px !important;
         height: 48px !important;
-        font-size: 1.2rem !important;
+        font-size: var(--app-font-title-lg) !important;
     }
 }
 
@@ -1346,16 +1336,16 @@ select {
     }
 
     ::view-transition-group(admin-active-view) {
-        animation-duration: 260ms;
-        animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+        animation-duration: var(--app-motion);
+        animation-timing-function: var(--app-motion-ease);
     }
 
     ::view-transition-old(admin-active-view) {
-        animation: fadeOut 160ms cubic-bezier(0.4, 0, 1, 1) both;
+        animation: fadeOut var(--app-motion-fast) var(--app-motion-ease) both;
     }
 
     ::view-transition-new(admin-active-view) {
-        animation: fadeIn 260ms cubic-bezier(0, 0, 0.2, 1) both;
+        animation: fadeIn var(--app-motion) var(--app-motion-ease) both;
     }
 }
 
@@ -1390,13 +1380,6 @@ select {
 
 .storage-row.playing {
     background: rgba(59, 130, 246, 0.08);
-}
-
-.btn-play-preview.active {
-    background: var(--accent-primary);
-    color: #fff;
-    border-color: var(--accent-primary);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
 }
 
 @keyframes eq-bounce {
@@ -1476,7 +1459,7 @@ textarea:focus-visible {
     height: auto !important;
     min-height: 0;
     margin: 0 !important;
-    padding: 1.1rem 0.8rem 0.8rem;
+    padding: 1.125rem 0.75rem 0.75rem;
     overflow: hidden;
     border: 1px solid var(--app-border) !important;
     border-radius: var(--app-radius-xl) !important;
@@ -1488,27 +1471,27 @@ textarea:focus-visible {
 .admin-react-shell .sidebar-header {
     flex: 0 0 auto;
     min-height: 3.1rem;
-    padding: 0 0.5rem 1.1rem;
+    padding: 0 0.5rem 1.125rem;
     border-bottom: 1px solid var(--app-border);
 }
 
 .admin-react-shell .sidebar-brand {
     display: flex;
     align-items: center;
-    gap: 0.7rem;
+    gap: 0.75rem;
 }
 
 .admin-react-shell .sidebar-brand .logo-icon {
     width: 2.2rem;
     height: 2.2rem;
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
     box-shadow: 0 0.45rem 1rem color-mix(in srgb, var(--app-accent) 28%, transparent);
 }
 
 .admin-react-shell .sidebar-brand h2 {
     margin: 0;
     color: var(--app-text);
-    font-size: 1.05rem;
+    font-size: var(--app-font-title-md);
 }
 
 .admin-react-shell .admin-react-mobile-close {
@@ -1520,29 +1503,27 @@ textarea:focus-visible {
     flex: 1 1 auto;
     min-height: 0;
     flex-direction: column;
-    gap: 0.2rem;
-    padding-top: 0.8rem;
+    gap: 0.25rem;
+    padding-top: 0.75rem;
     overflow-y: auto;
     scrollbar-gutter: stable;
 }
 
 .admin-react-nav-label {
-    margin: 0.25rem 0.65rem 0.35rem;
+    margin: 0.25rem 0.625rem 0.375rem;
     color: var(--app-text-muted);
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: var(--app-font-caption);
+    font-weight: 700;
 }
 
 .admin-react-shell .nav-item {
     display: flex !important;
     align-items: center;
-    gap: 0.7rem;
+    gap: 0.75rem;
     min-height: 2.65rem;
-    padding: 0.55rem 0.7rem !important;
+    padding: 0.5rem 0.75rem !important;
     border: 0 !important;
-    border-radius: 0.75rem !important;
+    border-radius: var(--app-radius-md) !important;
     background: transparent !important;
     color: var(--app-text-muted) !important;
     cursor: pointer;
@@ -1558,13 +1539,13 @@ textarea:focus-visible {
 }
 
 .admin-react-shell .nav-item.active i {
-    color: var(--app-accent);
+    color: var(--app-accent-text);
 }
 
 .admin-react-shell .sidebar-footer {
     flex: 0 0 auto;
-    margin-top: 0.7rem;
-    padding-top: 0.7rem;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
     border-top: 1px solid var(--app-border);
 }
 
@@ -1582,7 +1563,7 @@ textarea:focus-visible {
     align-items: center;
     gap: 1rem;
     min-height: var(--app-topbar-height);
-    padding: 0 0.55rem;
+    padding: 0 0.5rem;
     border: 0 !important;
     background: transparent !important;
     color: var(--app-text);
@@ -1596,7 +1577,7 @@ textarea:focus-visible {
 .admin-react-topbar h1 {
     margin: 0;
     color: var(--app-text);
-    font-size: 1.25rem;
+    font-size: var(--app-font-title-lg);
     letter-spacing: -0.02em;
 }
 
@@ -1627,7 +1608,7 @@ textarea:focus-visible {
 .admin-react-top-actions {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.375rem;
 }
 
 .admin-react-content {
@@ -1652,7 +1633,7 @@ textarea:focus-visible {
     align-items: flex-end;
     justify-content: space-between;
     gap: 1rem;
-    padding: 1.2rem 0 1rem;
+    padding: 1.25rem 0 1rem;
 }
 
 .admin-react-view h1,
@@ -1663,12 +1644,12 @@ textarea:focus-visible {
 
 .admin-react-view > .view-header h1 {
     margin: 0;
-    font-size: clamp(1.45rem, 2.5vw, 2rem);
+    font-size: var(--app-font-display);
     letter-spacing: -0.035em;
 }
 
 .admin-react-view > .view-header p {
-    margin: 0.4rem 0 0;
+    margin: 0.375rem 0 0;
     color: var(--app-text-muted);
 }
 
@@ -1702,7 +1683,7 @@ textarea:focus-visible {
 
 .admin-react-table th,
 .admin-react-table td {
-    padding: 0.8rem 0.85rem;
+    padding: 0.75rem 0.875rem;
     border-bottom: 1px solid var(--app-border);
     color: inherit;
     text-align: left;
@@ -1712,7 +1693,7 @@ textarea:focus-visible {
 .admin-react-table thead th {
     background: var(--app-surface-soft);
     color: var(--app-text-muted);
-    font-size: 0.75rem;
+    font-size: var(--app-font-caption);
     font-weight: 800;
 }
 
@@ -1733,9 +1714,9 @@ textarea:focus-visible {
 .admin-react-form label,
 .admin-react-inline-label {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.375rem;
     color: var(--app-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--app-font-body);
 }
 
 .admin-react-select {
@@ -1747,12 +1728,12 @@ textarea:focus-visible {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.65rem;
+    gap: 0.625rem;
     width: 100%;
     min-height: 2.5rem;
-    padding: 0.45rem 0.7rem;
+    padding: 0.5rem 0.75rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.65rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-solid);
     color: var(--app-text);
     cursor: pointer;
@@ -1780,9 +1761,9 @@ textarea:focus-visible {
     min-width: 100%;
     max-height: 16rem;
     overflow: auto;
-    padding: 0.3rem;
+    padding: 0.25rem;
     border: 1px solid var(--app-border-strong);
-    border-radius: 0.75rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-solid);
     box-shadow: 0 1rem 2.4rem rgb(0 0 0 / 20%);
 }
@@ -1791,12 +1772,12 @@ textarea:focus-visible {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.8rem;
+    gap: 0.75rem;
     width: 100%;
     min-height: 2.2rem;
-    padding: 0.45rem 0.6rem;
+    padding: 0.5rem 0.625rem;
     border: 0;
-    border-radius: 0.5rem;
+    border-radius: var(--app-radius-sm);
     background: transparent;
     color: var(--app-text-muted);
     cursor: pointer;
@@ -1810,7 +1791,7 @@ textarea:focus-visible {
 .admin-react-select-list button.is-highlighted,
 .admin-react-select-list button.is-selected {
     background: var(--app-accent-soft);
-    color: var(--app-accent);
+    color: var(--app-accent-text);
     outline: 0;
 }
 
@@ -1820,9 +1801,9 @@ textarea:focus-visible {
 .admin-react-toolbar select,
 .admin-react-inline-label select {
     min-height: 2.5rem;
-    padding: 0.45rem 0.7rem;
+    padding: 0.5rem 0.75rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.65rem;
+    border-radius: var(--app-radius-md);
     outline: 0;
     background: var(--app-surface-solid);
     color: var(--app-text);
@@ -1857,14 +1838,14 @@ textarea:focus-visible {
 
 .admin-react-definition-list {
     display: grid;
-    gap: 0.7rem;
+    gap: 0.75rem;
 }
 
 .admin-react-definition-list > div {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    padding-bottom: 0.7rem;
+    padding-bottom: 0.75rem;
     border-bottom: 1px solid var(--app-border);
 }
 
@@ -1888,7 +1869,7 @@ textarea:focus-visible {
     place-items: center;
     width: 100%;
     height: 100dvh;
-    padding: 1.2rem;
+    padding: 1.25rem;
     background: radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--app-accent) 16%, transparent), transparent 28rem), var(--app-bg);
     color: var(--app-text);
 }
@@ -1908,40 +1889,40 @@ textarea:focus-visible {
 .admin-react-login .login-header {
     display: flex;
     align-items: center;
-    gap: 0.8rem;
+    gap: 0.75rem;
 }
 
 .admin-react-login .login-header .logo-icon {
     width: 3.25rem;
     height: 3.25rem;
-    border-radius: 0.95rem;
+    border-radius: var(--app-radius-lg);
 }
 
 .admin-react-login .login-header h1 {
     background: none !important;
     margin: 0;
     color: var(--app-text);
-    font-size: 1.65rem;
+    font-size: var(--app-font-display);
     -webkit-text-fill-color: var(--app-text) !important;
 }
 
 .admin-react-login .login-subtitle {
-    margin: 0.6rem 0 1.5rem;
+    margin: 0.625rem 0 1.5rem;
     color: var(--app-text-muted);
 }
 
 .admin-react-login-form {
     display: grid;
-    gap: 0.8rem;
+    gap: 0.75rem;
 }
 
 .admin-react-login-form input {
     box-sizing: border-box;
     width: 100%;
     min-height: 2.9rem;
-    padding: 0.6rem 0.75rem;
+    padding: 0.625rem 0.75rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-solid);
     color: var(--app-text);
     -webkit-text-fill-color: var(--app-text) !important;
@@ -1958,8 +1939,8 @@ textarea:focus-visible {
 }
 
 .admin-react-login-form input:focus-visible {
-    border-color: var(--app-accent);
-    outline: 1px solid var(--app-accent);
+    border-color: var(--app-accent-text);
+    outline: 2px solid var(--app-accent-text);
     outline-offset: -1px;
 }
 
@@ -1972,11 +1953,11 @@ textarea:focus-visible {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     min-height: 2.5rem;
-    padding: 0.55rem 0.85rem;
+    padding: 0.5rem 0.875rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-solid);
     color: var(--app-text-muted);
     cursor: pointer;
@@ -1990,7 +1971,7 @@ textarea:focus-visible {
 
 .admin-react-button-primary {
     border-color: transparent;
-    background: var(--app-accent) !important;
+    background: var(--app-accent-fill) !important;
     color: var(--app-on-accent) !important;
 }
 
@@ -2006,9 +1987,9 @@ textarea:focus-visible {
     right: 1.2rem;
     bottom: 1.2rem;
     max-width: min(28rem, calc(100vw - 2.4rem));
-    padding: 0.8rem 1rem;
+    padding: 0.75rem 1rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.8rem;
+    border-radius: var(--app-radius-lg);
     background: var(--app-surface-solid);
     color: var(--app-text);
     box-shadow: var(--app-shadow);
@@ -2023,7 +2004,7 @@ textarea:focus-visible {
 @media (max-width: 820px) {
     .admin-react-shell {
         display: block !important;
-        padding: 0.55rem;
+        padding: 0.5rem;
     }
 
     .admin-react-shell > .sidebar {
@@ -2031,7 +2012,7 @@ textarea:focus-visible {
         inset: 0.55rem auto 0.55rem 0.55rem;
         width: min(18rem, calc(100vw - 1.1rem)) !important;
         transform: translateX(calc(-100% - 1rem));
-        transition: transform var(--app-motion) ease;
+        transition: transform var(--app-motion) var(--app-motion-ease);
     }
 
     .admin-react-shell > .sidebar.active {
@@ -2046,7 +2027,7 @@ textarea:focus-visible {
         background: rgb(0 0 0 / 42%);
         opacity: 0;
         pointer-events: none;
-        transition: opacity var(--app-motion) ease;
+        transition: opacity var(--app-motion) var(--app-motion-ease);
     }
 
     .admin-react-shell .mobile-sidebar-overlay.active {
@@ -2067,12 +2048,12 @@ textarea:focus-visible {
 
 @media (max-width: 560px) {
     .admin-react-topbar {
-        gap: 0.45rem;
+        gap: 0.5rem;
         min-height: 4.2rem;
     }
 
     .admin-react-topbar h1 {
-        font-size: 1.05rem;
+        font-size: var(--app-font-title-md);
     }
 
     .admin-react-top-actions .react-player-button span,
@@ -2106,9 +2087,9 @@ textarea:focus-visible {
 .admin-react-storage-stat {
     display: flex;
     align-items: center;
-    gap: 0.9rem;
+    gap: 0.875rem;
     min-width: 0;
-    padding: 1rem 1.1rem;
+    padding: 1rem 1.125rem;
     border: 1px solid var(--app-border);
     border-radius: var(--app-radius-lg);
     background: var(--app-surface);
@@ -2121,27 +2102,27 @@ textarea:focus-visible {
     place-items: center;
     width: 2.8rem;
     height: 2.8rem;
-    border-radius: 0.9rem;
+    border-radius: var(--app-radius-lg);
     background: var(--app-accent-soft);
-    color: var(--app-accent);
-    font-size: 1.15rem;
+    color: var(--app-accent-text);
+    font-size: var(--app-font-title-lg);
 }
 
 .admin-react-storage-stat > div {
     display: grid;
     min-width: 0;
-    gap: 0.2rem;
+    gap: 0.25rem;
 }
 
 .admin-react-storage-stat > div > span,
 .admin-react-storage-stat small {
     color: var(--app-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
 }
 
 .admin-react-storage-stat strong {
     color: var(--app-text);
-    font-size: 1.25rem;
+    font-size: var(--app-font-title-lg);
     font-variant-numeric: tabular-nums;
 }
 
@@ -2166,10 +2147,10 @@ textarea:focus-visible {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.9rem;
+    gap: 0.875rem;
     min-width: 0;
     margin: 0 0 1rem;
-    padding-bottom: 0.9rem;
+    padding-bottom: 0.875rem;
     border-bottom: 1px solid var(--app-border);
 }
 
@@ -2178,7 +2159,7 @@ textarea:focus-visible {
     flex: 0 0 auto;
     margin: 0;
     color: var(--app-text);
-    font-size: 1rem;
+    font-size: var(--app-font-title-md);
     font-weight: 760;
     white-space: nowrap;
     letter-spacing: -0.015em;
@@ -2187,7 +2168,7 @@ textarea:focus-visible {
 .admin-react-shell .admin-react-stat {
     display: flex;
     align-items: center;
-    gap: 0.8rem;
+    gap: 0.75rem;
     min-width: 0;
     padding: 1rem;
     border: 1px solid var(--app-border);
@@ -2202,9 +2183,9 @@ textarea:focus-visible {
     place-items: center;
     width: 2.35rem;
     height: 2.35rem;
-    border-radius: 0.75rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-accent-soft);
-    color: var(--app-accent);
+    color: var(--app-accent-text);
 }
 
 .admin-react-shell .admin-react-stat p,
@@ -2214,30 +2195,30 @@ textarea:focus-visible {
 
 .admin-react-shell .admin-react-stat p {
     color: var(--app-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
 }
 
 .admin-react-shell .admin-react-stat strong {
     display: block;
-    margin-top: 0.2rem;
+    margin-top: 0.25rem;
     color: var(--app-text);
-    font-size: 1.3rem;
+    font-size: var(--app-font-title-lg);
     font-variant-numeric: tabular-nums;
 }
 
 .admin-react-shell .admin-react-button {
     min-height: 2.25rem;
-    padding: 0.42rem 0.72rem;
-    border-radius: 0.62rem;
-    font-size: 0.82rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: var(--app-radius-md);
+    font-size: var(--app-font-body);
     font-weight: 680;
     line-height: 1.2;
     transition:
-        color var(--app-motion-fast) ease,
-        background-color var(--app-motion-fast) ease,
-        border-color var(--app-motion-fast) ease,
-        box-shadow var(--app-motion-fast) ease,
-        transform var(--app-motion-fast) ease;
+        color var(--app-motion-fast) var(--app-motion-ease),
+        background-color var(--app-motion-fast) var(--app-motion-ease),
+        border-color var(--app-motion-fast) var(--app-motion-ease),
+        box-shadow var(--app-motion-fast) var(--app-motion-ease),
+        transform var(--app-motion-fast) var(--app-motion-ease);
 }
 
 .admin-react-shell .admin-react-button:hover:not(:disabled) {
@@ -2249,7 +2230,7 @@ textarea:focus-visible {
     min-width: 2rem;
     min-height: 2rem;
     padding: 0;
-    border-radius: 0.55rem;
+    border-radius: var(--app-radius-md);
 }
 
 .admin-react-shell .admin-react-toolbar {
@@ -2272,13 +2253,13 @@ textarea:focus-visible {
 .admin-data-search {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
     min-width: 10rem;
     flex: 1 1 18rem;
     min-height: 2.35rem;
-    padding: 0 0.7rem;
+    padding: 0 0.75rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.68rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-solid);
     color: var(--app-text-dim);
 }
@@ -2303,7 +2284,7 @@ textarea:focus-visible {
 .admin-data-song-cell {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.625rem;
     min-width: 0;
     text-align: left;
 }
@@ -2312,7 +2293,7 @@ textarea:focus-visible {
     flex: 0 0 2.75rem;
     width: 2.75rem;
     height: 2.75rem;
-    border-radius: 0.52rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-soft);
     object-fit: cover;
 }
@@ -2320,7 +2301,7 @@ textarea:focus-visible {
 .admin-data-song-cell span {
     display: grid;
     min-width: 0;
-    gap: 0.18rem;
+    gap: 0.125rem;
 }
 
 .admin-data-song-cell strong,
@@ -2332,7 +2313,7 @@ textarea:focus-visible {
 
 .admin-data-song-cell strong {
     color: var(--app-text);
-    font-size: 0.8rem;
+    font-size: var(--app-font-caption);
     font-weight: 720;
 }
 
@@ -2355,23 +2336,23 @@ textarea:focus-visible {
     display: inline-flex;
     width: fit-content;
     gap: 0.25rem;
-    margin-bottom: 0.8rem;
-    padding: 0.2rem;
+    margin-bottom: 0.75rem;
+    padding: 0.25rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.68rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-soft);
 }
 
 .admin-react-shell .admin-storage-tabs button {
     min-height: 2.15rem;
-    padding: 0.38rem 0.75rem;
+    padding: 0.375rem 0.75rem;
     border: 0;
-    border-radius: 0.52rem;
+    border-radius: var(--app-radius-md);
     background: transparent;
     color: var(--app-text-muted);
     cursor: pointer;
     font: inherit;
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
     font-weight: 700;
 }
 
@@ -2386,8 +2367,8 @@ textarea:focus-visible {
 .admin-react-shell .admin-storage-toolbar {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
-    margin-bottom: 0.7rem;
+    gap: 0.625rem;
+    margin-bottom: 0.75rem;
 }
 
 .admin-react-shell .admin-storage-toolbar .admin-data-search {
@@ -2402,15 +2383,15 @@ textarea:focus-visible {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 0.45rem 0.7rem;
-    margin: 0.2rem 0 0.7rem;
+    gap: 0.5rem 0.75rem;
+    margin: 0.25rem 0 0.75rem;
     color: var(--app-text-muted);
-    font-size: 0.75rem;
+    font-size: var(--app-font-caption);
 }
 
 .admin-react-shell .admin-storage-summary strong {
     color: var(--app-text);
-    font-size: 1rem;
+    font-size: var(--app-font-title-md);
     font-variant-numeric: tabular-nums;
 }
 
@@ -2435,9 +2416,9 @@ textarea:focus-visible {
 
 .admin-react-shell .admin-storage-table th,
 .admin-react-shell .admin-storage-table td {
-    padding: 0.52rem 0.62rem;
+    padding: 0.5rem 0.625rem;
     color: var(--app-text-muted);
-    font-size: 0.76rem;
+    font-size: var(--app-font-caption);
 }
 
 .admin-react-shell .admin-storage-table tbody th {
@@ -2478,30 +2459,30 @@ textarea:focus-visible {
 .admin-config-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.85rem 1rem;
+    gap: 0.875rem 1rem;
 }
 
 .admin-config-grid-single {
     max-width: 22rem;
-    margin-top: 0.9rem;
+    margin-top: 0.875rem;
 }
 
 .admin-config-field {
     display: grid;
     align-content: start;
-    gap: 0.4rem;
+    gap: 0.375rem;
     min-width: 0;
     color: var(--app-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
     font-weight: 650;
 }
 
 .admin-config-field input {
     width: 100%;
     min-height: 2.35rem;
-    padding: 0.45rem 0.68rem;
+    padding: 0.5rem 0.625rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.62rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-solid);
     color: var(--app-text);
     outline: 0;
@@ -2515,7 +2496,7 @@ textarea:focus-visible {
 .admin-config-field > small,
 .admin-config-toggle small {
     color: var(--app-text-muted);
-    font-size: 0.7rem;
+    font-size: var(--app-font-micro);
     font-weight: 500;
     line-height: 1.45;
 }
@@ -2529,11 +2510,11 @@ textarea:focus-visible {
 .admin-config-toggle {
     display: flex;
     align-items: flex-start;
-    gap: 0.55rem;
+    gap: 0.5rem;
     min-width: 0;
-    padding: 0.65rem 0.7rem;
+    padding: 0.625rem 0.75rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.68rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-soft);
     color: var(--app-text);
     cursor: pointer;
@@ -2545,25 +2526,25 @@ textarea:focus-visible {
 
 .admin-config-toggle input {
     flex: 0 0 auto;
-    margin-top: 0.16rem;
+    margin-top: 0.125rem;
     accent-color: var(--app-accent);
 }
 
 .admin-config-toggle > span {
     display: grid;
     min-width: 0;
-    gap: 0.2rem;
+    gap: 0.25rem;
 }
 
 .admin-config-toggle strong {
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
     font-weight: 700;
 }
 
 .admin-config-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 0.55rem;
+    gap: 0.5rem;
 }
 
 @media (max-width: 620px) {
@@ -2593,7 +2574,7 @@ textarea:focus-visible {
 }
 
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-    outline: 1px solid var(--app-accent) !important;
+    outline: 2px solid var(--app-accent-text) !important;
     outline-offset: -1px !important;
     border-color: var(--app-border) !important;
     box-shadow: inset 0 0 0 1px var(--app-accent) !important;
@@ -2606,7 +2587,7 @@ textarea:focus-visible {
 
 @media (forced-colors: active) {
     :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-        outline: 1px solid Highlight !important;
+        outline: 2px solid Highlight !important;
         box-shadow: none !important;
     }
 }
@@ -2619,7 +2600,7 @@ textarea:focus-visible {
 }
 
 :where(input, select, textarea):focus-visible {
-    outline: 1px solid var(--app-accent) !important;
+    outline: 2px solid var(--app-accent-text) !important;
     outline-offset: -1px !important;
     border-color: var(--app-border) !important;
     box-shadow: inset 0 0 0 1px var(--app-accent) !important;
@@ -2655,7 +2636,7 @@ textarea:focus-visible {
 
 @media (forced-colors: active) {
     :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-        outline: 1px solid Highlight !important;
+        outline: 2px solid Highlight !important;
         outline-offset: -1px !important;
         box-shadow: none !important;
     }
@@ -2663,18 +2644,18 @@ textarea:focus-visible {
 
 /* Compact admin workspaces: keep controls in one calm, useful toolbar. */
 .admin-react-shell .admin-react-panel {
-    padding: 1rem 1.1rem;
+    padding: 1rem 1.125rem;
     border-radius: var(--app-radius-lg);
 }
 
 .admin-react-shell .admin-react-panel-header {
     min-height: 2.5rem;
     margin-bottom: 0.75rem;
-    padding-bottom: 0.65rem;
+    padding-bottom: 0.625rem;
 }
 
 .admin-react-shell .admin-react-panel-header h2 {
-    font-size: 0.95rem;
+    font-size: var(--app-font-title-md);
 }
 
 .admin-react-shell .admin-react-panel-header > .admin-react-toolbar {
@@ -2693,12 +2674,12 @@ textarea:focus-visible {
 .admin-react-shell .admin-data-search {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
     min-width: 0;
     min-height: 2.45rem;
-    padding: 0 0.7rem;
+    padding: 0 0.75rem;
     border: 1px solid var(--app-border);
-    border-radius: 999px;
+    border-radius: 9999px;
     background: var(--app-surface-solid);
     color: var(--app-text-dim);
 }
@@ -2727,7 +2708,7 @@ textarea:focus-visible {
 
 .admin-users-toolbar {
     width: min(100%, 27rem);
-    gap: 0.45rem;
+    gap: 0.5rem;
 }
 
 .admin-users-toolbar .admin-react-search-field {
@@ -2737,12 +2718,12 @@ textarea:focus-visible {
 .admin-users-panel .admin-react-batch-bar,
 .admin-storage-panel .admin-react-batch-bar {
     min-height: 2.35rem;
-    margin-bottom: 0.65rem;
-    padding: 0.45rem 0.6rem;
+    margin-bottom: 0.625rem;
+    padding: 0.5rem 0.625rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.65rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-soft);
-    font-size: 0.74rem;
+    font-size: var(--app-font-caption);
 }
 
 .admin-users-panel .admin-react-table {
@@ -2751,25 +2732,25 @@ textarea:focus-visible {
 
 .admin-users-panel .admin-react-table th,
 .admin-users-panel .admin-react-table td {
-    padding: 0.62rem 0.7rem;
+    padding: 0.625rem 0.75rem;
 }
 
 .admin-users-panel .admin-react-table thead th {
     height: 2.35rem;
-    padding-block: 0.45rem;
+    padding-block: 0.5rem;
     line-height: 1.2;
 }
 
 .admin-users-panel .admin-react-row-actions .admin-react-button {
     min-height: 2rem;
-    padding: 0.35rem 0.6rem;
-    font-size: 0.76rem;
+    padding: 0.375rem 0.625rem;
+    font-size: var(--app-font-caption);
 }
 
 .admin-storage-panel .admin-react-panel-header .admin-react-inline-label {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     color: var(--app-text-muted);
     white-space: nowrap;
 }
@@ -2783,10 +2764,10 @@ textarea:focus-visible {
     grid-template-columns: minmax(0, 1fr) minmax(9rem, 10rem);
     gap: 0.5rem;
     align-items: center;
-    margin-bottom: 0.65rem;
-    padding: 0.35rem;
+    margin-bottom: 0.625rem;
+    padding: 0.375rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.75rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-soft);
 }
 
@@ -2802,18 +2783,18 @@ textarea:focus-visible {
 }
 
 .admin-react-shell .admin-storage-summary {
-    margin: 0.15rem 0.2rem 0.65rem;
-    padding: 0.15rem 0;
+    margin: 0.125rem 0.25rem 0.625rem;
+    padding: 0.125rem 0;
 }
 
 .admin-react-storage-summary {
-    gap: 0.7rem;
-    margin: 0.8rem 0;
+    gap: 0.75rem;
+    margin: 0.75rem 0;
 }
 
 .admin-react-storage-stat {
-    padding: 0.8rem 0.9rem;
-    border-radius: 0.85rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: var(--app-radius-lg);
 }
 
 @media (max-width: 720px) {
@@ -2832,7 +2813,7 @@ textarea:focus-visible {
 
 @media (max-width: 620px) {
     .admin-react-shell .admin-react-panel {
-        padding: 0.85rem;
+        padding: 0.875rem;
     }
 
     .admin-react-shell .admin-react-panel-header > .admin-react-toolbar {
@@ -3032,9 +3013,9 @@ textarea:focus-visible {
     display: grid !important;
     grid-template-columns: 1.25rem minmax(0, 1fr);
     align-items: center;
-    column-gap: 0.72rem;
+    column-gap: 0.75rem;
     min-block-size: 2.65rem;
-    padding-inline: 0.7rem !important;
+    padding-inline: 0.75rem !important;
 }
 
 .admin-react-nav-icon {
@@ -3060,21 +3041,21 @@ textarea:focus-visible {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     min-block-size: 2rem;
-    padding: 0.42rem 0.68rem;
+    padding: 0.375rem 0.625rem;
     border: 0;
-    border-radius: 999px;
+    border-radius: 9999px;
     background: color-mix(in srgb, var(--app-surface-solid) 58%, transparent);
     color: var(--app-text);
     box-shadow: 0 0.45rem 1.2rem rgb(0 0 0 / 12%);
-    -webkit-backdrop-filter: blur(14px) saturate(115%);
-    backdrop-filter: blur(14px) saturate(115%);
+    -webkit-backdrop-filter: blur(12px) saturate(115%);
+    backdrop-filter: blur(12px) saturate(115%);
     opacity: 0;
     transform: translateY(4px);
     transition:
-        opacity var(--app-motion-fast, 140ms) ease,
-        transform var(--app-motion-fast, 140ms) ease;
+        opacity var(--app-motion-fast) var(--app-motion-ease),
+        transform var(--app-motion-fast, 140ms) var(--app-motion-ease);
 }
 
 .admin-react-toast.is-visible {
@@ -3087,14 +3068,14 @@ textarea:focus-visible {
 }
 .admin-react-toast > .fas {
     color: var(--app-text-muted);
-    font-size: 0.72rem;
+    font-size: var(--app-font-caption);
 }
 .admin-react-toast > span {
     max-inline-size: min(24rem, calc(100vw - 4rem));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.75rem;
+    font-size: var(--app-font-caption);
     line-height: 1.25;
 }
 
@@ -3113,20 +3094,20 @@ textarea:focus-visible {
 .admin-custom-source-hint {
     margin: -0.25rem 0 1rem;
     color: var(--app-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
 }
 
 .admin-custom-source-forms {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem;
+    gap: 0.75rem;
 }
 
 .admin-custom-source-form {
     display: grid;
-    gap: 0.55rem;
+    gap: 0.5rem;
     min-inline-size: 0;
-    padding: 0.8rem;
+    padding: 0.75rem;
     border: 1px solid color-mix(in srgb, var(--app-border) 72%, transparent);
     border-radius: var(--app-radius-md);
     background: color-mix(in srgb, var(--app-surface-soft) 65%, transparent);
@@ -3134,21 +3115,21 @@ textarea:focus-visible {
 
 .admin-custom-source-form > div:first-child {
     display: grid;
-    gap: 0.18rem;
+    gap: 0.125rem;
 }
 
 .admin-custom-source-form strong {
-    font-size: 0.82rem;
+    font-size: var(--app-font-body);
 }
 .admin-custom-source-form small {
     color: var(--app-text-muted);
-    font-size: 0.72rem;
+    font-size: var(--app-font-caption);
 }
 .admin-custom-source-input-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
 }
 .admin-custom-source-input-row input {
     min-inline-size: 0;
@@ -3157,13 +3138,13 @@ textarea:focus-visible {
     box-sizing: border-box;
     width: 100%;
     min-height: 2.5rem;
-    padding: 0.45rem 0.65rem;
+    padding: 0.5rem 0.625rem;
     border: 1px solid var(--app-border);
     border-radius: var(--app-radius-sm);
     background: var(--app-surface-solid);
     color: var(--app-text-muted);
     font: inherit;
-    font-size: 0.76rem;
+    font-size: var(--app-font-caption);
 }
 .admin-custom-source-url-input:hover {
     border-color: var(--app-accent);
@@ -3185,7 +3166,7 @@ textarea:focus-visible {
 }
 .admin-custom-source-count {
     color: var(--app-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
 }
 .admin-custom-source-table-wrap {
     max-inline-size: 100%;
@@ -3199,10 +3180,10 @@ textarea:focus-visible {
 }
 .admin-custom-source-table th,
 .admin-custom-source-table td {
-    padding: 0.72rem 0.6rem;
+    padding: 0.75rem 0.625rem;
     border-bottom: 1px solid color-mix(in srgb, var(--app-border) 72%, transparent);
     color: var(--app-text-muted);
-    font-size: 0.76rem;
+    font-size: var(--app-font-caption);
     text-align: left;
     vertical-align: middle;
 }
@@ -3227,7 +3208,7 @@ textarea:focus-visible {
     width: 26%;
 }
 .admin-custom-source-table tbody tr {
-    transition: background var(--app-motion-fast) ease;
+    transition: background var(--app-motion-fast) var(--app-motion-ease);
 }
 .admin-custom-source-table tbody tr:hover {
     background: color-mix(in srgb, var(--app-accent) 5%, transparent);
@@ -3235,13 +3216,13 @@ textarea:focus-visible {
 .admin-custom-source-name {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
     min-inline-size: 0;
 }
 .admin-custom-source-name > span:last-child {
     display: grid;
     min-inline-size: 0;
-    gap: 0.15rem;
+    gap: 0.125rem;
 }
 .admin-custom-source-name strong {
     overflow: hidden;
@@ -3250,7 +3231,7 @@ textarea:focus-visible {
 }
 .admin-custom-source-name small {
     color: var(--app-text-muted);
-    font-size: 0.7rem;
+    font-size: var(--app-font-micro);
     font-weight: 400;
 }
 .admin-custom-source-icon {
@@ -3259,14 +3240,14 @@ textarea:focus-visible {
     place-items: center;
     inline-size: 1.9rem;
     block-size: 1.9rem;
-    border-radius: 0.55rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-accent-soft);
-    color: var(--app-accent);
+    color: var(--app-accent-text);
 }
 .admin-custom-source-error {
-    margin: 0.4rem 0 0 4.3rem;
+    margin: 0.375rem 0 0 4.25rem;
     color: var(--app-danger, #b23a4b);
-    font-size: 0.7rem;
+    font-size: var(--app-font-micro);
     font-weight: 500;
 }
 .admin-custom-source-drag-handle {
@@ -3277,7 +3258,7 @@ textarea:focus-visible {
     height: 2.25rem;
     padding: 0;
     border: 0;
-    border-radius: 0.4rem;
+    border-radius: var(--app-radius-sm);
     background: transparent;
     color: var(--app-text-dim);
     cursor: grab;
@@ -3287,7 +3268,7 @@ textarea:focus-visible {
     cursor: grabbing;
 }
 .admin-custom-source-drag-handle:hover {
-    color: var(--app-accent);
+    color: var(--app-accent-text);
     background: var(--app-surface-soft);
 }
 .admin-react-shell .admin-custom-source-drag-handle:focus-visible {
@@ -3297,8 +3278,8 @@ textarea:focus-visible {
 }
 .admin-custom-source-table tbody tr {
     transition:
-        background var(--app-motion-fast) ease,
-        opacity var(--app-motion-fast) ease;
+        background var(--app-motion-fast) var(--app-motion-ease),
+        opacity var(--app-motion-fast) var(--app-motion-ease);
 }
 .admin-custom-source-table tbody tr.is-dragging {
     opacity: 0.42;
@@ -3313,20 +3294,20 @@ textarea:focus-visible {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.25rem;
     white-space: nowrap;
 }
 .admin-custom-source-table .admin-react-row-actions .admin-react-button {
     flex: 0 0 auto;
     min-block-size: 1.95rem;
-    padding: 0.35rem 0.55rem;
-    font-size: 0.7rem;
+    padding: 0.375rem 0.5rem;
+    font-size: var(--app-font-micro);
 }
 .admin-custom-source-transfer-field {
     display: grid;
-    gap: 0.45rem;
+    gap: 0.5rem;
     color: var(--app-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--app-font-caption);
 }
 
 @media (max-width: 820px) {
@@ -3412,7 +3393,7 @@ textarea:focus-visible {
     grid-template-columns: auto minmax(18rem, 1fr);
     align-items: center;
     width: 100%;
-    gap: 0.45rem;
+    gap: 0.5rem;
 }
 
 .admin-backup-upload {
@@ -3420,7 +3401,7 @@ textarea:focus-visible {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.375rem;
 }
 
 .admin-backup-upload input[type="password"] {
@@ -3431,39 +3412,45 @@ textarea:focus-visible {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.55rem;
+    gap: 0.5rem;
 }
 
 .admin-database-summary {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.9rem;
+    gap: 0.875rem;
     margin-right: auto;
     color: var(--app-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--app-font-caption);
 }
 
 .admin-react-file-picker {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     min-width: 0;
     min-height: 2.5rem;
-    padding: 0.45rem 0.65rem;
+    padding: 0.5rem 0.625rem;
     overflow: hidden;
     border: 1px solid var(--app-border);
     border-radius: var(--app-radius-sm);
     background: var(--app-surface-solid);
     color: var(--app-text-muted);
     cursor: pointer;
-    font-size: 0.76rem;
+    font-size: var(--app-font-caption);
 }
 
 .admin-react-file-picker:hover,
 .admin-react-file-picker:focus-within {
     border-color: var(--app-accent);
+    color: var(--app-text);
+}
+.admin-react-file-picker.is-file-drag {
+    border-color: var(--app-accent);
+    border-style: dashed;
+    background: var(--app-accent-soft);
     color: var(--app-text);
 }
 
@@ -3474,7 +3461,7 @@ textarea:focus-visible {
 
 .admin-react-file-picker > .fas {
     flex: 0 0 auto;
-    color: var(--app-accent);
+    color: var(--app-accent-text);
 }
 
 .admin-react-file-input {
@@ -3517,7 +3504,7 @@ textarea:focus-visible {
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
 }
 
 .admin-react-shell .admin-data-song-content img {
@@ -3529,7 +3516,7 @@ textarea:focus-visible {
 .admin-react-shell .admin-data-song-content > span {
     display: grid;
     min-width: 0;
-    gap: 0.18rem;
+    gap: 0.125rem;
 }
 
 .admin-react-shell .admin-data-song-content strong {
@@ -3551,9 +3538,9 @@ textarea:focus-visible {
     box-sizing: border-box;
     min-height: 2.75rem;
     height: 2.75rem;
-    padding: 0 0.85rem;
+    padding: 0 0.875rem;
     border: 1px solid var(--app-border) !important;
-    border-radius: 999px;
+    border-radius: 9999px;
     background: color-mix(in srgb, var(--app-surface-solid) 72%, transparent) !important;
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
     color: var(--app-text-muted);
@@ -3600,10 +3587,10 @@ body:has(.admin-react-login) {
     width: 15.25rem;
     min-width: 15.25rem;
     height: calc(100svh - 2.5rem);
-    padding: 1.1rem 0.75rem 0.85rem;
+    padding: 1.125rem 0.75rem 0.875rem;
     gap: 1rem;
     border: 1px solid var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 1.15rem;
+    border-radius: var(--app-radius-xl);
     background: var(--app-sidebar, #f5f5f7);
     box-shadow: none;
     backdrop-filter: none;
@@ -3611,57 +3598,55 @@ body:has(.admin-react-login) {
 }
 .admin-react-shell .sidebar-header {
     justify-content: flex-start;
-    padding: 0.15rem 0.55rem 1rem;
+    padding: 0.125rem 0.5rem 1rem;
     border-bottom-color: var(--app-border, rgba(32, 28, 48, 0.11));
 }
 .admin-react-shell .sidebar-header .sidebar-brand {
     justify-content: flex-start;
-    gap: 0.65rem;
+    gap: 0.625rem;
 }
 .admin-react-shell .sidebar-header .logo-icon {
     width: 2.1rem;
     height: 2.1rem;
     margin: 0;
-    border-radius: 0.65rem;
+    border-radius: var(--app-radius-md);
     box-shadow: none;
 }
 .admin-react-shell .sidebar-header h2 {
     color: var(--app-text, #1c1927);
-    font-size: 1.08rem;
+    font-size: var(--app-font-title-md);
     letter-spacing: -0.025em;
 }
 .admin-react-shell .sidebar-nav {
-    gap: 0.85rem;
-    padding: 0.1rem 0.1rem 0.4rem;
+    gap: 0.875rem;
+    padding: 0.125rem 0.125rem 0.375rem;
 }
 .admin-react-nav-group {
     display: grid;
-    gap: 0.18rem;
+    gap: 0.125rem;
 }
 .admin-react-nav-label {
-    padding: 0.25rem 0.72rem 0.28rem;
-    color: var(--app-text-muted, #9d98a9);
-    font-size: 0.68rem;
-    font-weight: 750;
-    letter-spacing: 0.075em;
-    text-transform: uppercase;
+    padding: 0.25rem 0.75rem 0.25rem;
+    color: var(--app-text-muted);
+    font-size: var(--app-font-caption);
+    font-weight: 700;
 }
 .admin-react-shell .sidebar-nav .nav-item {
     display: flex;
     align-items: center;
     min-height: 2.55rem;
-    padding: 0.48rem 0.68rem;
-    gap: 0.7rem;
+    padding: 0.5rem 0.625rem;
+    gap: 0.75rem;
     border: 0;
-    border-radius: 0.72rem;
+    border-radius: var(--app-radius-md);
     background: transparent;
     color: var(--app-text-muted, #6d6879);
-    font-size: 0.86rem;
+    font-size: var(--app-font-body);
     font-weight: 570;
     transition:
-        color var(--app-motion-fast, 140ms) ease,
-        background-color var(--app-motion-fast, 140ms) ease,
-        transform var(--app-motion-fast, 140ms) ease;
+        color var(--app-motion-fast) var(--app-motion-ease),
+        background-color var(--app-motion-fast, 140ms) var(--app-motion-ease),
+        transform var(--app-motion-fast, 140ms) var(--app-motion-ease);
 }
 .admin-react-shell .sidebar-nav .nav-item:hover {
     transform: translateX(2px);
@@ -3682,7 +3667,7 @@ body:has(.admin-react-login) {
     text-align: center;
 }
 .admin-react-shell .sidebar-footer {
-    padding: 0.7rem 0.15rem 0;
+    padding: 0.75rem 0.125rem 0;
     border-top: 1px solid var(--app-border, rgba(32, 28, 48, 0.11));
 }
 .admin-react-shell .sidebar-footer .admin-react-button {
@@ -3697,7 +3682,7 @@ body:has(.admin-react-login) {
     color: var(--app-text, #1c1927);
 }
 .admin-react-main {
-    gap: 0.8rem;
+    gap: 0.75rem;
     max-width: 100%;
 }
 .admin-react-topbar {
@@ -3705,28 +3690,28 @@ body:has(.admin-react-login) {
     inset-block-start: 1.25rem;
     z-index: 20;
     min-height: 4.45rem;
-    padding: 0.6rem 0.9rem 0.6rem 1.25rem;
+    padding: 0.625rem 0.875rem 0.625rem 1.25rem;
     gap: 1rem;
     border: 1px solid var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 1.05rem;
+    border-radius: var(--app-radius-xl);
     background: color-mix(in srgb, var(--app-surface) 86%, transparent);
     box-shadow: 0 0.3rem 1.2rem color-mix(in srgb, var(--app-text) 4%, transparent);
-    backdrop-filter: blur(22px) saturate(1.35);
-    -webkit-backdrop-filter: blur(22px) saturate(1.35);
+    backdrop-filter: blur(12px) saturate(1.35);
+    -webkit-backdrop-filter: blur(12px) saturate(1.35);
 }
 .admin-react-topbar h1 {
     color: var(--app-text, #1c1927);
-    font-size: 1.15rem;
+    font-size: var(--app-font-title-lg);
     font-weight: 720;
     letter-spacing: -0.025em;
 }
 .admin-react-top-actions {
-    gap: 0.3rem;
+    gap: 0.25rem;
 }
 .admin-react-icon-button,
 .admin-react-menu-button {
     color: var(--app-text-muted, #6d6879);
-    border-radius: 0.75rem;
+    border-radius: var(--app-radius-md);
 }
 .admin-react-icon-button:hover,
 .admin-react-menu-button:hover {
@@ -3737,15 +3722,15 @@ body:has(.admin-react-login) {
     padding: 0 0 2.5rem;
 }
 .admin-react-view {
-    padding: 0.55rem 0 1rem;
+    padding: 0.5rem 0 1rem;
 }
 .admin-react-view > .view-header {
-    padding: 0 0 1.1rem;
+    padding: 0 0 1.125rem;
     border-bottom: 1px solid var(--app-border, rgba(32, 28, 48, 0.11));
 }
 .admin-react-view > .view-header h1 {
     color: var(--app-text, #1c1927);
-    font-size: 1.6rem;
+    font-size: var(--app-font-display);
     letter-spacing: -0.035em;
 }
 .admin-react-view > .view-header p {
@@ -3753,31 +3738,31 @@ body:has(.admin-react-login) {
 }
 .admin-react-button {
     min-height: 2.55rem;
-    padding: 0.62rem 0.95rem;
+    padding: 0.625rem 1rem;
     border-color: var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 0.75rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-solid, #fff);
     color: var(--app-text, #1c1927);
-    font-size: 0.84rem;
+    font-size: var(--app-font-body);
     font-weight: 650;
     transition:
-        color var(--app-motion-fast, 140ms) ease,
-        background-color var(--app-motion-fast, 140ms) ease,
-        border-color var(--app-motion-fast, 140ms) ease,
-        transform var(--app-motion-fast, 140ms) ease;
+        color var(--app-motion-fast) var(--app-motion-ease),
+        background-color var(--app-motion-fast, 140ms) var(--app-motion-ease),
+        border-color var(--app-motion-fast, 140ms) var(--app-motion-ease),
+        transform var(--app-motion-fast, 140ms) var(--app-motion-ease);
 }
 .admin-react-button:hover:not(:disabled) {
     transform: translateY(-1px);
     border-color: color-mix(in srgb, var(--app-accent) 40%, var(--app-border));
 }
 .admin-react-button-primary {
-    background: var(--app-accent, #fa243c);
+    background: var(--app-accent-fill);
     color: #fff;
-    border-color: var(--app-accent, #fa243c);
+    border-color: var(--app-accent-fill);
     box-shadow: 0 0.22rem 0.7rem color-mix(in srgb, var(--app-accent) 22%, transparent);
 }
 .admin-react-button-primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--app-accent) 88%, #000);
+    background: color-mix(in srgb, var(--app-accent-fill) 88%, #000);
 }
 .admin-react-button-danger {
     color: var(--accent-error);
@@ -3785,20 +3770,20 @@ body:has(.admin-react-login) {
     border-color: color-mix(in srgb, var(--accent-error) 20%, var(--app-border));
 }
 .admin-react-stats-grid {
-    gap: 0.8rem;
-    margin-bottom: 0.8rem;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
 }
 .admin-react-stat,
 .admin-react-panel,
 .admin-react-storage-stat {
     border: 1px solid var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 1rem;
+    border-radius: var(--app-radius-lg);
     background: var(--app-surface, rgba(255, 255, 255, 0.82));
     box-shadow: 0 0.3rem 1.1rem color-mix(in srgb, var(--app-text) 4%, transparent);
 }
 .admin-react-stat {
-    padding: 1.05rem;
-    gap: 0.8rem;
+    padding: 1rem;
+    gap: 0.75rem;
 }
 .admin-react-stat-icon,
 .admin-react-storage-icon {
@@ -3815,44 +3800,44 @@ body:has(.admin-react-login) {
     letter-spacing: -0.02em;
 }
 .admin-react-storage-summary {
-    gap: 0.8rem;
-    margin-bottom: 0.8rem;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
 }
 .admin-react-storage-stat {
-    padding: 0.9rem 1rem;
+    padding: 0.875rem 1rem;
 }
 .admin-react-storage-stat strong {
     color: var(--app-text, #1c1927);
 }
 .admin-react-two-column {
-    gap: 0.8rem;
+    gap: 0.75rem;
 }
 .admin-react-panel {
-    padding: 1.1rem;
-    margin-bottom: 0.8rem;
+    padding: 1.125rem;
+    margin-bottom: 0.75rem;
 }
 .admin-react-panel-header {
     gap: 0.75rem;
-    margin-bottom: 0.9rem;
+    margin-bottom: 0.875rem;
 }
 .admin-react-panel-header h2 {
     color: var(--app-text, #1c1927);
-    font-size: 1rem;
+    font-size: var(--app-font-title-md);
     font-weight: 720;
     letter-spacing: -0.018em;
 }
 .admin-react-definition-list {
-    gap: 0.55rem;
+    gap: 0.5rem;
 }
 .admin-react-definition-list div {
     background: var(--app-surface-soft, #f0eff5);
-    border-radius: 0.72rem;
+    border-radius: var(--app-radius-md);
 }
 .admin-react-definition-list dd {
     color: var(--app-text, #1c1927);
 }
 .admin-react-quick-actions {
-    gap: 0.55rem;
+    gap: 0.5rem;
 }
 .admin-react-batch-bar {
     background: var(--app-surface-soft, #f0eff5);
@@ -3860,7 +3845,7 @@ body:has(.admin-react-login) {
 }
 .admin-react-table-wrap {
     border-color: var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 0.85rem;
+    border-radius: var(--app-radius-lg);
     background: var(--app-surface-solid, #fff);
 }
 .admin-react-table th,
@@ -3882,7 +3867,7 @@ body:has(.admin-react-login) {
 .admin-react-inline-label select {
     min-height: 2.65rem;
     border-color: var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 0.7rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-solid, #fff);
     color: var(--app-text, #1c1927);
 }
@@ -3893,7 +3878,7 @@ body:has(.admin-react-login) {
 }
 .admin-react-dialog {
     border: 1px solid var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 1.1rem;
+    border-radius: var(--app-radius-xl);
     background: var(--app-surface-solid, #fff);
     color: var(--app-text, #1c1927);
 }
@@ -3913,7 +3898,7 @@ body:has(.admin-react-login) {
 }
 .admin-react-login .login-box {
     border: 1px solid var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 1.25rem;
+    border-radius: var(--app-radius-xl);
     background: var(--app-surface, rgba(255, 255, 255, 0.82));
     box-shadow: var(--app-shadow-soft, 0 0.7rem 2rem rgba(31, 25, 48, 0.08));
 }
@@ -3927,12 +3912,12 @@ body:has(.admin-react-login) {
 }
 .admin-react-login .login-box input {
     border-color: var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 0.75rem;
+    border-radius: var(--app-radius-md);
     background: var(--app-surface-soft, #f0eff5);
 }
 .admin-react-toast {
     border: 1px solid var(--app-border, rgba(32, 28, 48, 0.11));
-    border-radius: 0.85rem;
+    border-radius: var(--app-radius-lg);
     background: var(--app-surface-solid, #fff);
     color: var(--app-text, #1c1927);
     box-shadow: var(--app-shadow-soft, 0 0.7rem 2rem rgba(31, 25, 48, 0.08));
@@ -3951,7 +3936,7 @@ body:has(.admin-react-login) {
         inset: 0.75rem auto 0.75rem 0.75rem;
         height: calc(100vh - 1.5rem);
         transform: translateX(calc(-100% - 1.5rem));
-        transition: transform 0.24s ease;
+        transition: transform var(--app-motion) var(--app-motion-ease);
     }
     .admin-react-shell > .sidebar.active {
         transform: translateX(0);
@@ -3968,10 +3953,10 @@ body:has(.admin-react-login) {
     }
     .admin-react-top-actions .admin-react-button {
         font-size: 0;
-        padding-inline: 0.6rem;
+        padding-inline: 0.625rem;
     }
     .admin-react-top-actions .admin-react-button i {
-        font-size: 0.95rem;
+        font-size: var(--app-font-title-md);
     }
     .admin-react-stats-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3989,8 +3974,8 @@ body:has(.admin-react-login) {
 
 @media (max-width: 1100px) {
     .admin-react-shell {
-        gap: 0.85rem;
-        padding: 0.85rem;
+        gap: 0.875rem;
+        padding: 0.875rem;
     }
     .admin-react-shell > .sidebar {
         width: 14.25rem;
@@ -4006,8 +3991,8 @@ body:has(.admin-react-login) {
 @media (max-width: 900px) {
     .admin-react-shell {
         display: flex;
-        gap: 0.65rem;
-        padding: 0.65rem;
+        gap: 0.625rem;
+        padding: 0.625rem;
     }
     .admin-react-shell > .sidebar {
         inset: max(0.65rem, env(safe-area-inset-top)) auto max(0.65rem, env(safe-area-inset-bottom)) max(0.65rem, env(safe-area-inset-left));
@@ -4015,8 +4000,8 @@ body:has(.admin-react-login) {
         min-width: 0;
         height: auto;
         max-height: none;
-        padding: 1rem 0.75rem 0.8rem;
-        border-radius: 1rem;
+        padding: 1rem 0.75rem 0.75rem;
+        border-radius: var(--app-radius-lg);
     }
     .admin-react-shell .sidebar-header {
         justify-content: space-between;
@@ -4025,30 +4010,30 @@ body:has(.admin-react-login) {
         display: inline-grid;
     }
     .admin-react-main {
-        gap: 0.65rem;
+        gap: 0.625rem;
     }
     .admin-react-topbar {
         position: sticky;
         inset-block-start: max(0.65rem, env(safe-area-inset-top));
         min-height: 4rem;
-        padding: 0.4rem 0.55rem;
-        border-radius: 0.9rem;
+        padding: 0.375rem 0.5rem;
+        border-radius: var(--app-radius-lg);
     }
     .admin-react-menu-button {
         display: inline-grid;
     }
     .admin-react-top-actions .admin-react-button {
         font-size: 0;
-        padding-inline: 0.62rem;
+        padding-inline: 0.625rem;
     }
     .admin-react-top-actions .admin-react-button i {
-        font-size: 0.95rem;
+        font-size: var(--app-font-title-md);
     }
     .admin-react-content {
         padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
     }
     .admin-react-view {
-        padding-top: 0.35rem;
+        padding-top: 0.375rem;
     }
     .mobile-sidebar-overlay.active {
         position: fixed;
@@ -4073,15 +4058,15 @@ body:has(.admin-react-login) {
         padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
     }
     .admin-react-main {
-        gap: 0.45rem;
+        gap: 0.5rem;
     }
     .admin-react-topbar {
         inset-block-start: max(0.5rem, env(safe-area-inset-top));
         min-height: 3.7rem;
-        padding: 0.35rem 0.4rem;
+        padding: 0.375rem 0.375rem;
     }
     .admin-react-topbar h1 {
-        font-size: 1.02rem;
+        font-size: var(--app-font-title-md);
     }
     .admin-react-content {
         padding-bottom: max(1rem, env(safe-area-inset-bottom));
@@ -4090,14 +4075,14 @@ body:has(.admin-react-login) {
         padding-top: 0.25rem;
     }
     .admin-react-view > .view-header {
-        padding-bottom: 0.8rem;
-        margin-bottom: 0.9rem;
+        padding-bottom: 0.75rem;
+        margin-bottom: 0.875rem;
     }
     .admin-react-view > .view-header h1 {
-        font-size: 1.35rem;
+        font-size: var(--app-font-title-lg);
     }
     .admin-react-top-actions {
-        gap: 0.08rem;
+        gap: 0.125rem;
     }
     .admin-react-top-actions > .admin-react-button {
         min-width: 2.45rem;
@@ -4109,19 +4094,19 @@ body:has(.admin-react-login) {
     .admin-react-stat {
         align-items: flex-start;
         padding: 0.75rem;
-        gap: 0.55rem;
+        gap: 0.5rem;
     }
     .admin-react-stat-icon {
         width: 2rem;
         height: 2rem;
         flex: 0 0 auto;
-        font-size: 0.9rem;
+        font-size: var(--app-font-body);
     }
     .admin-react-stat p {
-        font-size: 0.7rem;
+        font-size: var(--app-font-micro);
     }
     .admin-react-stat strong {
-        font-size: 0.92rem;
+        font-size: var(--app-font-body);
         overflow-wrap: anywhere;
     }
     .admin-react-storage-summary {
@@ -4130,11 +4115,11 @@ body:has(.admin-react-login) {
     }
     .admin-react-storage-stat {
         min-width: 0;
-        padding: 0.7rem;
-        gap: 0.55rem;
+        padding: 0.75rem;
+        gap: 0.5rem;
     }
     .admin-react-storage-stat strong {
-        font-size: 0.92rem;
+        font-size: var(--app-font-body);
     }
     .admin-react-storage-icon {
         width: 2rem;
@@ -4142,19 +4127,19 @@ body:has(.admin-react-login) {
         flex: 0 0 auto;
     }
     .admin-react-panel {
-        padding: 0.8rem;
-        border-radius: 0.9rem;
+        padding: 0.75rem;
+        border-radius: var(--app-radius-lg);
     }
     .admin-react-panel-header {
         align-items: stretch;
         flex-direction: column;
     }
     .admin-react-panel-header h2 {
-        font-size: 0.96rem;
+        font-size: var(--app-font-title-md);
     }
     .admin-react-toolbar {
         width: 100%;
-        gap: 0.4rem;
+        gap: 0.375rem;
     }
     .admin-react-toolbar > * {
         min-width: 0;
@@ -4164,36 +4149,36 @@ body:has(.admin-react-login) {
     }
     .admin-react-definition-list {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.4rem;
+        gap: 0.375rem;
     }
     .admin-react-definition-list div {
         min-width: 0;
-        padding: 0.65rem;
+        padding: 0.625rem;
     }
     .admin-react-definition-list dd {
-        font-size: 0.84rem;
+        font-size: var(--app-font-body);
     }
     .admin-react-quick-actions {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.4rem;
+        gap: 0.375rem;
     }
     .admin-react-quick-actions .admin-react-button {
-        padding-inline: 0.45rem;
-        font-size: 0.75rem;
+        padding-inline: 0.5rem;
+        font-size: var(--app-font-caption);
     }
     .admin-react-batch-bar {
         gap: 0.5rem;
-        padding: 0.6rem;
+        padding: 0.625rem;
     }
     .admin-react-batch-bar label {
-        font-size: 0.75rem;
+        font-size: var(--app-font-caption);
     }
     .admin-react-table {
         min-width: 36rem;
     }
     .admin-react-table th,
     .admin-react-table td {
-        padding: 0.65rem 0.55rem;
+        padding: 0.625rem 0.5rem;
     }
     .admin-react-row-actions {
         flex-wrap: wrap;
@@ -4208,7 +4193,7 @@ body:has(.admin-react-login) {
     .admin-react-dialog {
         width: calc(100% - 1rem);
         max-height: calc(100svh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-        border-radius: 1rem;
+        border-radius: var(--app-radius-lg);
     }
     .admin-react-dialog-content {
         max-height: inherit;
@@ -4216,10 +4201,10 @@ body:has(.admin-react-login) {
         overscroll-behavior: contain;
     }
     .admin-react-dialog-content > header {
-        padding: 0.8rem 0.9rem;
+        padding: 0.75rem 0.875rem;
     }
     .admin-react-dialog-body {
-        padding: 0.9rem;
+        padding: 0.875rem;
     }
     .admin-react-login.overlay {
         padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
@@ -4227,7 +4212,7 @@ body:has(.admin-react-login) {
     .admin-react-login .login-box {
         width: min(26rem, 100%);
         max-width: 100%;
-        padding: 2rem 1.2rem;
+        padding: 2rem 1.25rem;
     }
 }
 @media (max-width: 360px) {
@@ -4235,18 +4220,18 @@ body:has(.admin-react-login) {
         padding-inline: max(0.4rem, env(safe-area-inset-left)) max(0.4rem, env(safe-area-inset-right));
     }
     .admin-react-stats-grid {
-        gap: 0.35rem;
+        gap: 0.375rem;
     }
     .admin-react-stat {
-        padding: 0.58rem;
-        gap: 0.42rem;
+        padding: 0.625rem;
+        gap: 0.375rem;
     }
     .admin-react-stat-icon {
         width: 1.8rem;
         height: 1.8rem;
     }
     .admin-react-storage-stat {
-        padding: 0.55rem;
+        padding: 0.5rem;
     }
     .admin-react-top-actions .admin-react-button {
         display: none;
@@ -4260,9 +4245,9 @@ body:has(.admin-react-login) {
     .admin-react-dialog *,
     .admin-react-login * {
         scroll-behavior: auto !important;
-        animation-duration: 0.01ms !important;
+        animation-duration: var(--app-motion-fast) !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
+        transition-duration: var(--app-motion-fast) !important;
     }
     .admin-react-shell .sidebar-nav .nav-item:hover,
     .admin-react-button:hover:not(:disabled) {
@@ -4280,10 +4265,10 @@ body:has(.admin-react-login) {
     min-width: 0;
     min-height: 4rem;
     align-items: center;
-    gap: 0.8rem;
-    padding: 0.55rem 1rem;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
     border: 1px solid var(--app-border);
-    border-radius: 0.85rem;
+    border-radius: var(--app-radius-lg);
     background: var(--app-surface-solid);
     box-shadow: none;
     color: var(--app-text);
@@ -4298,11 +4283,7 @@ body:has(.admin-react-login) {
 .admin-react-shell .admin-react-topbar h1 {
     margin: 0;
     color: var(--app-text);
-    font-size: 1.12rem;
-    line-height: 1.2;
-}
-.admin-react-shell .admin-react-topbar .admin-react-eyebrow {
-    margin: 0 0 0.12rem;
+    font-size: var(--app-font-title-md);
     line-height: 1.2;
 }
 .admin-react-shell .admin-react-top-actions {
@@ -4315,36 +4296,33 @@ body:has(.admin-react-login) {
         position: relative;
         inset-block-start: auto;
         min-height: 3.85rem;
-        padding: 0.4rem 0.55rem;
+        padding: 0.375rem 0.5rem;
     }
 }
 @media (max-width: 620px) {
     .admin-react-shell .admin-react-topbar {
         min-height: 3.65rem;
-        gap: 0.4rem;
-        padding: 0.32rem 0.42rem;
+        gap: 0.375rem;
+        padding: 0.375rem 0.375rem;
     }
     .admin-react-shell .admin-react-topbar h1 {
-        font-size: 1rem;
-    }
-    .admin-react-shell .admin-react-topbar .admin-react-eyebrow {
-        display: none;
+        font-size: var(--app-font-title-md);
     }
     .admin-react-shell .admin-react-top-actions {
-        gap: 0.08rem;
+        gap: 0.125rem;
     }
 }
 
 /* Preserve the dialog title for context while letting compact forms share a
    single surface instead of reserving a divided heading band. */
 .admin-react-dialog-content > header {
-    padding: 0.8rem 1.2rem 0.2rem;
+    padding: 0.75rem 1.25rem 0.25rem;
     border-bottom: 0 !important;
 }
 
 .admin-react-dialog-content > header h2 {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: var(--app-font-title-md);
     line-height: 1.3;
     font-weight: 700;
 }
@@ -4355,7 +4333,7 @@ body:has(.admin-react-login) {
     height: 2.25rem;
     min-height: 2.25rem;
     border: 0;
-    font-size: 0.95rem;
+    font-size: var(--app-font-title-md);
 }
 
 .admin-react-dialog-content > header > .admin-react-icon-button:focus-visible {
@@ -4364,12 +4342,12 @@ body:has(.admin-react-login) {
 }
 
 .admin-react-dialog-body {
-    padding-block: 0.7rem 1.2rem;
+    padding-block: 0.75rem 1.25rem;
 }
 
 @media (max-width: 620px) {
     .admin-react-dialog-content > header {
-        padding-inline: 0.9rem;
+        padding-inline: 0.875rem;
     }
 }
 
@@ -4399,18 +4377,18 @@ body:has(.admin-react-login) {
 
 .admin-react-shell .sidebar-header {
     min-height: 3.6rem;
-    padding: 0.2rem 0.65rem 0.9rem;
+    padding: 0.25rem 0.625rem 0.875rem;
     border-bottom-color: transparent;
 }
 
 @media (min-width: 901px) {
     .admin-react-shell > .sidebar {
-        gap: 0.35rem;
+        gap: 0.375rem;
     }
 
     .admin-react-shell .sidebar-header {
         min-height: 3.2rem;
-        padding-block-end: 0.35rem;
+        padding-block-end: 0.375rem;
     }
 
     .admin-react-shell .sidebar-nav {
@@ -4419,11 +4397,11 @@ body:has(.admin-react-login) {
 }
 
 .admin-react-shell .sidebar-brand .logo-icon {
-    border-radius: 0.55rem;
+    border-radius: var(--app-radius-md);
 }
 
 .admin-react-shell .sidebar-nav {
-    gap: 0.72rem;
+    gap: 0.75rem;
     scrollbar-width: none;
 }
 
@@ -4432,9 +4410,9 @@ body:has(.admin-react-login) {
 }
 
 .admin-react-nav-label {
-    margin: 0.18rem 0.65rem 0.25rem;
+    margin: 0.125rem 0.625rem 0.25rem;
     color: var(--app-text-muted, #86868b);
-    font-size: 0.72rem;
+    font-size: var(--app-font-caption);
     font-weight: 650;
     letter-spacing: 0;
     text-transform: none;
@@ -4442,10 +4420,10 @@ body:has(.admin-react-login) {
 
 .admin-react-shell .sidebar-nav .nav-item {
     min-height: 2.45rem;
-    padding: 0.45rem 0.68rem !important;
-    border-radius: 0.65rem !important;
+    padding: 0.5rem 0.625rem !important;
+    border-radius: var(--app-radius-md) !important;
     color: var(--app-text, #1d1d1f) !important;
-    font-size: 0.9rem;
+    font-size: var(--app-font-body);
     font-weight: 500;
 }
 
@@ -4465,7 +4443,7 @@ body:has(.admin-react-login) {
 }
 
 .admin-react-shell .sidebar-footer {
-    margin-top: 0.4rem;
+    margin-top: 0.375rem;
     border-top-color: var(--app-border, rgb(0 0 0 / 7%));
 }
 
@@ -4486,16 +4464,8 @@ body:has(.admin-react-login) {
     margin: 0;
 }
 
-.admin-react-shell .admin-react-topbar .admin-react-eyebrow {
-    color: var(--app-text-muted, #86868b);
-    font-size: 0.72rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
-}
-
 .admin-react-shell .admin-react-topbar h1 {
-    font-size: 1.18rem;
+    font-size: var(--app-font-title-lg);
     font-weight: 650;
     letter-spacing: -0.02em;
 }
@@ -4516,7 +4486,7 @@ body:has(.admin-react-login) {
 .admin-react-shell .admin-react-stat,
 .admin-react-shell .glass {
     border-color: var(--app-border, rgb(0 0 0 / 7%)) !important;
-    border-radius: 0.85rem !important;
+    border-radius: var(--app-radius-lg) !important;
     box-shadow: none;
 }
 
@@ -4529,11 +4499,11 @@ body:has(.admin-react-login) {
 }
 
 .admin-react-shell .admin-react-stat-icon {
-    border-radius: 0.65rem;
+    border-radius: var(--app-radius-md);
 }
 
 .admin-react-shell .admin-react-table-wrap {
-    border-radius: 0.75rem;
+    border-radius: var(--app-radius-md);
     box-shadow: none;
 }
 
@@ -4543,7 +4513,7 @@ body:has(.admin-react-login) {
 
 .admin-react-login .login-box {
     border: 1px solid var(--app-border, rgb(0 0 0 / 7%));
-    border-radius: 1rem;
+    border-radius: var(--app-radius-lg);
     background: var(--app-surface-solid, #fff);
     box-shadow: 0 1rem 3rem rgb(0 0 0 / 8%);
 }
@@ -4557,7 +4527,7 @@ body:has(.admin-react-login) {
     .admin-react-shell > .sidebar {
         height: auto;
         border: 1px solid var(--app-border, rgb(0 0 0 / 7%)) !important;
-        border-radius: 0.9rem !important;
+        border-radius: var(--app-radius-lg) !important;
         box-shadow: 0 1rem 3rem rgb(0 0 0 / 14%);
     }
 

@@ -2,7 +2,7 @@
 
 :root {
     color-scheme: light;
-    --theme-transition: var(--app-motion) ease;
+    --theme-transition: var(--app-motion) var(--app-motion-ease);
 
     --bg-main: var(--app-bg, #faf9f7);
     --bg-panel: var(--app-surface-solid, #ffffff);
@@ -12,7 +12,7 @@
 
     --text-main: var(--app-text, #181615);
     --text-muted: var(--app-text-muted, #66615c);
-    --text-dim: var(--app-text-dim, #948e87);
+    --text-dim: var(--app-text-dim, #6f6862);
 
     --border-main: var(--app-border, rgba(45, 38, 32, 0.08));
     --border-dim: var(--app-border-strong, rgba(45, 38, 32, 0.15));
@@ -42,7 +42,7 @@
     --bg-glass: var(--app-surface-glass, rgba(28, 28, 32, 0.82));
     --text-main: var(--app-text, #f4f4f6);
     --text-muted: var(--app-text-muted, #a4a4ac);
-    --text-dim: var(--app-text-dim, #707078);
+    --text-dim: var(--app-text-dim, #96969f);
     --border-main: var(--app-border, rgba(255, 255, 255, 0.08));
     --border-dim: var(--app-border-strong, rgba(255, 255, 255, 0.15));
     --shadow-main: 0 10px 30px 0 rgb(0 0 0 / .3), 0 2px 5px 0 rgb(0 0 0 / .2);
@@ -54,16 +54,12 @@ input,
 .active-tab,
 i {
     transition:
-        color var(--app-motion) ease,
-        background-color var(--app-motion) ease,
-        border-color var(--app-motion) ease;
+        color var(--app-motion) var(--app-motion-ease),
+        background-color var(--app-motion) var(--app-motion-ease),
+        border-color var(--app-motion) var(--app-motion-ease);
 }
 
 /* Dynamic Logo Filtering - Applies to placeholder SVG or when transitioning to real image */
-.dynamic-logo[src*="yun-yin.png"] {
-    filter: var(--logo-filter, none);
-    transition: filter var(--app-motion) ease;
-}
 
 .t-bg-main {
     background-color: var(--bg-main) !important;

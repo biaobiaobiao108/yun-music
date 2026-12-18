@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadPlaylistSongs, playerApi } from '../api'
-import { DescriptionDisclosure, Icon, Loading, SafeImage, SongList } from '../components'
+import { DescriptionDisclosure, Icon, SafeImage, SongList } from '../components'
 import { selectUserLists, useAuthStore, useLibraryStore, usePlayerUiStore } from '../store'
 import { type PlayerDetail, type Song } from '../types'
 import { getSessionGeneration } from '../session'
@@ -111,14 +111,12 @@ export function PlaylistDetailView({ detail }: { detail: PlayerDetail }) {
         </div>
       </section>
       <section className="react-content-card t-bg-panel">
-        {loading ? (
-          <Loading label="正在加载歌单…" />
-        ) : error ? (
+        {error ? (
           <p className="react-error" role="alert">
             {error}
           </p>
         ) : (
-          <SongList songs={songs} empty="歌单暂无歌曲" />
+          <SongList loading={loading} songs={songs} empty="歌单暂无歌曲" />
         )}
         <div className="react-pagination react-pagination-bottom">
           <button

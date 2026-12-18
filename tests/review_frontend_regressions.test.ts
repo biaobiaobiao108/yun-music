@@ -33,6 +33,7 @@ test.each([
     const other = spyOn(playerApi, otherRead).mockImplementation(() => new Promise(resolve => (finishOther = resolve)))
     const save = spyOn(playerApi, write).mockResolvedValue({ success: true })
     try {
+      setSessionScope('media-user')
       useMediaLibraryStore.getState().reset()
       const hydration = useMediaLibraryStore.getState().hydrate()
       const mutation = useMediaLibraryStore.getState().toggle(_kind, added)
@@ -60,6 +61,7 @@ test('does not save an empty media library when the initial load fails', async (
   const artists = spyOn(playerApi, 'libraryArtists').mockRejectedValue(new Error('媒体库读取失败'))
   const save = spyOn(playerApi, 'saveLibraryArtists').mockResolvedValue({ success: true })
   try {
+    setSessionScope('media-user')
     useMediaLibraryStore.getState().reset()
     await expect(useMediaLibraryStore.getState().toggle('artist', addedArtist)).rejects.toThrow('媒体库读取失败')
     expect(save).not.toHaveBeenCalled()

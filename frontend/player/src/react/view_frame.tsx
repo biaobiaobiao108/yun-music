@@ -31,6 +31,7 @@ export function ViewFrame({
           {actions}
         </header>
       )}
+      {hideHeader && <h1 className="sr-only">{title}</h1>}
       {children}
     </section>
   )
