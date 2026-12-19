@@ -17,7 +17,6 @@ const FORMAT_TARGETS = [
   'tailwind.player.config.cjs',
   'package.json',
   'tsconfig.json',
-  'eslint.config.mjs',
   'bunfig.toml',
 ]
 
