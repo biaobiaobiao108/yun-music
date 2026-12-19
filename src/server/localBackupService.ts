@@ -243,6 +243,10 @@ const finishWrite = (output: fs.WriteStream): Promise<void> =>
     output.end()
   })
 
+// destroy() 返回时 pending open 可能还没落盘，删除目标文件前必须等 close。
+const waitForClose = (output: fs.WriteStream): Promise<void> =>
+  output.closed ? Promise.resolve() : new Promise(resolve => output.once('close', () => resolve()))
+
 const extractBackupEntry = async (
   archiveTool: ArchiveTool,
   archivePath: string,
@@ -308,6 +312,7 @@ const extractBackupEntry = async (
     } catch {}
     await Promise.allSettled([stderrPromise, child.exited])
     output.destroy()
+    await waitForClose(output)
     try {
       fs.unlinkSync(destination)
     } catch {}
@@ -463,6 +468,7 @@ export const createLocalBackup = async (maxArchiveBytes = MAX_LOCAL_BACKUP_BYTES
       const archive = new archiver.ZipArchive({ zlib: { level: 9 } })
       let archiveBytes = 0
       let settled = false
+      let failure: Error | null = null
       let input: Readable | undefined
       const limiter = new Transform({
         transform(chunk: Buffer, _encoding, callback) {
@@ -475,24 +481,25 @@ export const createLocalBackup = async (maxArchiveBytes = MAX_LOCAL_BACKUP_BYTES
         },
       })
       const fail = (error: Error): void => {
-        if (settled) return
-        settled = true
+        if (failure) return
+        failure = error
         archive.unpipe(limiter)
         archive.abort()
         input?.destroy()
         limiter.destroy()
         output.destroy()
-        reject(error)
+        if (output.closed) {
+          settled = true
+          reject(error)
+        }
       }
 
       output.on('close', () => {
         if (settled) return
-        if (!output.writableFinished) {
-          fail(new Error('备份文件写入失败'))
-          return
-        }
         settled = true
-        resolve()
+        if (failure) reject(failure)
+        else if (!output.writableFinished) reject(new Error('备份文件写入失败'))
+        else resolve()
       })
       output.on('error', fail)
       limiter.on('error', fail)
