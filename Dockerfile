@@ -4,7 +4,7 @@
 ARG BUN_VERSION=1.5.0
 
 # Stage 1: Build Frontend, Server bundle and assets on host platform
-FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION}-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS builder
+FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION}-alpine AS builder
 WORKDIR /app
 
 # 安装构建可能需要的编译工具链
@@ -27,7 +27,7 @@ RUN bun run build:frontend
 RUN bun run build
 
 # Stage 2: Production Dependencies (仅安装生产依赖，剥离开发依赖及类型库)
-FROM oven/bun:${BUN_VERSION}-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS prod-deps
+FROM oven/bun:${BUN_VERSION}-alpine AS prod-deps
 WORKDIR /app
 
 COPY package.json bun.lock ./
@@ -36,7 +36,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
   (find node_modules -type f \( -name "*.map" -o -name "*.md" -o -name "*.ts" ! -name "*.d.ts" \) -delete 2>/dev/null || true)
 
 # Stage 3: Ultra-slim Production Runner
-FROM oven/bun:${BUN_VERSION}-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS runner
+FROM oven/bun:${BUN_VERSION}-alpine AS runner
 WORKDIR /server
 
 RUN apk add --no-cache \
