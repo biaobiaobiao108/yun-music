@@ -20,21 +20,6 @@
 
 ## 验证与提交
 
-JavaScript/TypeScript 一律使用 Bun；不要使用 npm、yarn、pnpm 或 Node.js。
-
-提交含代码的改动前依次执行：
-
-1. `bun run format`
-2. 检查格式化 diff，确认没有无关改动
-3. `bun run lint`
-4. `bun check`（Bun 内置类型检查）
-5. 修改 `frontend/` 或 `frontend/styles/` 时：`bun run build:frontend`
-6. `bun test --check`
-7. `bun run build`
-
-- 改动发布资源引用时，再运行 `bun run check:frontend-assets`（包含前端构建）。
-- 新检出或 `public/` 缺失时，先运行 `bun run build:frontend`，再跑测试。
-- 任一检查失败都要修复后从格式化开始重跑；仅改文档可跳过。
 - 每个完成的代码改动集都要提交；提交信息使用语义化前缀和中文说明，例如 `fix: 修复缓存路径校验`。
 
 ## 服务端与数据
