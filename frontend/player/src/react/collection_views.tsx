@@ -383,7 +383,11 @@ export function SettingsView() {
     }
   }
   const logout = async () => {
-    await userLogout()
+    try {
+      await userLogout()
+    } catch (error) {
+      setAccountError(error instanceof Error ? error.message : '退出登录失败，请稍后重试')
+    }
   }
   const toggle = (key: string) => (event: React.ChangeEvent<HTMLInputElement>) => setSetting(key, event.target.checked)
   return (

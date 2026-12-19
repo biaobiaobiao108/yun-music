@@ -798,3 +798,20 @@ describe('React player settings reset', () => {
     }
   })
 })
+
+for (const action of ['logout', 'userLogout'] as const) {
+  it(`${action} reports server failure after clearing local authentication`, async () => {
+    const previous = useAuthStore.getState()
+    const logout = spyOn(playerApi, action).mockRejectedValue(new Error('offline'))
+    try {
+      useAuthStore.setState({ userAuthenticated: true, userName: 'demo', playerAuthenticated: true })
+      await expect(useAuthStore.getState()[action]()).rejects.toThrow('无法确认服务器已退出登录')
+      if (action === 'userLogout')
+        expect(useAuthStore.getState()).toMatchObject({ userAuthenticated: false, userName: null })
+      else expect(useAuthStore.getState().playerAuthenticated).toBe(false)
+    } finally {
+      logout.mockRestore()
+      useAuthStore.setState(previous)
+    }
+  })
+}

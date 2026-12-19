@@ -157,13 +157,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     try {
       await playerApi.logout()
-    } catch {
-      // The local session must still close when the server is unreachable.
+    } catch (cause) {
+      throw new Error('无法确认服务器已退出登录，刷新后可能仍处于登录状态', { cause })
+    } finally {
+      authStateRevision += 1
+      invalidateRequestCache()
+      resetUserScopedStores()
+      set({ playerAuthenticated: false })
     }
-    authStateRevision += 1
-    invalidateRequestCache()
-    resetUserScopedStores()
-    set({ playerAuthenticated: false })
   },
   userLogin: async (username, password) => {
     const result = await playerApi.userLogin(username, password)
@@ -178,10 +179,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   userLogout: async () => {
     try {
       await playerApi.userLogout()
-    } catch {
-      // Clear local user state even if the server session already expired.
+    } catch (cause) {
+      throw new Error('无法确认服务器已退出登录，刷新后可能仍处于登录状态', { cause })
+    } finally {
+      clearUserSession()
     }
-    clearUserSession()
   },
 }))
 
