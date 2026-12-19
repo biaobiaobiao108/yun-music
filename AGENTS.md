@@ -18,6 +18,38 @@
 - `frontend/`：前端源码，按 `player/`、`admin/`、`shared/`、`styles/` 分层；`public/` 是构建产物，禁止手动修改。
 - 沿用现有模块、依赖和设计语言；新增依赖、抽象层或第二套请求/播放/认证协议前先说明收益。
 
+## 构建、测试与开发命令
+
+需要 Bun ≥ 1.5.0（`package.json` 的 `engines`；CI 固定 1.5.0）。命令以 `package.json` 的 `scripts` 和 `.github/workflows/ci.yml` 为准，不要改用其他包管理器或工具链。
+
+```bash
+bun install --frozen-lockfile  # 按 bun.lock 安装，与 CI 一致
+bun run dev                    # 先完整构建一次前端，再并行运行服务端 --watch 与前端 --watch
+bun run dev:server             # 只运行服务端（bun --watch src/index.ts）
+bun run dev:frontend           # 只运行前端构建 --watch
+bun run build:frontend         # 只构建前端到 public/
+bun run build                  # 只构建服务端生产 bundle 到 server/index.js，不含前端
+bun start                      # prestart 先构建前端并下载二进制，再以源码方式启动服务端
+```
+
+提交前验证按 CI 顺序执行（Docker 构建与 smoke test 只在 CI 中运行）：
+
+```bash
+bun audit --production
+bun run format:check
+bun run lint
+bun check                      # 类型检查；无对应 package script，子集可用 bun check <文件或目录>
+bun run build:frontend
+bun run check:frontend-assets  # 内部会再次执行 build:frontend
+bun run test                   # bun test --check --parallel
+bun run build
+```
+
+- 新检出后先执行 `bun run build:frontend` 再运行测试，部分测试依赖已构建的前端产物。
+- 单文件测试用 `bun test tests/<文件>.test.ts`，按用例名筛选用 `bun test -t <pattern>`。
+- `bun run format` 会直接改写文件；验证时用 `bun run format:check`，不要无意中格式化无关文件。
+- `bun run reset:instance -- --confirm` 会删除 `data/`、`cache/`、`music/`、`cover_cache/`，只在明确重置本机实例时使用，不要当作常规清理步骤。
+
 ## 验证与提交
 
 - 每个完成的代码改动集都要提交；提交信息使用语义化前缀和中文说明，例如 `fix: 修复缓存路径校验`。
