@@ -25,15 +25,15 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Cache Bun install packages
         uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
-          key: bun-install-${{ runner.os }}-1.4.4-${{ hashFiles('bun.lock') }}
+          key: bun-install-${{ runner.os }}-1.5.0-${{ hashFiles('bun.lock') }}
           restore-keys: |
-            bun-install-${{ runner.os }}-1.4.4-
+            bun-install-${{ runner.os }}-1.5.0-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -57,7 +57,7 @@ jobs:
         run: bun run check:frontend-assets
 
       - name: Run unit tests
-        run: bun test --check
+        run: bun test --check --parallel
 
       - name: Build production server bundle
         run: bun run build
