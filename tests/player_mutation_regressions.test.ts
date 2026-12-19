@@ -2,7 +2,9 @@ import { afterEach, expect, spyOn, test } from 'bun:test'
 import { playerApi, type LocalQueueFilter } from '../frontend/player/src/react/api'
 import { ApiRequestError } from '../frontend/player/src/react/data/request'
 import { getSessionGeneration, setSessionScope } from '../frontend/player/src/react/session'
-import { usePlaybackStore } from '../frontend/player/src/react/store/playback'
+import { NextSongPrefetcher } from '../frontend/player/src/react/audio/next_prefetch'
+import { playbackSourceResolver } from '../frontend/player/src/react/source_resolver'
+import { previewNextSong, usePlaybackStore } from '../frontend/player/src/react/store/playback'
 import { useMediaLibraryStore } from '../frontend/player/src/react/store/media_library'
 import { localCacheSong } from '../frontend/player/src/react/local_cache'
 import { songKey, type Song } from '../frontend/player/src/react/types'
@@ -200,6 +202,57 @@ test('prefers the local cover endpoint for indexed embedded or cached covers', (
   expect(song.img).toContain('user=alice')
 })
 
+test('single repeat only previews an explicit next song', () => {
+  const peek = spyOn(playbackSourceResolver, 'peek').mockReturnValue(undefined)
+  try {
+    usePlaybackStore.setState({
+      queue: [first, second],
+      currentSong: first,
+      currentIndex: 0,
+      mode: 'single',
+      duration: 100,
+      currentTime: 85,
+    })
+    const prefetch = new NextSongPrefetcher()
+    prefetch.maybePrefetch('128k')
+    expect(peek).not.toHaveBeenCalled()
+    expect(previewNextSong()).toBeUndefined()
+    usePlaybackStore.getState().playNext(second)
+    peek.mockReturnValue({ result: { url: '/local' }, expiresAt: Date.now() + 1000 })
+    prefetch.maybePrefetch('128k')
+    expect(peek).toHaveBeenCalledTimes(1)
+    expect(peek.mock.calls[0]?.[0]).toBe(second)
+    expect(previewNextSong()?.id).toBe(second.id)
+    usePlaybackStore.getState().next()
+    expect(usePlaybackStore.getState().currentSong?.id).toBe(second.id)
+  } finally {
+    peek.mockRestore()
+  }
+})
+
+test('preview and prefetch share the global random position across a paginated queue', () => {
+  const random = spyOn(Math, 'random').mockReturnValue(0.95)
+  try {
+    const queue = Array.from({ length: 100 }, (_, index) => ({ ...first, id: String(index), url: '/local/' + index }))
+    usePlaybackStore.setState({
+      queue,
+      currentSong: queue[0],
+      currentIndex: 0,
+      mode: 'random',
+      duration: 100,
+      currentTime: 85,
+      remoteQueue: { token: 'snapshot', total: 1000, pageSize: 100, revision: 1, baseOffset: 0, filter },
+    })
+    new NextSongPrefetcher().maybePrefetch('128k')
+    expect(usePlaybackStore.getState().randomNextPosition).toBe(950)
+    random.mockReturnValue(0)
+    expect(previewNextSong()).toBeUndefined()
+    expect(usePlaybackStore.getState().nextPosition()).toBe(950)
+  } finally {
+    random.mockRestore()
+  }
+})
+
 test('random local playback can jump to a page outside the attached window', async () => {
   const cacheItem = (id: string) => ({
     id,
@@ -233,8 +286,9 @@ test('random local playback can jump to a page outside the attached window', asy
       remoteQueue: { token: 'queue-token', total: 5, pageSize: 1, revision: 1, baseOffset: 0, filter },
     })
 
-    usePlaybackStore.getState().next()
-    await Bun.sleep(1)
+    expect(previewNextSong()).toBeUndefined()
+    random.mockReturnValue(0)
+    await usePlaybackStore.getState().next()
 
     expect(page).toHaveBeenCalledWith('queue-token', 3)
     expect(usePlaybackStore.getState().currentSong?.id).toBe('fourth')

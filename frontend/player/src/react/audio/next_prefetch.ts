@@ -1,4 +1,5 @@
-import { usePlaybackStore, useSettingsStore } from '../store'
+import { previewNextSong, usePlaybackStore } from '../store/playback'
+import { useSettingsStore } from '../store/settings'
 import { playbackSourceResolver } from '../source_resolver'
 import { songKey } from '../types'
 
@@ -43,29 +44,13 @@ export class NextSongPrefetcher {
       state.currentTime / duration < 0.8
     )
       return
-    if (state.queue.length <= 1) return
-    const currentPlaybackKey = `${songKey(state.currentSong)}:${quality}`
-    const priorityNextIndex = state.priorityNextSongKey
-      ? state.queue.findIndex(song => songKey(song) === state.priorityNextSongKey)
-      : -1
-    const randomNextIndex =
-      state.mode === 'random' && state.randomNextSongKey
-        ? state.queue.findIndex(song => songKey(song) === state.randomNextSongKey)
-        : -1
-    const queuedNextIndex = priorityNextIndex >= 0 ? priorityNextIndex : randomNextIndex
-    const nextIndex =
-      queuedNextIndex >= 0
-        ? queuedNextIndex
-        : state.mode === 'random'
-          ? (state.queue.map((_, index) => index).filter(index => index !== state.currentIndex)[
-              Math.floor(Math.random() * (state.queue.length - 1))
-            ] ?? -1)
-          : (state.currentIndex + 1) % state.queue.length
-    const nextSong = state.queue[nextIndex]
-    if (state.mode === 'random' && nextSong && queuedNextIndex < 0) {
-      usePlaybackStore.getState().setRandomNextSongKey(songKey(nextSong))
+    const nextSong = previewNextSong()
+    if (!nextSong) {
+      this.cancel()
+      this.reset()
+      return
     }
-    if (!nextSong || nextIndex === state.currentIndex) return
+    const currentPlaybackKey = `${songKey(state.currentSong)}:${quality}`
     const prefetchKey = `${currentPlaybackKey}:${songKey(nextSong)}`
     if (this.triggeredKey === prefetchKey) return
     this.cancel()
