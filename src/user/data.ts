@@ -282,30 +282,44 @@ const purgeUserRows = (db: ReturnType<typeof getDb>, userName: string): void => 
   db.run('DELETE FROM users WHERE name = ?', [userName])
 }
 
+export function hasStoredUserData(name: string): boolean {
+  const db = getDb()
+  return Boolean(
+    db
+      .query<{ present: number }, [string]>(
+        `
+    SELECT 1 AS present FROM users WHERE name = ?1
+    UNION ALL SELECT 1 FROM user_settings WHERE user_name = ?1
+    UNION ALL SELECT 1 FROM play_history_events WHERE user_name = ?1
+    UNION ALL SELECT 1 FROM play_history_items WHERE user_name = ?1
+    UNION ALL SELECT 1 FROM play_history_state WHERE user_name = ?1
+    UNION ALL SELECT 1 FROM music_playlists WHERE user_name = ?1
+    UNION ALL SELECT 1 FROM music_playlist_tracks WHERE user_name = ?1
+    UNION ALL SELECT 1 FROM music_library_items WHERE user_name = ?1
+    UNION ALL SELECT 1 FROM cache_index WHERE user_name = ?1
+    LIMIT 1
+  `,
+      )
+      .get(name),
+  )
+}
+
 /** 重命名用户时同步 SQLite 归属和文件夹；不保留旧协议状态。 */
 export const migrateUserData = (oldName: string, newName: string): string => {
   const oldDirPath = path.join(getUserPath(), getUserDirname(oldName))
   const newDirPath = path.join(getUserPath(), getUserDirname(newName))
   const shouldMoveDirectory = fs.existsSync(oldDirPath)
-  if (shouldMoveDirectory && fs.existsSync(newDirPath)) {
+  if (fs.existsSync(newDirPath)) {
     throw new Error('目标用户数据目录已存在，无法安全迁移')
   }
 
   const db = getDb()
-  const existingTargetBeforeMove = db
-    .query<{ name: string }, [string]>('SELECT name FROM users WHERE name = ?')
-    .get(newName)
-  if (existingTargetBeforeMove) {
-    throw new Error('目标用户已存在，无法重命名')
-  }
+  if (hasStoredUserData(newName)) throw new Error('目标用户名已有数据，无法重命名')
 
   let moved = false
   let movedCache = false
   let movedSource = false
   try {
-    // 先清理已删除账号可能遗留的无主 cache_index，再由 moveUserCacheData 迁移 oldName 的索引到 newName
-    db.run('DELETE FROM cache_index WHERE user_name = ?', [newName])
-
     if (shouldMoveDirectory) {
       fs.renameSync(oldDirPath, newDirPath)
       moved = true
@@ -315,13 +329,6 @@ export const migrateUserData = (oldName: string, newName: string): string => {
 
     const now = Date.now()
     db.transaction(() => {
-      const existingTarget = db.query<{ name: string }, [string]>('SELECT name FROM users WHERE name = ?').get(newName)
-      if (existingTarget) {
-        throw new Error('目标用户已存在，无法重命名')
-      }
-      // 清理已删除账号可能遗留的无主记录，避免触发主键/唯一约束冲突
-      db.run('DELETE FROM user_settings WHERE user_name = ?', [newName])
-      db.run('DELETE FROM play_history_events WHERE user_name = ?', [newName])
       // user_sessions references users without ON UPDATE CASCADE. Sessions
       // for a renamed account are intentionally revoked and must be removed
       // before changing the primary key.

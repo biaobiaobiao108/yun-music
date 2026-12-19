@@ -20,13 +20,13 @@ import { deleteUserCacheData } from '@/server/fileCache'
 import * as downloadQueue from '@/server/serverDownloadQueue'
 import { initUserApis, reloadUserCustomSources } from '../userApi'
 import { getSourceRoot, removeUserSourceData } from '@/user/sourceStorage'
-import { getPendingUserCleanups, pendingUserCleanupKey, userDirectoryKey } from '@/user/data'
+import { hasStoredUserData, getPendingUserCleanups, pendingUserCleanupKey, userDirectoryKey } from '@/user/data'
 import { getCoverCacheBaseDirs } from '../cacheCover'
 import { getRootPath } from '../cachePaths'
 import { releaseDataOperation, tryAcquireDataOperation } from '../dataOperationLock'
 import { beginAccountChange, endAccountChange, isAccountChangeInProgress } from './userRouteShared'
 
-const hasConflictingUserDirectory = (name: string): boolean => {
+const hasConflictingUserDirectory = (name: string, operation: 'create' | 'rename'): boolean => {
   const key = userDirectoryKey(name)
   const roots = [getSourceRoot(), ...getCoverCacheBaseDirs()]
   for (const base of [getRootPath(), getDataPath()]) {
@@ -34,7 +34,8 @@ const hasConflictingUserDirectory = (name: string): boolean => {
   }
   return roots.some(
     root =>
-      fs.existsSync(root) && fs.readdirSync(root).some(entry => entry !== name && userDirectoryKey(entry) === key),
+      fs.existsSync(root) &&
+      fs.readdirSync(root).some(entry => (operation === 'rename' || entry !== name) && userDirectoryKey(entry) === key),
   )
 }
 
@@ -121,7 +122,8 @@ export const createUserAccountRouter = (): Router => {
       if (getPendingUserCleanups().some(item => userDirectoryKey(item.name) === userDirectoryKey(normalizedName))) {
         return ctx.fail(409, '该用户名的历史文件仍待清理')
       }
-      if (hasConflictingUserDirectory(normalizedName)) return ctx.fail(409, '存在名称冲突的历史媒体或音源目录')
+      if (hasConflictingUserDirectory(normalizedName, 'create'))
+        return ctx.fail(409, '存在名称冲突的历史媒体或音源目录')
       if (!tryAcquireDataOperation('account-change')) return ctx.fail(409, '备份或账户变更正在进行，请稍后重试')
       dataLockAcquired = true
       beginAccountChange()
@@ -206,7 +208,14 @@ export const createUserAccountRouter = (): Router => {
         ) {
           return ctx.fail(409, '该用户名的历史文件仍待清理')
         }
-        if (hasConflictingUserDirectory(normalizedNewName)) return ctx.fail(409, '存在名称冲突的历史媒体或音源目录')
+        if (
+          hasStoredUserData(normalizedNewName) ||
+          fs.existsSync(path.join(getUserPath(), getUserDirname(normalizedNewName)))
+        ) {
+          return ctx.fail(409, '目标用户名已有保留数据，请使用其他名称')
+        }
+        if (hasConflictingUserDirectory(normalizedNewName, 'rename'))
+          return ctx.fail(409, '存在名称冲突的历史媒体或音源目录')
 
         suspendedNames.push(normalizedName, normalizedNewName)
         await Promise.all(suspendedNames.map(name => downloadQueue.suspendUser(name)))

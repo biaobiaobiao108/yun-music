@@ -181,18 +181,8 @@ export const moveUserCacheData = (oldUsername: string, newUsername: string): { m
     throw error
   }
 
-  for (const location of getCacheLocations()) {
-    for (const folder of ['cache', 'music'] as const) {
-      const items = indexManager.getAll(oldName, folder, location)
-      for (const item of items) {
-        indexManager.update(newName, item, folder, location)
-      }
-      if (items.length > 0) {
-        indexManager.clear(oldName, folder, location)
-      }
-    }
-  }
-
+  // 索引归属由 migrateUserData 和其他账户数据在同一事务中更新。
+  indexManager.resetMemory()
   invalidateCacheListSync(oldName)
   invalidateCacheListSync(newName)
   return { movedDirectories: completed.length }

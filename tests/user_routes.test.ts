@@ -686,6 +686,56 @@ describe('Deleted account credentials', () => {
     }
   })
 
+  const renameAccount = (newName: string) =>
+    createUserRouter().handle(
+      new Request('http://localhost/api/users', {
+        method: 'PUT',
+        headers: adminHeaders,
+        body: JSON.stringify({ name: username, newName }),
+      }),
+    )
+
+  test('rename preserves a deleted account’s library without a user directory', async () => {
+    const target = 'preserved'
+    saveMediaLibraryItems(getDb(), target, 'artist', [{ id: 'saved' }] as LX.Music.MusicInfo[])
+    expect((await renameAccount(target)).status).toBe(409)
+    expect(getDb().query('SELECT track_id FROM music_library_items WHERE user_name = ?').get(target)).toBeTruthy()
+    expect(getDb().query('SELECT name FROM users WHERE name = ?').get(username)).toBeTruthy()
+  })
+
+  test('rename preserves retained downloads even when only the index remains', async () => {
+    getDb().run(`INSERT INTO cache_index (location,user_name,folder,song_id,quality,data,updated_at)
+      VALUES ('data','preserved','music','saved','320k','{}',1)`)
+    expect((await renameAccount('preserved')).status).toBe(409)
+    expect(getDb().query('SELECT user_name FROM cache_index').get()).toEqual({ user_name: 'preserved' })
+  })
+
+  test('rename cannot inherit a retained music directory without an index', async () => {
+    const dir = fileCache.getCacheDir('preserved', true, fileCache.CACHE_ROOTS.DATA)
+    const file = path.join(dir, 'retained.mp3')
+    fs.writeFileSync(file, 'audio')
+    expect((await renameAccount('preserved')).status).toBe(409)
+    expect(fs.readFileSync(file, 'utf8')).toBe('audio')
+  })
+
+  test('failed rename rolls back physical files and the original cache index', async () => {
+    const dir = fileCache.getCacheDir(username)
+    const file = path.join(dir, 'song.mp3')
+    fs.writeFileSync(file, 'audio')
+    getDb().run(
+      `INSERT INTO cache_index (location,user_name,folder,song_id,quality,data,updated_at)
+      VALUES ('root',?,'cache','song','320k','{}',1)`,
+      [username],
+    )
+    getDb().run(
+      `CREATE TRIGGER fail_rename BEFORE UPDATE ON cache_index BEGIN SELECT RAISE(ABORT, 'test rollback'); END`,
+    )
+    expect((await renameAccount('rollback_target')).status).toBe(500)
+    expect(fs.readFileSync(file, 'utf8')).toBe('audio')
+    expect(getDb().query('SELECT user_name FROM cache_index').get()).toEqual({ user_name: username })
+    expect(getDb().query('SELECT name FROM users WHERE name = ?').get(username)).toBeTruthy()
+  })
+
   test('renaming a user moves its relational playlists and media favorites', async () => {
     const renamed = `${username}_renamed`
     saveMusicLibrary(

@@ -743,7 +743,6 @@ export const deleteMusicLibraryUserInTransaction = (db: Database, userName: stri
 }
 
 export const renameMusicLibraryUserInTransaction = (db: Database, oldName: string, newName: string): void => {
-  deleteMusicLibraryUserInTransaction(db, newName)
   db.run('UPDATE music_playlists SET user_name = ? WHERE user_name = ?', [newName, oldName])
   db.run('UPDATE music_playlist_tracks SET user_name = ? WHERE user_name = ?', [newName, oldName])
   db.run('UPDATE music_library_items SET user_name = ? WHERE user_name = ?', [newName, oldName])
