@@ -46,7 +46,9 @@ export const removeCacheFile = (
   let coverCacheHash = ''
   try {
     coverCacheHash = getCoverCacheHash(filename, fs.statSync(filePath))
-  } catch (e) {}
+  } catch (e) {
+    // 大小只是提示信息，读不到时按 0 处理。
+  }
 
   try {
     fs.unlinkSync(filePath)

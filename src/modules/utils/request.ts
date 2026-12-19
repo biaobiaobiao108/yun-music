@@ -2,6 +2,8 @@ import { debugRequest } from './env'
 import { requestMsg } from './message'
 import { bHh } from './musicSdk/options'
 import { acquireBufferedRequestBudget, type BufferedRequestLease } from '@/server/resourceBudget'
+import { isPrivateAddress, isSyntheticDnsAddress } from '@/server/networkSecurity'
+import dns from 'node:dns/promises'
 
 const defaultHeaders: Record<string, string> = {
   'User-Agent':
@@ -138,15 +140,70 @@ const readResponseBody = async (response: Response, maxBytes: number): Promise<B
   return Buffer.concat(chunks)
 }
 
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+
+// Built-in sources only ever talk to these fixed qq/163 hosts over HTTPS.
+// The allowlist plus TLS hostname verification bounds the SSRF surface even
+// though this transport re-resolves DNS instead of pinning answers: a
+// rebound private address cannot present a valid certificate for the host.
+// Synthetic fake-IP answers (198.18.0.0/15 and mapped forms) are not private
+// network targets — desktop proxy clients route them to the real host — so
+// they stay allowed while genuine private answers are rejected. Redirects
+// are followed manually for safe methods so every hop is re-validated.
+const SDK_HOSTS = new Set([
+  'c.y.qq.com',
+  'i.y.qq.com',
+  'interface.music.163.com',
+  'interface3.music.163.com',
+  'music.163.com',
+  'u.y.qq.com',
+  'y.gtimg.cn',
+  'y.qq.com',
+])
+
+const assertSdkUrl = async (rawUrl: string): Promise<URL> => {
+  const url = new URL(rawUrl)
+  if (url.protocol !== 'https:' || url.username || url.password || !SDK_HOSTS.has(url.hostname)) {
+    throw new Error('Only built-in music source hosts are permitted')
+  }
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined
+  const addresses = await Promise.race([
+    dns.lookup(url.hostname, { all: true, verbatim: true }),
+    new Promise<never>((_, reject) => {
+      timeoutHandle = setTimeout(() => reject(new Error('Music source DNS lookup timed out')), 5_000)
+      timeoutHandle.unref?.()
+    }),
+  ]).finally(() => {
+    if (timeoutHandle) clearTimeout(timeoutHandle)
+  })
+  if (
+    addresses.length === 0 ||
+    addresses.some(address => isPrivateAddress(address.address) && !isSyntheticDnsAddress(address.address))
+  ) {
+    throw new Error('Private network URL is not allowed')
+  }
+  return url
+}
+
 const fetchResponse = async (url: string, options: RequestInit, maxBytes: number): Promise<FetchResponse> => {
-  const response = await fetch(url, options)
-  const noBody = String(options.method).toUpperCase() === 'HEAD' || [204, 205, 304].includes(response.status)
-  return createResponse(
-    response.status,
-    response.statusText,
-    collectHeaders(response.headers),
-    noBody ? Buffer.alloc(0) : await readResponseBody(response, maxBytes),
-  )
+  const method = String(options.method || 'GET').toUpperCase()
+  let currentUrl = url
+  for (let hop = 0; ; hop++) {
+    const safeUrl = await assertSdkUrl(currentUrl)
+    const response = await fetch(safeUrl, { ...options, redirect: 'manual' })
+    const location = response.headers.get('location')
+    if (!REDIRECT_STATUSES.has(response.status) || !location || (method !== 'GET' && method !== 'HEAD')) {
+      const noBody = method === 'HEAD' || [204, 205, 304].includes(response.status)
+      return createResponse(
+        response.status,
+        response.statusText,
+        collectHeaders(response.headers),
+        noBody ? Buffer.alloc(0) : await readResponseBody(response, maxBytes),
+      )
+    }
+    if (hop >= 5) throw new Error('Too many redirects')
+    currentUrl = new URL(location, safeUrl).href
+  }
 }
 
 const buildBody = (options: HttpOptions, headers: Record<string, string>): BodyInit | undefined => {
@@ -215,7 +272,6 @@ const fetchData = async (
         headers: requestHeaders,
         body,
         signal: controller.signal,
-        redirect: 'follow',
       },
       Math.min(responseLimit, budgetLease.maxBytes),
     )

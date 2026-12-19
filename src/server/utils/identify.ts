@@ -3,7 +3,6 @@ import os from 'os'
 import fs from 'fs'
 import { execFile } from 'node:child_process'
 
-const API_KEY = 'Ti0HHLDf9O'
 const API_URL = 'https://api.acoustid.org/v2/lookup'
 
 function getFpcalcPath(): string | null {
@@ -75,9 +74,11 @@ export async function getFingerprint(filePath: string): Promise<{ fingerprint: s
 }
 
 export async function lookupSong(fingerprint: string, duration: number): Promise<any> {
+  const apiKey = process.env.ACOUSTID_API_KEY?.trim()
+  if (!apiKey) throw new Error('未配置 AcoustID API Key，请设置环境变量 ACOUSTID_API_KEY')
   const params = new URLSearchParams({
     format: 'json',
-    client: API_KEY,
+    client: apiKey,
     duration: String(Math.floor(duration)),
     fingerprint: fingerprint,
     meta: 'recordings releasegroups releases tracks',

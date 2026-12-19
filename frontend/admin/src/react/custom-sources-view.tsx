@@ -190,6 +190,9 @@ export function CustomSourcesView() {
         }
       >
         <p className="admin-custom-source-hint">公共音源对所有播放器用户可用，账户专属音源只会被分配账户读取。</p>
+        <p className="admin-custom-source-hint">
+          自定义音源脚本在服务端进程内执行，不是安全沙箱。只导入来源可信的脚本；远程更新会直接运行下载到的新版本。
+        </p>
         <div className="admin-custom-source-forms">
           <form className="admin-custom-source-form" onSubmit={importSource}>
             <div>
@@ -414,7 +417,10 @@ export function CustomSourcesView() {
         }}
       >
         <form className="admin-react-form" onSubmit={updateSource}>
-          <p>更新“{updateTarget ? sourceName(updateTarget) : ''}”的远程脚本。当前启用状态和排序会保留。</p>
+          <p>
+            更新“{updateTarget ? sourceName(updateTarget) : ''}”的远程脚本。当前启用状态和排序会保留。
+            更新后的脚本会在服务端进程内执行。
+          </p>
           <label htmlFor="admin-custom-source-update-url">脚本 URL</label>
           <input
             id="admin-custom-source-update-url"

@@ -48,7 +48,9 @@ test('external config reload preserves SQLite users and subsequent account write
           ready = true
           break
         }
-      } catch {}
+      } catch {
+        // 尽力而为：失败不能掩盖主流程结果。
+      }
       if (child.exitCode !== null) break
       await Bun.sleep(50)
     }

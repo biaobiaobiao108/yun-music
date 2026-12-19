@@ -229,7 +229,9 @@ export const checkLyricCache = async (songInfo: any, username?: string): Promise
           } finally {
             try {
               tagger?.dispose()
-            } catch {}
+            } catch {
+              // 标签器销毁尽力而为，不影响已保存结果。
+            }
           }
         })
         if (lyricsInTag && lyricsInTag.trim().length > 10) {
@@ -245,7 +247,9 @@ export const checkLyricCache = async (songInfo: any, username?: string): Promise
             filename: item.filename,
           }
         }
-      } catch {}
+      } catch {
+        // 尽力而为：失败不能掩盖主流程结果。
+      }
       return null
     }
     const lyricContents = indexedLyric || (await readLyricCacheFile(dir, lyricFilename))
@@ -414,7 +418,9 @@ export const saveLyricCache = (songInfo: any, lyricsObj: any, username?: string,
           fs.unlinkSync(unknownLyricPath)
           console.log(`[FileCache] Cleaned up obsolete unknown lyric: ${unknownLyricPath}`)
         }
-      } catch (_) {}
+      } catch (_) {
+        // 临时文件清理尽力而为，残留文件后续回收。
+      }
     }
 
     // Lyrics can be cached before audio exists; without an audio path there is
@@ -505,7 +511,9 @@ export const ensureCachedLyrics = async (
     } finally {
       try {
         if (tagger) tagger.dispose()
-      } catch (e) {}
+      } catch (e) {
+        // 标签器销毁尽力而为，不影响已保存结果。
+      }
     }
   }
 

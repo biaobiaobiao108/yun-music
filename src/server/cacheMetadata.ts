@@ -268,7 +268,9 @@ export const detectDownloadSource = (rawUrl: string, fallbackSource?: string) =>
   let value = String(rawUrl || '').toLowerCase()
   try {
     value = decodeURIComponent(value)
-  } catch {}
+  } catch {
+    // 百分号编码无效时保留原值。
+  }
 
   const sourcePatterns: Array<[string, RegExp]> = [
     ['wy', /(?:^|[./])(?:music\.126\.net|music\.163\.com|163yun\.com)(?:[/:?]|$)/],

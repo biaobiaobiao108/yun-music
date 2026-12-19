@@ -301,6 +301,8 @@ describe('Web Cookie Authentication', () => {
     closeDb()
     try {
       fs.rmSync(testDataDir, { recursive: true, force: true })
-    } catch {}
+    } catch {
+      // 临时文件清理尽力而为，残留文件后续回收。
+    }
   })
 })

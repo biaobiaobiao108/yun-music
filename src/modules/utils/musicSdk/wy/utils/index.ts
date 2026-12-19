@@ -2,7 +2,7 @@ import { httpFetch } from '../../../request'
 import { eapi, weapi } from './crypto'
 
 export const eapiRequest = (url: string, data: unknown, signal?: AbortSignal) => {
-  return httpFetch('http://interface.music.163.com/eapi/batch', {
+  return httpFetch('https://interface.music.163.com/eapi/batch', {
     method: 'post',
     headers: {
       'User-Agent':

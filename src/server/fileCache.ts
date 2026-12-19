@@ -142,7 +142,9 @@ const getCacheListUsernames = () => {
               usernames.add(entry.name)
             }
           }
-        } catch {}
+        } catch {
+          // 尽力而为：失败不能掩盖主流程结果。
+        }
       }
     }
   }
@@ -351,7 +353,9 @@ export const batchUpdateMetadata = async (
         } finally {
           try {
             if (tagger) tagger.dispose()
-          } catch (e) {}
+          } catch (e) {
+            // 标签器销毁尽力而为，不影响已保存结果。
+          }
         }
       })
 
@@ -643,7 +647,9 @@ export const categorizeFiles = async (filenames: string[], targetSubPath: string
             // a lyric destination appeared after the preflight.
             try {
               moveFileNoOverwriteSync(newPath, oldPath)
-            } catch {}
+            } catch {
+              // 回滚移动尽力而为，主错误仍向上抛。
+            }
             throw error
           }
         }

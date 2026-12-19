@@ -94,12 +94,20 @@ const finalHash = new Bun.CryptoHasher('md5')
 
 const configPath = path.join(targetDir, 'public', 'js', 'config.js')
 const configFile = Bun.file(configPath)
+const packageVersion = (() => {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(targetDir, 'package.json'), 'utf8'))
+    return typeof pkg.version === 'string' && pkg.version ? `v${pkg.version}` : 'unknown'
+  } catch {
+    return 'unknown'
+  }
+})()
 let configContent = `// 此文件中仅版本号为静态写死值
 // 其余配置由服务端在运行时动态注入 (环境变量 > config.js > defaultConfig.ts)
 // 服务端拦截 /js/config.js 请求, 读取此处版本号并合并服务端配置后返回
 window.CONFIG = {
     buildHash: '${finalHash}',
-    version: 'v2.0.0',
+    version: '${packageVersion}',
 };
 `
 
@@ -113,6 +121,11 @@ if (await configFile.exists()) {
     configContent = configContent.replace(/buildHash:\s*['"][^'"]*['"]/, `buildHash: '${finalHash}'`)
   } else {
     configContent = configContent.replace(/(window\.CONFIG\s*=\s*\{)/, `$1\n    buildHash: '${finalHash}',`)
+  }
+  if (/version:\s*['"][^'"]*['"]/.test(configContent)) {
+    configContent = configContent.replace(/version:\s*['"][^'"]*['"]/, `version: '${packageVersion}'`)
+  } else {
+    configContent = configContent.replace(/(window\.CONFIG\s*=\s*\{)/, `$1\n    version: '${packageVersion}',`)
   }
 }
 

@@ -83,10 +83,14 @@ export const handleDownloadProxy = (ctx: HttpContext): Response | Promise<Respon
       // route prevents an orphaned async proxy chain from lingering.
       try {
         activeProxyRequest?.destroy()
-      } catch {}
+      } catch {
+        // 停止操作尽力而为，流程已在拆解中。
+      }
       try {
         activeProxyResponse?.destroy()
-      } catch {}
+      } catch {
+        // 停止操作尽力而为，流程已在拆解中。
+      }
       cleanupActiveTempFile()
       settleResponse(new Response(null, { status: 499 }))
     }

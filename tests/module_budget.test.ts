@@ -4,7 +4,7 @@ import path from 'node:path'
 
 const root = path.join(import.meta.dir, '..')
 const SOURCE_DIRECTORIES = ['src', 'frontend']
-const MAX_LINES = 950
+const MAX_LINES = 850
 
 const sourceFiles = (directory: string): string[] =>
   fs.readdirSync(path.join(root, directory), { withFileTypes: true }).flatMap(entry => {

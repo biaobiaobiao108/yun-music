@@ -85,7 +85,7 @@ export const createStaticRouter = (): Router => {
   router.get('/js/config.js', async ctx => {
     const staticRoot = getStaticPath() ?? path.join(process.cwd(), 'public')
     const staticConfigPath = path.join(staticRoot, 'js', 'config.js')
-    let version = 'v2.0.0'
+    let version = ''
     let buildHash = 'unknown'
     try {
       const staticConfigFile = Bun.file(staticConfigPath)
@@ -96,7 +96,19 @@ export const createStaticRouter = (): Router => {
         const matchHash = content.match(/buildHash:\s*['"]([^'"]+)['"]/)
         if (matchHash) buildHash = matchHash[1]
       }
-    } catch {}
+    } catch {
+      // 尽力而为：失败不能掩盖主流程结果。
+    }
+    if (!version) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
+          version?: string
+        }
+        version = pkg.version ? `v${pkg.version}` : 'unknown'
+      } catch {
+        version = 'unknown'
+      }
+    }
 
     const config = (getConfig() ?? {}) as any
     const configuredAdminPath = typeof config['admin.path'] === 'string' ? config['admin.path'] : ''

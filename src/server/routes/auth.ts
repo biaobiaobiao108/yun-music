@@ -124,7 +124,9 @@ export const verifyUserAuth = (ctx: HttpContext | HeaderSource): string | null =
       if (persisted) {
         try {
           deletePersistedUserSession(sessionId)
-        } catch {}
+        } catch {
+          // 过期记录清理尽力而为，本次请求已按失效处理。
+        }
       }
       return null
     }

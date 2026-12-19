@@ -40,13 +40,17 @@ export const readContainerMemoryLimit = (readText: (filename: string) => string)
         directory = path.posix.dirname(directory)
       }
     }
-  } catch {}
+  } catch {
+    // 尽力而为：失败不能掩盖主流程结果。
+  }
   const limits: number[] = []
   for (const filename of candidates) {
     try {
       const limit = parseCgroupMemoryLimit(readText(filename))
       if (limit !== undefined) limits.push(limit)
-    } catch {}
+    } catch {
+      // 该来源不可读时跳过，其他来源仍可用。
+    }
   }
   return limits.length ? Math.min(...limits) : undefined
 }
@@ -80,7 +84,9 @@ export const getProcessMemorySnapshot = (): MemorySnapshot => {
   if (process.platform === 'linux') {
     try {
       swap = parseProcessSwapBytes(fs.readFileSync('/proc/self/status', 'utf8'))
-    } catch {}
+    } catch {
+      // 该来源不可读时跳过，其他来源仍可用。
+    }
   }
   const containerMemoryLimit = getContainerMemoryLimit()
   const pressureLimit =

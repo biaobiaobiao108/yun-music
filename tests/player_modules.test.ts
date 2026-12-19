@@ -389,11 +389,12 @@ describe('React player module boundaries', () => {
   it('keeps audio lifecycle lightweight and cache APIs isolated behind services', () => {
     const shell = read('frontend/player/src/react/shell.tsx')
     const audioRuntime = read('frontend/player/src/react/audio_runtime.tsx')
+    const playbackResolution = read('frontend/player/src/react/audio/playback_resolution.ts')
     const api = read('frontend/player/src/react/api.ts')
     expect(shell).toContain("import { AudioRuntime } from './audio_runtime'")
     expect(shell).toContain('<AudioRuntime />')
     expect(audioRuntime).toContain('preload="metadata"')
-    expect(audioRuntime).toContain("removeAttribute('src')")
+    expect(playbackResolution).toContain("removeAttribute('src')")
     expect(audioRuntime).toContain('navigator.mediaSession')
     expect(api).toContain("'/api/music/url'")
     expect(api).toContain("'/api/music/cache/queue'")

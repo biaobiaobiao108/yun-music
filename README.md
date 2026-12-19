@@ -73,6 +73,8 @@ docker compose logs -f yun-yin
 
 `FRONTEND_PASSWORD` 是必填的管理员密码，请替换成高强度随机值。`LX_USER_admin` 会创建初始播放器账户，同样应换成独立的强密码。容器默认以 `bun` 用户运行，UID/GID 为 `1000:1000`；Compose 中的 `user` 设置会覆盖镜像默认身份。需要使用其他宿主机 UID/GID 时，可在 `.env` 中设置 `PUID` 和 `PGID`，并按对应 UID 调整挂载目录属主。生产环境建议经由 HTTPS 反向代理访问。
 
+歌曲识别（AcoustID 指纹查询）需要自行申请密钥并设置环境变量 `ACOUSTID_API_KEY`。未配置时识别接口返回配置提示，其他功能不受影响。
+
 后台出站代理配置已移除，旧的 `proxy.all.*` 和 `PROXY_ALL_*` 配置不再生效。Bun 的部分 `fetch` 请求可能受标准代理环境变量影响，缓存下载和媒体中继不提供全局代理支持。
 
 ### 反向代理与客户端 IP

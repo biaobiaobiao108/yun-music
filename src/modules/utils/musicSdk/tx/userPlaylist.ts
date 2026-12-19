@@ -40,7 +40,7 @@ export default {
     const { hostname, disslist } = body.data
     const lists: any[] = []
     const userAvatar = `//q1.qlogo.cn/g?b=qq&s=640&nk=${uid}&t=12345`
-    const defaultCover = 'http://y.gtimg.cn/mediastyle/y/img/cover_qzone_130.jpg'
+    const defaultCover = 'https://y.gtimg.cn/mediastyle/y/img/cover_qzone_130.jpg'
 
     disslist.forEach((item: any) => {
       if (item.tid) {

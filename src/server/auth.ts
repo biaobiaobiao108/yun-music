@@ -243,7 +243,9 @@ export const checkPlayerAuthSession = (cookies: Record<string, string>): boolean
     if (!persisted || now - persisted.created_at > PLAYER_SESSION_TTL) {
       try {
         getDb().run('DELETE FROM player_sessions WHERE session_hash = ?', [hashSession(sessionId)])
-      } catch {}
+      } catch {
+        // 过期记录清理尽力而为，本次请求已按失效处理。
+      }
       return false
     }
     return true
@@ -260,7 +262,9 @@ const pruneAdminSessions = (now = Date.now()): void => {
     lastAdminSessionPruneAt = now
     try {
       getDb().run('DELETE FROM admin_sessions WHERE expires_at <= ?', [now])
-    } catch {}
+    } catch {
+      // 过期记录清理尽力而为，本次请求已按失效处理。
+    }
   }
 }
 
@@ -344,7 +348,9 @@ export const checkAdminSession = (source: HeaderSource): boolean => {
     if (!persisted || expiresAt <= Date.now()) {
       try {
         getDb().run('DELETE FROM admin_sessions WHERE session_hash = ?', [hashSession(sessionId)])
-      } catch {}
+      } catch {
+        // 过期记录清理尽力而为，本次请求已按失效处理。
+      }
       return false
     }
     return true

@@ -23,7 +23,9 @@ export const moveFileNoOverwriteSync = (src: string, dst: string) => {
   } catch (error) {
     try {
       fs.unlinkSync(dst)
-    } catch {}
+    } catch {
+      // 临时文件清理尽力而为，残留文件后续回收。
+    }
     throw error
   }
 }
@@ -43,7 +45,9 @@ export const linkFileWithoutOverwrite = (
       if (copyError?.code !== 'EEXIST') {
         try {
           fs.unlinkSync(targetPath)
-        } catch {}
+        } catch {
+          // 临时文件清理尽力而为，残留文件后续回收。
+        }
       }
       callback(copyError)
     }

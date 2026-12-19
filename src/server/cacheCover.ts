@@ -118,11 +118,15 @@ export const readCoverCache = (filename: string, username: string, stats?: Stats
         fs.copyFileSync(candidate.binPath, persistent.binPath)
         try {
           fs.chmodSync(persistent.binPath, 0o600)
-        } catch {}
+        } catch {
+          // 权限收紧尽力而为，内容已写入。
+        }
         fs.writeFileSync(persistent.mimePath, detectedMime || storedMime || 'image/jpeg', { mode: 0o600 })
       }
       return { data, mime: detectedMime || storedMime || 'image/jpeg' }
-    } catch {}
+    } catch {
+      // 尽力而为：失败不能掩盖主流程结果。
+    }
   }
   return null
 }
@@ -134,7 +138,9 @@ export const hasCachedCover = (filename: string, username: string, stats?: Stats
       const binStats = fs.statSync(path.join(dir, `${hash}.bin`))
       const mimeStats = fs.statSync(path.join(dir, `${hash}.mime`))
       if (binStats.isFile() && binStats.size > 0 && mimeStats.isFile() && mimeStats.size > 0) return true
-    } catch {}
+    } catch {
+      // 大小只是提示信息，读不到时按 0 处理。
+    }
   }
   return false
 }
@@ -313,7 +319,9 @@ export const getCacheCover = async (
             } finally {
               try {
                 if (tagger) tagger.dispose()
-              } catch {}
+              } catch {
+                // 标签器销毁尽力而为，不影响已保存结果。
+              }
             }
           })
           if (picData) {

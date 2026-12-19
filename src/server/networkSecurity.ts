@@ -125,7 +125,7 @@ const isPrivateIpv6 = (value: string): boolean => hasPrivateEmbeddedIpv4(value)
 // original hostname in order to route the request. Keep these values separate
 // from real private addresses so normal DNS-rebinding protection remains in
 // place for LAN and loopback targets.
-const isSyntheticDnsAddress = (value: string): boolean => {
+export const isSyntheticDnsAddress = (value: string): boolean => {
   const number = ipv4ToNumber(value)
   if (number != null) return number >= 0xc6120000 && number <= 0xc613ffff
 

@@ -11,7 +11,9 @@ export const temporaryFileStream = (filePath: string): ReadableStream<Uint8Array
     reader.releaseLock()
     try {
       fs.unlinkSync(filePath)
-    } catch {}
+    } catch {
+      // 临时文件清理尽力而为，残留文件后续回收。
+    }
   }
   return new ReadableStream<Uint8Array>(
     {

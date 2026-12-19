@@ -44,6 +44,15 @@ describe('parseConfigFile (Safe Config Loader without require)', () => {
     expect(() => parseConfigFile(file)).toThrow()
   })
 
+  test('rejects constructor escapes from the config VM', () => {
+    const viaModule = path.join(tmpDir, 'test-escape-module.js')
+    fs.writeFileSync(viaModule, "module.exports = module.constructor.constructor('return process.env.HOME')()")
+    expect(() => parseConfigFile(viaModule)).toThrow()
+    const viaThis = path.join(tmpDir, 'test-escape-this.js')
+    fs.writeFileSync(viaThis, "module.exports = this.constructor.constructor('return process.env.HOME')()")
+    expect(() => parseConfigFile(viaThis)).toThrow()
+  })
+
   test('parseCacheSizeLimitMb rejects non-positive or invalid values and caps upper bound', () => {
     expect(parseCacheSizeLimitMb('2000')).toBe(2000)
     expect(parseCacheSizeLimitMb(' 512 ')).toBe(512)

@@ -32,7 +32,9 @@ describe('Static Routing & Frontend Serving (routes/static.ts)', () => {
     if (testDataDir) {
       try {
         fs.rmSync(testDataDir, { recursive: true, force: true })
-      } catch {}
+      } catch {
+        // 临时文件清理尽力而为，残留文件后续回收。
+      }
       testDataDir = ''
     }
   })
@@ -57,7 +59,8 @@ describe('Static Routing & Frontend Serving (routes/static.ts)', () => {
     expect(text).toContain('window.CONFIG =')
     expect(text).not.toContain('"port"')
     expect(text).not.toContain('"bindIP"')
-    expect(text).toContain('"version": "v2.0.0"')
+    const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
+    expect(text).toContain(`"version": "v${pkg.version}"`)
     expect(text).toMatch(/"buildHash":\s*"[a-f0-9]{7}"/)
   })
 

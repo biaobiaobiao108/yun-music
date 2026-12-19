@@ -41,7 +41,7 @@ export const parseListenPort = (value: unknown): number | undefined => {
  * 纯净解析配置文件（.js 或 .json），避免通过 require() 加载导致 bun --watch 追踪该文件。
  * 当用户在后台保存配置时，写盘不会误触发 bun --watch 导致服务意外重启或中断正在传输的响应。
  */
-export const parseConfigFile = (filePath: string): any => {
+export const parseConfigFile = (filePath: string): Record<string, unknown> => {
   const content = fs.readFileSync(filePath, 'utf8')
   if (path.extname(filePath) === '.json') {
     return JSON.parse(content)
@@ -58,13 +58,19 @@ export const parseConfigFile = (filePath: string): any => {
       // JSON 解析失败则回退至 VM 执行
     }
   }
-  const sandbox = {
-    module: { exports: {} as any },
-    exports: {} as any,
-    // No `process`/`console`: a config file should be data. Exposing process.env
-    // handed DB paths and proxy credentials to anything that could write here.
-  }
-  vm.runInNewContext(content, sandbox, { timeout: 2000 })
-  const result = sandbox.module.exports || sandbox.exports
+  // No host objects enter the context: `module` is created by intrinsics
+  // inside the context, and codeGeneration blocks eval/Function there, so
+  // `module.constructor.constructor(...)` escapes land on the context's own
+  // Function and throw. The result crosses back as JSON text only.
+  const context = vm.createContext(Object.create(null), {
+    codeGeneration: { strings: false, wasm: false },
+  })
+  vm.runInContext('globalThis.module = { exports: {} }; globalThis.exports = module.exports', context, {
+    timeout: 2000,
+  })
+  vm.runInContext(content, context, { timeout: 2000 })
+  const json = vm.runInContext('JSON.stringify(module.exports)', context) as string | undefined
+  if (json === undefined) return {}
+  const result = JSON.parse(json)
   return result && typeof result === 'object' && 'default' in result && result.default ? result.default : result
 }

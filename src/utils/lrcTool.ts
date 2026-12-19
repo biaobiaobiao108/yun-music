@@ -61,7 +61,16 @@ const parseLrcTimeLabel = (lrc: string) => {
   return linesSet
 }
 
-const buildAwlyric = (lrcData: any) => {
+type LrcSource = {
+  lyric?: string | null
+  lrc?: string | null
+  tlyric?: string | null
+  rlyric?: string | null
+  lxlyric?: string | null
+  klyric?: string | null
+}
+
+const buildAwlyric = (lrcData: { lyric: string; tlyric: string; rlyric: string; lxlyric: string }) => {
   const lrc: string[] = []
   if (lrcData.lyric) {
     lrc.push(`lrc:${Buffer.from(lrcData.lyric.trim(), 'utf-8').toString('base64')}`)
@@ -79,7 +88,7 @@ const buildAwlyric = (lrcData: any) => {
 }
 
 export const buildLyrics = (
-  lrcData: any,
+  lrcData: LrcSource,
   downloadAwlrc: boolean = true,
   downloadTlrc: boolean = true,
   downloadRlrc: boolean = true,
@@ -108,11 +117,13 @@ export const buildLyrics = (
   return lrc
 }
 export const parseLyrics = (lrc: string) => {
-  const obj: any = {
+  const obj: { lyric: string; tlyric: string; rlyric: string; lxlyric: string; lrc: string; klyric: string } = {
     lyric: '',
     tlyric: '',
     rlyric: '',
     lxlyric: '',
+    lrc: '',
+    klyric: '',
   }
   const awlrcReg = /\[awlrc:(.+)\]/
   const result = lrc.match(awlrcReg)

@@ -61,7 +61,9 @@ const readLimitedStream = async (
         onLimitExceeded?.()
         try {
           await reader.cancel()
-        } catch {}
+        } catch {
+          // 停止操作尽力而为，流程已在拆解中。
+        }
         throw new Error('备份工具输出超出限制')
       }
       chunks.push(chunk)
@@ -71,7 +73,9 @@ const readLimitedStream = async (
     // after stopping reads can block the archive process forever.
     try {
       await reader.cancel(error)
-    } catch {}
+    } catch {
+      // 停止操作尽力而为，流程已在拆解中。
+    }
     throw error
   } finally {
     reader.releaseLock()
@@ -306,16 +310,22 @@ const extractBackupEntry = async (
     if (!child.killed) child.kill('SIGKILL')
     try {
       await reader?.cancel(error)
-    } catch {}
+    } catch {
+      // 停止操作尽力而为，流程已在拆解中。
+    }
     try {
       reader?.releaseLock()
-    } catch {}
+    } catch {
+      // 停止操作尽力而为，流程已在拆解中。
+    }
     await Promise.allSettled([stderrPromise, child.exited])
     output.destroy()
     await waitForClose(output)
     try {
       fs.unlinkSync(destination)
-    } catch {}
+    } catch {
+      // 临时文件清理尽力而为，残留文件后续回收。
+    }
     throw error
   } finally {
     output.removeListener('error', onOutputError)
@@ -668,7 +678,9 @@ export const restoreLocalBackup = async (
     if (restoredUsersInstalled && fs.existsSync(getUserPath())) {
       try {
         fs.rmSync(getUserPath(), { recursive: true, force: true })
-      } catch {}
+      } catch {
+        // 临时文件清理尽力而为，残留文件后续回收。
+      }
     }
     if (previousUsersMoved && fs.existsSync(previousUsersPath)) {
       try {

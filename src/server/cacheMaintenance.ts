@@ -174,7 +174,9 @@ export const moveUserCacheData = (oldUsername: string, newUsername: string): { m
     for (const move of completed.reverse()) {
       try {
         if (pathExists(move.target) && !pathExists(move.source)) fs.renameSync(move.target, move.source)
-      } catch {}
+      } catch {
+        // 回滚移动尽力而为，主错误仍向上抛。
+      }
     }
     throw error
   }
@@ -231,7 +233,9 @@ export const clearOnlyAudioCache = (username?: string) => {
         retainedCoverHashes.add(getCoverCacheHash(filename, fs.statSync(file)))
         retainedCoverHashes.add(getCoverCacheHash(filename))
         retainedCoverHashes.add(crypto.createHash('md5').update(filename).digest('hex'))
-      } catch {}
+      } catch {
+        // 大小只是提示信息，读不到时按 0 处理。
+      }
     }
   }
   for (const coverDir of getCoverCacheUserDirs(normalizedUsername, false)) {
@@ -242,7 +246,9 @@ export const clearOnlyAudioCache = (username?: string) => {
         fs.unlinkSync(file)
         result.deletedCount++
         result.freedSize += size
-      } catch {}
+      } catch {
+        // 临时文件清理尽力而为，残留文件后续回收。
+      }
     }
   }
   invalidateCacheListSync(normalizedUsername)
@@ -282,7 +288,9 @@ export const clearAllUsersAudioCache = () => {
             addUsername(entry.name)
           }
         }
-      } catch {}
+      } catch {
+        // 尽力而为：失败不能掩盖主流程结果。
+      }
     }
   }
   for (const u of usernames) {
@@ -488,7 +496,9 @@ const runCheckAndCleanupCache = async (normalizedUsername: string) => {
         if (item) indexManager.remove(normalizedUsername, item.id, 'cache', item.quality, file.location)
         currentSize -= file.size
         deletedCount++
-      } catch (_) {}
+      } catch (_) {
+        // 尽力而为：失败不能掩盖主流程结果。
+      }
     }
   }
   if (deletedCount > 0) {

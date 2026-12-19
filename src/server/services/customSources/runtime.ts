@@ -123,7 +123,9 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     for (const abort of pendingRequestAborts) {
       try {
         abort()
-      } catch {}
+      } catch {
+        // 停止操作尽力而为，流程已在拆解中。
+      }
     }
     timeoutHandles.clear()
     intervalHandles.clear()
@@ -148,7 +150,9 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
     for (const cleanup of cleanupHandlers) {
       try {
         cleanup()
-      } catch {}
+      } catch {
+        // 尽力而为：失败不能掩盖主流程结果。
+      }
     }
     cleanupHandlers.clear()
     eventHandlers.clear()
@@ -346,7 +350,9 @@ export async function loadUserApi(apiInfo: UserApiInfo): Promise<any> {
             for (const abort of scopedAborts) {
               try {
                 abort()
-              } catch {}
+              } catch {
+                // 停止操作尽力而为，流程已在拆解中。
+              }
             }
           }
 

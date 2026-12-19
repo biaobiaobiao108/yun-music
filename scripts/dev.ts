@@ -1,3 +1,5 @@
+export {}
+
 type DevService = {
   name: string
   command: string[]
@@ -51,7 +53,9 @@ const stopChildren = (requestedByUser = false): void => {
     } catch {
       try {
         child.process.kill('SIGTERM')
-      } catch {}
+      } catch {
+        // 停止操作尽力而为，流程已在拆解中。
+      }
     }
   }
   // Bun's watch process can outlive the parent on Windows when it is attached
@@ -61,7 +65,9 @@ const stopChildren = (requestedByUser = false): void => {
     for (const child of children) {
       try {
         child.process.kill('SIGKILL')
-      } catch {}
+      } catch {
+        // 停止操作尽力而为，流程已在拆解中。
+      }
     }
     forceKillTimer = null
   }, 1500)

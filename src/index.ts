@@ -129,7 +129,9 @@ const saveConfigToFile = async () => {
       if (existing.trim() === content.trim()) {
         try {
           fs.chmodSync(configPath, 0o600)
-        } catch {}
+        } catch {
+          // 权限收紧尽力而为，内容已写入。
+        }
         lastConfigHash = new Bun.CryptoHasher('md5').update(content).digest('hex')
         return
       }
@@ -141,7 +143,9 @@ const saveConfigToFile = async () => {
       fs.renameSync(tempPath, configPath)
       try {
         fs.chmodSync(configPath, 0o600)
-      } catch {}
+      } catch {
+        // 权限收紧尽力而为，内容已写入。
+      }
       lastConfigHash = nextHash
     } finally {
       if (fs.existsSync(tempPath)) fs.rmSync(tempPath, { force: true })
@@ -203,11 +207,13 @@ const margeConfig = (p: string, preserveUsers = false) => {
     ['frontend.password', 'frontend.passwordHash'],
     ['player.password', 'player.passwordHash'],
   ] as const) {
-    if (Object.prototype.hasOwnProperty.call(config, hashKey)) {
-      newConfig[hashKey] = config[hashKey]
+    const hashValue = config[hashKey]
+    const plainValue = config[plainKey]
+    if (typeof hashValue === 'string') {
+      newConfig[hashKey] = hashValue
       delete newConfig[plainKey]
-    } else if (Object.prototype.hasOwnProperty.call(config, plainKey)) {
-      newConfig[plainKey] = config[plainKey]
+    } else if (typeof plainValue === 'string') {
+      newConfig[plainKey] = plainValue
       delete newConfig[hashKey]
     }
   }
@@ -512,7 +518,9 @@ if (fs.existsSync(rootConfigPath)) {
   const attachConfigWatcher = () => {
     try {
       configWatcher?.close()
-    } catch {}
+    } catch {
+      // 尽力而为：失败不能掩盖主流程结果。
+    }
     configWatcher = null
     if (!fs.existsSync(rootConfigPath)) return
     configWatcher = fs.watch(rootConfigPath, event => {
@@ -580,7 +588,9 @@ const gracefulShutdown = async (signal: string) => {
       configWatcher.close()
       configWatcher = null
     }
-  } catch {}
+  } catch {
+    // 尽力而为：失败不能掩盖主流程结果。
+  }
 
   try {
     await stopServer(true)

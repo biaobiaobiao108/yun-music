@@ -21,7 +21,10 @@
     "frontend/**/*.tsx",
     "frontend/shared/**/*.ts",
     "frontend/admin/src/react/**/*.ts",
-    "frontend/player/src/react/**/*.ts"
+    "frontend/player/src/react/**/*.ts",
+    "tests/**/*.ts",
+    "tests/**/*.tsx",
+    "scripts/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

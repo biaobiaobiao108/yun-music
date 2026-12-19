@@ -20,15 +20,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.5.0
 
       - name: Cache Bun install packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.bun/install/cache
           key: bun-install-${{ runner.os }}-1.5.0-${{ hashFiles('bun.lock') }}
@@ -65,3 +65,27 @@ jobs:
       # Catch Dockerfile COPY/apks mistakes on every push, not only at tag time.
       - name: Build Docker image
         run: docker build --tag yun-music:ci .
+
+      - name: Smoke test Docker image
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_name=yun-music-ci-smoke
+          trap 'docker rm -fv "$container_name" >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name "$container_name" --publish 127.0.0.1:9527:9527 --env "FRONTEND_PASSWORD=ci-smoke-${GITHUB_RUN_ID}" yun-music:ci >/dev/null
+          ready=false
+          for attempt in {1..45}; do
+            if curl -fsS -o /dev/null --max-time 3 http://127.0.0.1:9527/ &&
+               curl -fsS -o /dev/null --max-time 3 http://127.0.0.1:9527/healthz &&
+               curl -fsS -o /dev/null --max-time 3 http://127.0.0.1:9527/readyz; then
+              ready=true
+              break
+            fi
+            echo "attempt $attempt: waiting for readiness"
+            sleep 2
+          done
+          if [[ "$ready" != true ]]; then
+            docker logs "$container_name"
+            exit 1
+          fi
+          docker logs "$container_name" 2>&1 | grep -F 'Starting 云鹿音乐 in production'

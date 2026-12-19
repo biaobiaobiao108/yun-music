@@ -37,7 +37,9 @@ const scanCacheStats = (username?: string): CacheStatsSummary => {
               result[folder].fileCount++
               result.fileCount++
             }
-          } catch (e) {}
+          } catch (e) {
+            // 尽力而为：失败不能掩盖主流程结果。
+          }
         }
       }
     }
@@ -107,7 +109,9 @@ const scanGlobalCacheStats = (): CacheStatsSummary => {
                   result[folder].fileCount++
                   result.fileCount++
                 }
-              } catch {}
+              } catch {
+                // 尽力而为：失败不能掩盖主流程结果。
+              }
             }
           }
         } else if (userEntry.isFile()) {
@@ -124,7 +128,9 @@ const scanGlobalCacheStats = (): CacheStatsSummary => {
                 result[folder].fileCount++
                 result.fileCount++
               }
-            } catch {}
+            } catch {
+              // 尽力而为：失败不能掩盖主流程结果。
+            }
           }
         }
       }

@@ -318,7 +318,9 @@ export const promoteCacheFile = async (
     } catch (error) {
       try {
         if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath)
-      } catch {}
+      } catch {
+        // 临时文件清理尽力而为，残留文件后续回收。
+      }
       console.error(`[FileCache] Failed to promote public cache file ${filename}:`, error)
       return { successCount: 0, failCount: 1, moved: [] }
     }

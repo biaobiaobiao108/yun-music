@@ -203,7 +203,7 @@ export class Router {
       }
 
       const fallback = await this.notFoundHandler(ctx)
-      if (fallback === null) return null as any
+      if (fallback === null) return null as unknown as Response
       if (fallback instanceof Response) return fallback
       return ctx.fail(404, '接口不存在')
     }

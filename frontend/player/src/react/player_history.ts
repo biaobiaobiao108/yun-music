@@ -59,7 +59,7 @@ const PLAYER_HISTORY_PAGES = new Set<PlayerHistoryPage>([
 export type PlayerHistoryAdapter = Pick<History, 'state' | 'replaceState' | 'pushState' | 'go'>
 export type PlayerHistoryDocument = Pick<Document, 'getElementById'>
 
-function isRecord(value: unknown): value is Record<string, any> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
@@ -106,6 +106,7 @@ function isPlayerHistoryState(state: unknown): state is PlayerHistoryState {
     metadata.version === 1 &&
     typeof metadata.sessionId === 'string' &&
     Number.isInteger(metadata.index) &&
+    typeof metadata.index === 'number' &&
     metadata.index >= 0 &&
     typeof state.page === 'string' &&
     PLAYER_HISTORY_PAGES.has(state.page as PlayerHistoryPage) &&

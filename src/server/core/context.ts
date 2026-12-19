@@ -302,7 +302,9 @@ export class HttpContext {
         } catch (error) {
           try {
             await reader.cancel(error)
-          } catch {}
+          } catch {
+            // 停止操作尽力而为，流程已在拆解中。
+          }
           throw error
         }
         chunks.push(chunk)

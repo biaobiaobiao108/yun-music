@@ -15,7 +15,9 @@ function writeJsonFileAtomic(filePath: string, value: unknown): void {
     if (fs.existsSync(tempPath)) {
       try {
         fs.unlinkSync(tempPath)
-      } catch {}
+      } catch {
+        // 临时文件清理尽力而为，残留文件后续回收。
+      }
     }
   }
 }
@@ -42,7 +44,9 @@ async function loadSourcesFromDir(dirPath: string, owner: string, stats: { loade
             return ia - ib
           })
         }
-      } catch (e) {}
+      } catch (e) {
+        // 尽力而为：失败不能掩盖主流程结果。
+      }
     }
 
     for (const source of sources) {

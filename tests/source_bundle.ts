@@ -6,6 +6,7 @@ const playerViewModules = [
   'search_views.tsx',
   'collection_views.tsx',
   'immersive_lyrics_view.tsx',
+  'immersive_rhythm_lyrics.tsx',
   'player_dialogs.tsx',
 ].map(file => `frontend/player/src/react/${file}`)
 const playerComponentModules = ['controls', 'meta', 'overlays', 'song_list'].map(

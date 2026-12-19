@@ -81,10 +81,14 @@ export const pipeTaggedDownload = ({
     markProgressError(message)
     try {
       tempStream?.destroy()
-    } catch {}
+    } catch {
+      // 停止操作尽力而为，流程已在拆解中。
+    }
     try {
       proxyRes.destroy()
-    } catch {}
+    } catch {
+      // 停止操作尽力而为，流程已在拆解中。
+    }
     settleTaggedResponse(
       ctx.fail(status, status === 429 ? '下载中继流量额度已用尽，请稍后重试' : '下载数据流中断，请重试'),
     )
@@ -219,6 +223,7 @@ export const pipeTaggedDownload = ({
             const lyricResult = await lyricReqObj.promise
             lyricText = (lyricResult ? buildLyrics(lyricResult) : '') || lyricResult?.lyric || lyricResult?.lrc || ''
           } catch {
+            // 歌词格式化失败时由调用方回退原始文本。
           } finally {
             ctx.request.signal.removeEventListener('abort', abortLyric)
           }

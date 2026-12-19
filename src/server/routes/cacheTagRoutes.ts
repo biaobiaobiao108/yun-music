@@ -108,7 +108,9 @@ export const createCacheTagRouter = (): Router => {
                 } finally {
                   try {
                     if (checkTagger) checkTagger.dispose()
-                  } catch {}
+                  } catch {
+                    // 标签器销毁尽力而为，不影响已保存结果。
+                  }
                 }
               },
             )

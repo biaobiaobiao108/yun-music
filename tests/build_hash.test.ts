@@ -9,7 +9,7 @@ const removeFixture = (directory: string) => {
   fs.rmSync(directory, { recursive: true, force: true })
 }
 
-test('build metadata recovers an empty config and preserves existing version fields', async () => {
+test('build metadata recovers an empty config and stamps the package version', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yun-build-hash-'))
   const script = path.join(directory, 'scripts', 'update-build-hash.js')
   const config = path.join(directory, 'public', 'js', 'config.js')
@@ -18,6 +18,7 @@ test('build metadata recovers an empty config and preserves existing version fie
     fs.mkdirSync(path.dirname(config), { recursive: true })
     fs.mkdirSync(path.join(directory, 'src'))
     fs.copyFileSync(path.join(import.meta.dir, '../scripts/update-build-hash.js'), script)
+    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ version: '9.9.9' }))
     for (const content of [
       '',
       '   \n',
@@ -30,10 +31,10 @@ test('build metadata recovers an empty config and preserves existing version fie
       const result = fs.readFileSync(config, 'utf8')
       expect(result).toContain('window.CONFIG')
       expect(result).toMatch(/buildHash:\s*'[a-f0-9]{7}'/)
+      expect(result).toContain("version: 'v9.9.9'")
       if (content.trim()) {
-        expect(result).toContain("version: 'custom-version'")
         expect(result).toContain('extra: true')
-      } else expect(result).toContain("version: 'v2.0.0'")
+      }
     }
   } finally {
     removeFixture(directory)

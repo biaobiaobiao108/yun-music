@@ -19,7 +19,9 @@ export function decontextify(obj: any, seen = new WeakMap<object, any>()): any {
       seen.set(obj, copy)
       return copy
     }
-  } catch (e) {}
+  } catch (e) {
+    // 尽力而为：失败不能掩盖主流程结果。
+  }
 
   // Rebuild multipart bodies on the host side so a sandbox-owned FormData
   // object (and its prototype chain) never crosses into the network layer.
@@ -42,7 +44,9 @@ export function decontextify(obj: any, seen = new WeakMap<object, any>()): any {
       }
       return formData
     }
-  } catch (e) {}
+  } catch (e) {
+    // 尽力而为：失败不能掩盖主流程结果。
+  }
 
   if (Array.isArray(obj)) {
     try {
@@ -71,7 +75,9 @@ export function decontextify(obj: any, seen = new WeakMap<object, any>()): any {
     for (const key of keys) {
       try {
         newObj[key] = decontextify(obj[key], seen)
-      } catch (e) {}
+      } catch (e) {
+        // 尽力而为：失败不能掩盖主流程结果。
+      }
     }
     return newObj
   } catch (e) {
@@ -218,7 +224,9 @@ export function createLxRequest(
       aborted = true
       try {
         controller.abort()
-      } catch {}
+      } catch {
+        // 停止操作尽力而为，流程已在拆解中。
+      }
     }
 
     const unregister = registerCleanup ? registerCleanup(abort) : () => {}
@@ -258,7 +266,9 @@ export function createLxRequest(
         let parsedBody: any = responseText
         try {
           parsedBody = JSON.parse(responseText)
-        } catch {}
+        } catch {
+          // 不是 JSON 时保留原始文本响应。
+        }
 
         const headersObj: Record<string, string> = {}
         resp.headers.forEach((val, key) => {

@@ -6,26 +6,17 @@ export const sizeFormate = (size: number): string => {
   return `${(size / Math.pow(1024, Math.floor(number))).toFixed(2)} ${units[number]}`
 }
 
-export const toDateObj = (date: any): Date | '' => {
+export const toDateObj = (date: unknown): Date | '' => {
   if (!date) return ''
-  switch (typeof date) {
-    case 'string':
-      if (!date.includes('T')) date = date.split('.')[0].replace(/-/g, '/')
-    // eslint-disable-next-line no-fallthrough
-    case 'number':
-      date = new Date(date)
-    // eslint-disable-next-line no-fallthrough
-    case 'object':
-      break
-    default:
-      return ''
-  }
-  return date
+  if (typeof date === 'string') return new Date(date.includes('T') ? date : date.split('.')[0].replace(/-/g, '/'))
+  if (typeof date === 'number') return new Date(date)
+  if (date instanceof Date) return date
+  return ''
 }
 
 const numFix = (n: number): string => (n < 10 ? `0${n}` : n.toString())
 /** `format` accepts the Y-M-D h:m:s placeholders. */
-export const dateFormat = (_date: any, format = 'Y-M-D h:m:s') => {
+export const dateFormat = (_date: unknown, format = 'Y-M-D h:m:s') => {
   const date = toDateObj(_date)
   if (!date) return ''
   return format
@@ -61,7 +52,7 @@ export const decodeName = (str: string | null = '') => {
   )
 }
 
-export function throttle<Args extends any[]>(fn: (...args: Args) => void | Promise<void>, delay = 100) {
+export function throttle<Args extends unknown[]>(fn: (...args: Args) => void | Promise<void>, delay = 100) {
   let timer: NodeJS.Timeout | null = null
   let _args: Args
   return (...args: Args) => {

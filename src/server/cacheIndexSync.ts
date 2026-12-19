@@ -182,7 +182,9 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
           try {
             const lyricStats = await fs.promises.stat(companionLyric.path)
             if (lyricStats.isFile()) lyricSize = lyricStats.size
-          } catch {}
+          } catch {
+            // 大小只是提示信息，读不到时按 0 处理。
+          }
         }
 
         let finalQuality = quality || 'unknown'
@@ -321,7 +323,9 @@ const runCacheIndexSync = async (username?: string, roots: Array<'cache' | 'musi
               } finally {
                 try {
                   tagger?.dispose()
-                } catch {}
+                } catch {
+                  // 标签器销毁尽力而为，不影响已保存结果。
+                }
               }
             })
             const hasExternalCover = !hasCover && hasCachedCover(file, normalizedUsername, stats)

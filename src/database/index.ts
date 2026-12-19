@@ -305,12 +305,16 @@ export const vacuumDatabase = (): {
 } => {
   try {
     getDb().run('PRAGMA wal_checkpoint(TRUNCATE)')
-  } catch {}
+  } catch {
+    // Checkpoint is best-effort; VACUUM below still runs and each checkpoint is retried after it.
+  }
   const before = getDatabaseStorageStats()
   getDb().run('VACUUM')
   try {
     getDb().run('PRAGMA wal_checkpoint(TRUNCATE)')
-  } catch {}
+  } catch {
+    // Checkpoint 尽力而为，VACUUM 后还会重试。
+  }
   const after = getDatabaseStorageStats()
   return { before, after, reclaimedBytes: Math.max(0, before.totalBytes - after.totalBytes) }
 }
@@ -428,9 +432,11 @@ export const restoreDatabaseBackupCopy = (sourcePath: string): void => {
         const values = columns.map(() => '?').join(', ') + (cacheIndex ? ', ?, ?' : '')
         const insert = target.prepare(`INSERT INTO "${table}" (${targetColumns}) VALUES (${values})`)
         try {
-          for (const row of source.query<Record<string, any>, []>(`SELECT ${names} FROM "${table}"`).iterate()) {
+          for (const row of source
+            .query<Record<string, string | number | null>, []>(`SELECT ${names} FROM "${table}"`)
+            .iterate()) {
             const values = columns.map(column => row[column])
-            if (cacheIndex) values.push(...cacheMetadataKeys(row.data))
+            if (cacheIndex) values.push(...cacheMetadataKeys(String(row.data ?? '')))
             insert.run(...values)
           }
         } finally {

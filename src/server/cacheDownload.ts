@@ -56,7 +56,9 @@ const reconcileCacheItemFromDisk = async (
     try {
       const lyricStats = fs.statSync(lyricFile.path)
       if (lyricStats.isFile()) lyricSize = lyricStats.size
-    } catch {}
+    } catch {
+      // 大小只是提示信息，读不到时按 0 处理。
+    }
   }
   const coverStateCurrent =
     item.coverCheckedVersion === COVER_CHECK_VERSION &&
@@ -428,7 +430,9 @@ export const downloadAndCache = async (
           if (settled) return
           try {
             currentFileStream.destroy()
-          } catch {}
+          } catch {
+            // 停止操作尽力而为，流程已在拆解中。
+          }
           fs.unlink(tempPath, () => {})
           fail(error)
         }
@@ -506,7 +510,9 @@ export const downloadAndCache = async (
                       imageMime = coverResult.mime
                     }
                   }
-                } catch (e) {}
+                } catch (e) {
+                  // 尽力而为：失败不能掩盖主流程结果。
+                }
 
                 if (signal?.aborted) throw new Error('Aborted')
 
@@ -564,10 +570,13 @@ export const downloadAndCache = async (
                   await tagger.save()
                   metadataWritable = true
                 } catch (e) {
+                  // 尽力而为：失败不能掩盖主流程结果。
                 } finally {
                   try {
                     if (tagger) tagger.dispose()
-                  } catch (e) {}
+                  } catch (e) {
+                    // 标签器销毁尽力而为，不影响已保存结果。
+                  }
                 }
 
                 const taggedStats = fs.statSync(finalPath)

@@ -46,7 +46,9 @@ describe('Custom Source Security and Isolation', () => {
     ;(global as any).lx = prevGlobalLx
     try {
       fs.rmSync(tempRoot, { recursive: true, force: true })
-    } catch {}
+    } catch {
+      // 临时文件清理尽力而为，残留文件后续回收。
+    }
   })
 
   test('custom source keys remain isolated when owner and source boundaries overlap', async () => {
