@@ -78,6 +78,7 @@ export function usePlaybackResolution(options: {
       return Boolean(state.currentSong && songKey(state.currentSong) === songId && state.quality === quality)
     }
     setResolvedError('')
+    usePlaybackStore.setState({ resolving: true })
     if (playbackTraceName) markPlayerPerformance(`${playbackTraceName}:start`)
     const storedCacheUrl =
       typeof targetSong.url === 'string' && targetSong.url ? normalizeCachePlaybackUrl(targetSong.url, userName) : ''
@@ -142,6 +143,7 @@ export function usePlaybackResolution(options: {
           naturalFadeNextSongKey.current = ''
         }
         volumeFade.sync()
+        usePlaybackStore.setState({ resolving: false })
         session.markResolved({
           songKey: songId,
           quality,
@@ -196,6 +198,7 @@ export function usePlaybackResolution(options: {
           audio.load()
           session.clearResolved(songId)
         }
+        usePlaybackStore.setState({ resolving: false })
         setResolvedUrl(null)
         setPlaying(false)
         setResolvedError(error instanceof Error ? error.message : '歌曲解析失败')
@@ -203,6 +206,7 @@ export function usePlaybackResolution(options: {
       }
     })()
     return () => {
+      usePlaybackStore.setState({ resolving: false })
       cancelled = true
       controller.abort()
       if (playbackTraceName) clearPlayerPerformanceMark(`${playbackTraceName}:start`)

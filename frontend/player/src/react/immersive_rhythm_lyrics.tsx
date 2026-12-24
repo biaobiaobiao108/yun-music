@@ -18,7 +18,7 @@ import {
 import type { LyricLine } from './types'
 
 const RHYTHM_SPARK_ANGLES = [0, 60, 120, 180, 240, 300] as const
-const RHYTHM_INTRO_LINE: LyricLine = { time: 0, text: 'Shh... the melody is doing the talking.' }
+const RHYTHM_INTRO_LINE: LyricLine = { time: 0, text: '音乐前奏' }
 
 export function findActiveLyricIndex(lines: readonly { time: number }[], time: number): number {
   let low = 0

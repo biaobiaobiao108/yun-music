@@ -70,7 +70,7 @@ function LoginGate() {
           <h1 id="login-title">云鹿音乐</h1>
         </div>
         <p className="login-subtitle">管理控制台</p>
-        <form onSubmit={submit} className="admin-react-login-form">
+        <form onSubmit={submit} className="admin-react-login-form" noValidate>
           <label htmlFor="access-password" className="sr-only">
             访问密码
           </label>
@@ -196,8 +196,8 @@ function AdminShell() {
     if (!toast) return undefined
     setToastPhase('entering')
     const frame = window.requestAnimationFrame(() => setToastPhase('visible'))
-    const leaveTimer = window.setTimeout(() => setToastPhase('leaving'), 1880)
-    const clearTimer = window.setTimeout(clearToast, 2000)
+    const leaveTimer = window.setTimeout(() => setToastPhase('leaving'), 4200)
+    const clearTimer = window.setTimeout(clearToast, 4500)
     return () => {
       window.cancelAnimationFrame(frame)
       window.clearTimeout(leaveTimer)

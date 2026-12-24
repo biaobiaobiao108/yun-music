@@ -68,6 +68,8 @@ export const usePlayerUiStore = create<UiState>((set, get) => ({
     set({
       tab,
       detail: null,
+      dialog: null,
+      playlistSong: null,
       favoriteListId: tab === 'favorites' ? 'love' : state.favoriteListId,
       leaderboardBoardId: tab === 'leaderboard' ? '' : state.leaderboardBoardId,
       sidebarOpen: false,
@@ -75,7 +77,14 @@ export const usePlayerUiStore = create<UiState>((set, get) => ({
     emitPlayerNavigation({ tab, detail: null, listId })
   },
   openLeaderboard: boardId => {
-    set({ tab: 'leaderboard', detail: null, leaderboardBoardId: boardId ?? '', sidebarOpen: false })
+    set({
+      tab: 'leaderboard',
+      detail: null,
+      dialog: null,
+      playlistSong: null,
+      leaderboardBoardId: boardId ?? '',
+      sidebarOpen: false,
+    })
     emitPlayerNavigation({ tab: 'leaderboard', detail: null })
   },
   selectLeaderboardBoard: boardId => set({ leaderboardBoardId: String(boardId || '') }),
@@ -88,7 +97,7 @@ export const usePlayerUiStore = create<UiState>((set, get) => ({
     })
   },
   openLibraryDetail: (tab, detail) => {
-    set({ tab, detail, sidebarOpen: false })
+    set({ tab, detail, dialog: null, playlistSong: null, sidebarOpen: false })
     emitPlayerNavigation({ tab, detail })
   },
   setFavoriteListId: favoriteListId => set({ favoriteListId: String(favoriteListId || 'love') }),
@@ -96,13 +105,22 @@ export const usePlayerUiStore = create<UiState>((set, get) => ({
     const listId = String(favoriteListId || 'love')
     const state = get()
     if (state.tab === 'favorites' && state.favoriteListId === listId && !state.detail) return
-    set({ tab: 'favorites', detail: null, favoriteListId: listId, sidebarOpen: false })
+    set({
+      tab: 'favorites',
+      detail: null,
+      dialog: null,
+      playlistSong: null,
+      favoriteListId: listId,
+      sidebarOpen: false,
+    })
     emitPlayerNavigation({ tab: 'favorites', detail: null, listId })
   },
   setTabFromHistory: (tab, detail = null, favoriteListId = 'love') =>
     set({
       tab,
       detail,
+      dialog: null,
+      playlistSong: null,
       favoriteListId: tab === 'favorites' ? String(favoriteListId || 'love') : get().favoriteListId,
       sidebarOpen: false,
     }),
@@ -115,9 +133,9 @@ export const usePlayerUiStore = create<UiState>((set, get) => ({
   closeOverlays: () =>
     set({ immersiveLyrics: false, dialog: null, drawer: null, sidebarOpen: false, playlistSong: null }),
   setImmersiveLyrics: open => set({ immersiveLyrics: open }),
-  notify: notice => set({ notice: createNotice(notice, 'info', 2000) }),
+  notify: notice => set({ notice: createNotice(notice, 'info', 4000) }),
   notifyPlayback: (notice, kind = 'info') =>
-    set({ notice: createNotice(notice, kind, kind === 'error' ? 2200 : 1600) }),
+    set({ notice: createNotice(notice, kind, kind === 'error' ? 6000 : 3000) }),
   clearNotice: () => set({ notice: null }),
 }))
 

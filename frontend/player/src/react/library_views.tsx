@@ -490,6 +490,8 @@ export function MobileLibraryView() {
   const setDrawer = usePlayerUiStore(state => state.setDrawer)
   const setDialog = usePlayerUiStore(state => state.setDialog)
   const userName = useAuthStore(state => state.userName)
+  const playerConfig = useAuthStore(state => state.config)
+  const canAccessLocalMusic = Boolean(userName || playerConfig?.['user.enablePublicNonAdminLocalMusic'])
   const openFavoriteList = usePlayerUiStore(state => state.openFavoriteList)
   const userLists = useLibraryStore(selectUserLists)
   const favoriteCount = useLibraryStore(state => selectLoveList(state).length)
@@ -504,9 +506,11 @@ export function MobileLibraryView() {
     },
     { icon: 'heart', title: '收藏歌曲', detail: `${favoriteCount} 首歌曲`, onClick: () => openFavoriteList('love') },
     { icon: 'list', title: '歌单', detail: `${userLists.length} 张歌单`, onClick: () => setTab('playlists') },
-    { icon: 'user', title: '艺人', detail: `${artists.length} 位`, onClick: () => setTab('artists') },
+    { icon: 'user', title: '歌手', detail: `${artists.length} 位`, onClick: () => setTab('artists') },
     { icon: 'compact-disc', title: '专辑', detail: `${albums.length} 张`, onClick: () => setTab('albums') },
-    { icon: 'download', title: '本地音乐', detail: '已下载的歌曲', onClick: () => setTab('localmusic') },
+    ...(canAccessLocalMusic
+      ? [{ icon: 'download', title: '本地音乐', detail: '已下载的歌曲', onClick: () => setTab('localmusic') }]
+      : []),
     { icon: 'cloud-arrow-down', title: '缓存任务', detail: '查看后台缓存进度', onClick: () => setDrawer('cache') },
     { icon: 'gear', title: '设置', detail: '外观、播放与账户', onClick: () => setTab('settings') },
   ]

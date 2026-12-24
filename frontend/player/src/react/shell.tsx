@@ -28,7 +28,13 @@ import {
 } from './store'
 import type { PlayerDetail, PlayerTab } from './types'
 import { createPlayerHistoryController, type PlayerHistoryPayload } from './player_history'
-import { connectHistoryNavigation, connectPlayerNavigation, parsePlayerHash, VALID_PLAYER_TABS } from './route_state'
+import {
+  connectHistoryNavigation,
+  connectPlayerNavigation,
+  hasUnknownPlayerTab,
+  parsePlayerHash,
+  VALID_PLAYER_TABS,
+} from './route_state'
 import { PlayerFooterBar } from './player_footer'
 
 const AddToListDialog = lazy(() => import('./player_dialogs').then(module => ({ default: module.AddToListDialog })))
@@ -236,6 +242,7 @@ export function PlayerShell() {
       forward: () => historyController.forward(),
     })
     setTabFromHistory(targetTab, initialDetail, targetListId)
+    if (hasUnknownPlayerTab(window.location.hash)) usePlayerUiStore.getState().notify('页面不存在，已返回首页')
     const disconnect = connectPlayerNavigation(navigation => {
       const detail = navigation.detail
       historyController.push(
@@ -257,7 +264,10 @@ export function PlayerShell() {
       const restored = historyController.handlePopState(window.history.state)
       const parsed = parsePlayerHash(window.location.hash)
       const tabName = (restored?.state.tabId || parsed.tab) as PlayerTab
-      if (VALID_PLAYER_TABS.includes(tabName)) {
+      if (!VALID_PLAYER_TABS.includes(tabName)) {
+        if (hasUnknownPlayerTab(window.location.hash)) usePlayerUiStore.getState().notify('页面不存在，已返回首页')
+        setTabFromHistory('home', null, 'love')
+      } else {
         const isDetail = restored?.state.page === 'search-detail' || restored?.state.page === 'songlist-detail'
         const restoredDetail =
           isDetail && restored?.state.kind && restored.state.id

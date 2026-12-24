@@ -265,6 +265,7 @@ export function PlayerFooterBar({
   const immersive = variant === 'immersive'
   const currentSong = usePlaybackStore(state => state.currentSong)
   const isPlaying = usePlaybackStore(state => state.isPlaying)
+  const resolving = usePlaybackStore(state => state.resolving)
   const volume = usePlaybackStore(state => state.volume)
   const muted = usePlaybackStore(state => state.muted)
   const mode = usePlaybackStore(state => state.mode)
@@ -546,10 +547,10 @@ export function PlayerFooterBar({
                 type="button"
                 id={isActive ? 'btn-play' : undefined}
                 className="react-play-button"
-                aria-label={isPlaying ? '暂停' : '播放'}
+                aria-label={resolving ? '正在加载' : isPlaying ? '暂停' : '播放'}
                 onClick={toggle}
               >
-                <Icon name={isPlaying ? 'pause' : 'play'} />
+                <Icon name={resolving ? 'circle-notch' : isPlaying ? 'pause' : 'play'} />
               </button>
               <button type="button" className="player-secondary-action" aria-label="下一首" onClick={next}>
                 <Icon name="forward-step" />
@@ -604,10 +605,10 @@ export function PlayerFooterBar({
                   type="button"
                   id={isActive ? 'btn-play' : undefined}
                   className="react-play-button"
-                  aria-label={isPlaying ? '暂停' : '播放'}
+                  aria-label={resolving ? '正在加载' : isPlaying ? '暂停' : '播放'}
                   onClick={toggle}
                 >
-                  <Icon name={isPlaying ? 'pause' : 'play'} />
+                  <Icon name={resolving ? 'circle-notch' : isPlaying ? 'pause' : 'play'} />
                 </button>
                 <button type="button" className="player-secondary-action" aria-label="下一首" onClick={next}>
                   <Icon name="forward-step" />

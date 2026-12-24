@@ -533,7 +533,7 @@ export function SettingsView() {
               <Button onClick={() => void logout()}>退出账户</Button>
             </div>
           ) : (
-            <form className="react-settings-form react-account-form" onSubmit={login}>
+            <form className="react-settings-form react-account-form" onSubmit={login} noValidate>
               <label>
                 用户名
                 <input

@@ -17,7 +17,7 @@ const SIDEBAR_MY_MUSIC_ITEMS: { id: PlayerTab; label: string; icon: string }[] =
 const SIDEBAR_LIBRARY_ITEMS: { id: PlayerTab; label: string; icon: string }[] = [
   { id: 'localmusic', label: '本地音乐', icon: 'folder-open' },
   { id: 'albums', label: '专辑', icon: 'compact-disc' },
-  { id: 'artists', label: '艺人', icon: 'user' },
+  { id: 'artists', label: '歌手', icon: 'user' },
 ]
 
 const SIDEBAR_DISCOVERY_ITEMS: { id: PlayerTab; label: string; icon: string }[] = [
@@ -52,6 +52,9 @@ export function Sidebar() {
   const userLists = useLibraryStore(selectUserLists)
   const setDrawer = usePlayerUiStore(state => state.setDrawer)
   const userName = useAuthStore(state => state.userName)
+  const playerConfig = useAuthStore(state => state.config)
+  const canAccessLocalMusic = Boolean(userName || playerConfig?.['user.enablePublicNonAdminLocalMusic'])
+  const libraryItems = SIDEBAR_LIBRARY_ITEMS.filter(item => item.id !== 'localmusic' || canAccessLocalMusic)
   const userLogout = useAuthStore(state => state.userLogout)
   const notify = usePlayerUiStore(state => state.notify)
   const accountRef = useRef<HTMLDivElement>(null)
@@ -130,7 +133,7 @@ export function Sidebar() {
                 </button>
               )
             })}
-            {SIDEBAR_LIBRARY_ITEMS.map(item => (
+            {libraryItems.map(item => (
               <button
                 type="button"
                 key={item.id}

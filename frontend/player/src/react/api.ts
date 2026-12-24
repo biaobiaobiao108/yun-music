@@ -8,6 +8,7 @@ export type PlayerConfig = RuntimeConfig & {
   'player.enableAuth'?: boolean
   'user.enablePublicRestriction'?: boolean
   'user.enablePublicFavorites'?: boolean
+  'user.enablePublicNonAdminLocalMusic'?: boolean
 }
 export type SearchType = 'song' | 'singer' | 'album' | 'playlist'
 export type PlaylistDetail = Record<string, unknown> & { list: Song[]; total: number; page: number; limit: number }

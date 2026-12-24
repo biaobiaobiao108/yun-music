@@ -188,7 +188,7 @@ export function UserLoginDialog({ open, onClose }: { open: boolean; onClose: () 
   }
   return (
     <Modal open={open} title="登录用户账户" onClose={onClose}>
-      <form className="react-dialog-form" onSubmit={submit}>
+      <form className="react-dialog-form" onSubmit={submit} noValidate>
         <label htmlFor="user-name">用户名</label>
         <input
           id="user-name"
@@ -251,7 +251,12 @@ export function CreateListDialog({ open, onClose }: { open: boolean; onClose: ()
       }
       notify('歌单已创建')
     } catch (error) {
-      notify(error instanceof Error ? error.message : '创建歌单失败')
+      const message = error instanceof Error ? error.message : '创建歌单失败'
+      notify(message)
+      if (message.includes('登录状态已失效')) {
+        onClose()
+        setDialog('userLogin')
+      }
     } finally {
       submitting.current = false
       setBusy(false)

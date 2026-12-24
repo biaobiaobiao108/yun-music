@@ -32,6 +32,16 @@ export function parsePlayerHash(hash: string): { tab: PlayerTab; listId: string 
   return { tab, listId: query.get('listId') || 'love' }
 }
 
+export function hasUnknownPlayerTab(hash: string): boolean {
+  const raw = hash.replace(/^#/, '').split('?')[0]
+  if (!raw) return false
+  try {
+    return !VALID_PLAYER_TABS.includes(decodeURIComponent(raw) as PlayerTab)
+  } catch {
+    return true
+  }
+}
+
 export function serializePlayerHash(route: Pick<PlayerNavigation, 'tab' | 'listId'>): string {
   if (route.tab === 'favorites' && route.listId && route.listId !== 'love') {
     return `#favorites?listId=${encodeURIComponent(route.listId)}`

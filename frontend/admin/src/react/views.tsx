@@ -68,7 +68,7 @@ export function DashboardView() {
         <>
           <div className="admin-react-stats-grid">
             <StatCard label="用户数量" value={status?.users ?? users.length} icon="users" />
-            <StatCard label="服务状态" value={status?.publicAccess ? '公开访问' : '访问受限'} icon="shield-halved" />
+            <StatCard label="服务状态" value={status?.publicAccess ? '公开访问' : '需登录访问'} icon="shield-halved" />
             <StatCard label="系统 CPU" value={`${status?.cpuUsage ?? '0.00'}%`} icon="microchip" />
             <StatCard label="进程内存" value={`${status?.processMemoryUsage ?? '0.00'}%`} icon="memory" />
           </div>

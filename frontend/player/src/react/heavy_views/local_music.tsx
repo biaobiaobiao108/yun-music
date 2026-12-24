@@ -17,6 +17,7 @@ import { formatBytes, formatDuration } from '../../../../shared/src/runtime'
 import { ViewFrame } from '../view_frame'
 import { useCacheEvents } from '../data/use_cache_events'
 import { useRealtimePoll } from '../data/use_realtime_poll'
+import { ApiRequestError } from '../data/request'
 import { LOCAL_MUSIC_PAGE_SIZE } from './parsers'
 import { localCacheFileUrl, localCacheItemKey, localCacheSong } from '../local_cache'
 
@@ -30,6 +31,7 @@ export function LocalMusicView() {
   const [cacheScanning, setCacheScanning] = useState(false)
   const [cacheScanStatus, setCacheScanStatus] = useState<CacheSyncStatus>({ state: 'idle' })
   const [cacheError, setCacheError] = useState('')
+  const [accessDenied, setAccessDenied] = useState(false)
   const [cacheFilter, setCacheFilter] = useState<'all' | 'cache' | 'music'>('all')
   const [keyword, setKeyword] = useState('')
   const [debouncedKeyword, setDebouncedKeyword] = useState('')
@@ -81,6 +83,7 @@ export function LocalMusicView() {
         currentRevision.current = result.revision
       } catch (error) {
         if (!controller.signal.aborted && !silent) {
+          if (error instanceof ApiRequestError && error.status === 403) setAccessDenied(true)
           setCacheError(error instanceof Error ? error.message : '本地音乐加载失败')
         }
       } finally {
@@ -98,6 +101,7 @@ export function LocalMusicView() {
     cacheUserScope.current = nextScope
     setCachePage(null)
     setCacheError('')
+    setAccessDenied(false)
     setSelected(new Map())
     setSelectAllMatching(false)
     setExcluded(new Set())
@@ -117,6 +121,7 @@ export function LocalMusicView() {
     return () => cacheController.current?.abort()
   }, [loadCache])
   useEffect(() => {
+    if (!cachePage || accessDenied) return
     const controller = new AbortController()
     void playerApi
       .cacheSyncStatus(userName || undefined, controller.signal)
@@ -130,7 +135,7 @@ export function LocalMusicView() {
       })
       .catch(() => undefined)
     return () => controller.abort()
-  }, [userName])
+  }, [accessDenied, cachePage, userName])
   useEffect(() => {
     if (!cacheScanning) return
     const poll = async () => {
@@ -172,7 +177,7 @@ export function LocalMusicView() {
     void startScan()
   }, [cachePage, startScan])
   const eventsConnected = useCacheEvents({
-    enabled: true,
+    enabled: !accessDenied && cachePage !== null,
     user: userName || undefined,
     onCache: revision => {
       if (currentRevision.current !== null && revision <= currentRevision.current) return
@@ -180,7 +185,7 @@ export function LocalMusicView() {
     },
   })
   useRealtimePoll({
-    enabled: !eventsConnected,
+    enabled: !eventsConnected && !accessDenied && cachePage !== null,
     intervalMs: 2500,
     refresh: () => loadCache({ silent: true }),
   })
