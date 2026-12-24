@@ -23,7 +23,7 @@
     box-sizing: border-box;
     overflow: hidden;
     border: 1px solid color-mix(in srgb, var(--app-border-strong) 58%, transparent) !important;
-    border-radius: 9999px;
+    border-radius: var(--app-radius-xl);
     background: var(--app-surface-glass, var(--app-surface)) !important;
     color: var(--app-text);
     -webkit-backdrop-filter: blur(12px) saturate(1.06) !important;

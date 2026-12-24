@@ -132,7 +132,7 @@
         left: 0 !important;
         right: 0 !important;
         bottom: 0 !important;
-        grid-template-columns: minmax(12rem, 1fr) minmax(17rem, 1.2fr) auto !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto !important;
         gap: 0.625rem;
         width: 100% !important;
         height: 6rem;
@@ -144,6 +144,20 @@
 
     .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song-section {
         display: block;
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song {
+        min-width: 0;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-cover-button {
+        flex: 0 0 auto;
+    }
+
+    .react-player-footer#player-footer:not(.react-immersive-detail-controls) .react-footer-song-meta {
         min-width: 0;
     }
 

@@ -96,6 +96,10 @@
         inset-block-start: max(0.65rem, env(safe-area-inset-top, 0px));
         inset-inline-start: 0.75rem;
     }
+
+    #player-main-content.react-player-content {
+        padding-block-start: max(3.85rem, calc(3.25rem + env(safe-area-inset-top, 0px)));
+    }
 }
 
 @media (min-width: 721px) and (max-width: 900px) {
