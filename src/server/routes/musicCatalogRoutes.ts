@@ -182,13 +182,12 @@ export const createMusicCatalogRouter = (): Router => {
       if (!sourceApi?.leaderboard?.getList) {
         throw new Error(`Source ${source} does not support leaderboard`)
       }
-      const getList = sourceApi.leaderboard.getList
       const result = await cachedPublicCatalog({
         policy: 'detail',
         keyParts: ['leaderboard-list', source, bangid, page, limit],
         signal: ctx.request.signal,
         load: async signal => {
-          const data = await getList(bangid, page, signal)
+          const data = await sourceApi.leaderboard!.getList!(bangid, page, signal)
           const allSongs = Array.isArray(data?.list) ? data.list.map(normalizeSongInfo) : []
           const total = Number(data?.total) > 0 ? Number(data.total) : allSongs.length
           // Built-in leaderboard adapters may return the complete board. Normalize
@@ -226,7 +225,8 @@ export const createMusicCatalogRouter = (): Router => {
         throw new Error(`Source ${source} not supported for comments`)
       }
 
-      const commentMethod = type === 'hot' ? sourceApi.comment.getHotComment : sourceApi.comment.getComment
+      const comment = sourceApi.comment
+      const commentMethod = type === 'hot' ? comment.getHotComment : comment.getComment
       if (!commentMethod) throw new Error(`Comment method not supported for source ${source}`)
 
       const result = await cachedPublicCatalog({
@@ -240,7 +240,10 @@ export const createMusicCatalogRouter = (): Router => {
           limit,
         ],
         signal: ctx.request.signal,
-        load: signal => commentMethod(songInfo, page, limit, signal),
+        load: signal =>
+          type === 'hot'
+            ? comment.getHotComment!(songInfo, page, limit, signal)
+            : comment.getComment!(songInfo, page, limit, signal),
       })
       return ctx.json(result)
     } catch (err: any) {
