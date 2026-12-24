@@ -24,6 +24,7 @@ export function CustomSourcesView() {
   const loadView = useAdminStore(state => state.loadView)
   const notify = useAdminStore(state => state.notify)
   const [url, setUrl] = useState('')
+  const [importError, setImportError] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [fileDragOver, setFileDragOver] = useState(false)
   const [action, setAction] = useState('')
@@ -60,13 +61,19 @@ export function CustomSourcesView() {
     const value = url.trim()
     if (!value) return
     setAction('import')
+    setImportError('')
     try {
       await adminApi.importCustomSource(value, undefined, sourceOwner)
       setUrl('')
       notify(`已导入${ownerLabel(sourceOwner)}`)
       await loadView('sources')
     } catch (cause) {
-      notify(cause instanceof Error ? cause.message : '导入音源失败')
+      const raw = cause instanceof Error ? cause.message : '导入音源失败'
+      const message = raw.includes('Private network URL is not allowed')
+        ? '导入失败：该地址未解析到公网地址。请检查 URL；若本机使用代理 Fake-IP DNS，请先确认代理允许直连该域名。'
+        : raw
+      setImportError(message)
+      notify(message)
     } finally {
       setAction('')
     }
@@ -204,7 +211,10 @@ export function CustomSourcesView() {
                 className="admin-custom-source-url-input"
                 type="url"
                 value={url}
-                onChange={event => setUrl(event.target.value)}
+                onChange={event => {
+                  setUrl(event.target.value)
+                  if (importError) setImportError('')
+                }}
                 placeholder="https://example.com/source.js"
                 aria-label="音源脚本 URL"
                 required
@@ -213,6 +223,11 @@ export function CustomSourcesView() {
                 {action === 'import' ? '导入中…' : '导入'}
               </Button>
             </div>
+            {importError && (
+              <p className="admin-custom-source-error" role="alert">
+                {importError}
+              </p>
+            )}
           </form>
           <form className="admin-custom-source-form" onSubmit={uploadSource}>
             <div>

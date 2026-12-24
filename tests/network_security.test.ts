@@ -53,14 +53,13 @@ describe('Outbound URL network boundaries', () => {
     }
   })
 
-  test('rejects fake-ip DNS answers when no outbound proxy is configured', async () => {
+  test('allows fake-ip DNS answers from desktop proxy clients', async () => {
     const previousLx = global.lx
     const lookup = spyOn(dns, 'lookup')
     try {
       lookup.mockResolvedValue([{ address: '198.18.0.1', family: 4 }] as any)
-      await expect(assertSafeRemoteHttpUrl('https://example.com/audio')).rejects.toThrow(
-        'Private network URL is not allowed',
-      )
+      const safeUrl = await assertSafeRemoteHttpUrl('https://example.com/audio')
+      expect(safeUrl.validatedAddresses).toContain('198.18.0.1')
     } finally {
       lookup.mockRestore()
       global.lx = previousLx

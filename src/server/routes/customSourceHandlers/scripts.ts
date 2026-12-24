@@ -197,7 +197,7 @@ async function downloadRemoteCustomSource(rawUrl: string): Promise<string> {
       }
     }
 
-    if (!response.ok) throw new Error(`Failed to download: status code ${response.status}`)
+    if (!response.ok) throw new Error(`下载音源失败（HTTP ${response.status}）`)
     const content = await response.text()
     if (!content) throw new Error('Empty response')
     if (Buffer.byteLength(content, 'utf8') > 5 * 1024 * 1024) throw new Error('Remote script is too large')

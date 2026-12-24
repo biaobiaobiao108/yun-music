@@ -550,8 +550,12 @@ export const assertSafeRemoteHttpUrl = async (rawUrl: string): Promise<SafeRemot
 
   const hostname = url.hostname.replace(/^\[|\]$/g, '')
   const addresses = await lookupRemoteAddresses(hostname)
+  // Synthetic fake-IP answers (198.18.0.0/15, fdfe:dcba:9876::/48 and mapped
+  // forms) are produced by desktop proxy clients that still route by
+  // hostname; they are not private-network targets. Only genuine private
+  // answers block the URL, matching the built-in SDK transport policy.
   const hasPrivateAddress = addresses.some(
-    address => isPrivateAddress(address.address) || isSyntheticDnsAddress(address.address),
+    address => isPrivateAddress(address.address) && !isSyntheticDnsAddress(address.address),
   )
   if (addresses.length === 0 || hasPrivateAddress) {
     throw new Error('Private network URL is not allowed')
