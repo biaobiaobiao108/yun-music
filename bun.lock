@@ -16,7 +16,7 @@
         "@happy-dom/global-registrator": "^21.0.4",
         "@tailwindcss/cli": "^4.3.5",
         "@types/archiver": "^8.0.0",
-        "@types/react": "^19.3.3",
+        "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
         "bun-types": "1.5.0",
         "happy-dom": "^21.0.4",
@@ -102,7 +102,7 @@
 
     "@types/node": ["@types/node@25.6.0", "https://registry.npmmirror.com/@types/node/-/node-25.6.0.tgz", { "dependencies": { "undici-types": "~7.19.0" } }, "sha512-+qIYRKdNYJwY3vRCZMdJbPLJAtGjQBudzZzdzwQYkEPQd+PJGixUL5QfvCLDaULoLv+RhT3LDkwEfKaAkgSmNQ=="],
 
-    "@types/react": ["@types/react@19.3.3", "", { "dependencies": { "csstype": "^3.2.2" } }, "sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog=="],
+    "@types/react": ["@types/react@19.3.4", "", { "dependencies": { "csstype": "^3.2.2" } }, "sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA=="],
 
     "@types/react-dom": ["@types/react-dom@19.3.0", "", { "peerDependencies": { "@types/react": "^19.3.0" } }, "sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q=="],
 
@@ -246,13 +246,13 @@
 
     "music-tag-native-linux-arm-musleabihf": ["music-tag-native-linux-arm-musleabihf@1.2.0", "", { "os": "linux", "cpu": "arm" }, "sha512-lhjGI/5S7ONjesNb7oIR2AcWH7UyS+Y1G4OqbYBcvt7Ha/DdRlqVHtcC4BXkj9xWjsCqo812+oma9Zr6hFcUog=="],
 
-    "music-tag-native-linux-arm64-gnu": ["music-tag-native-linux-arm64-gnu@1.2.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-Ld8glvAVq58z9FyA6EM6ja3A3wCHFH13EKE4ApumAuPoPJavpIsHbgHiNTldHLJk0kHaO+y1HmKykQfjNDcepg=="],
+    "music-tag-native-linux-arm64-gnu": ["music-tag-native-linux-arm64-gnu@1.2.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-Ld8glvAVq58z9FyA6EM6ja3A3wCHFH13EKE4ApumAuPoPJavpIsHbgHiNTldHLJk0kHaO+y1HmKykQfjNDcepg=="],
 
-    "music-tag-native-linux-arm64-musl": ["music-tag-native-linux-arm64-musl@1.2.0", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-42WfA3py8rIaX248WpLaQKW0730yR16Zr2OIHELPI38FzcSGMGFYADbVItaqogcYlmt56E9WAATPzLn3XadIsw=="],
+    "music-tag-native-linux-arm64-musl": ["music-tag-native-linux-arm64-musl@1.2.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-42WfA3py8rIaX248WpLaQKW0730yR16Zr2OIHELPI38FzcSGMGFYADbVItaqogcYlmt56E9WAATPzLn3XadIsw=="],
 
-    "music-tag-native-linux-x64-gnu": ["music-tag-native-linux-x64-gnu@1.2.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-6PU5ekHLWH4fkjHCjM4SojiuEroQZYgSy+uy6tDa/xqtxDhnlAfv4upyt7wFMsxNmTxif6jwPDzEFCLUw7Jryw=="],
+    "music-tag-native-linux-x64-gnu": ["music-tag-native-linux-x64-gnu@1.2.0", "", { "os": "linux", "cpu": "x64" }, "sha512-6PU5ekHLWH4fkjHCjM4SojiuEroQZYgSy+uy6tDa/xqtxDhnlAfv4upyt7wFMsxNmTxif6jwPDzEFCLUw7Jryw=="],
 
-    "music-tag-native-linux-x64-musl": ["music-tag-native-linux-x64-musl@1.2.0", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-//E+D8RvsEyPhKZ3bGlggy8ugODddi9SjGwTSS8i02kg2NHY3Nmgb94kHkq0/lIY9VZt6DAUAugbkhGia/ZSkA=="],
+    "music-tag-native-linux-x64-musl": ["music-tag-native-linux-x64-musl@1.2.0", "", { "os": "linux", "cpu": "x64" }, "sha512-//E+D8RvsEyPhKZ3bGlggy8ugODddi9SjGwTSS8i02kg2NHY3Nmgb94kHkq0/lIY9VZt6DAUAugbkhGia/ZSkA=="],
 
     "music-tag-native-win32-arm64-msvc": ["music-tag-native-win32-arm64-msvc@1.2.0", "", { "os": "win32", "cpu": "arm64" }, "sha512-5ICN8WmpLxhGMiVethzJHao1udRYRu5nnWS+JjbnhJiJbr7hzKhqMxTewgQRLxcAnT2EqaXcG/STN3h5BiMMvw=="],
 
